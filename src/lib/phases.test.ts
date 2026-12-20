@@ -63,7 +63,7 @@ describe('§2 phases in storage', () => {
     await changePhase({ type: 'cut', weeks: 8 }, '2027-02-01');
     await startPause('vacation', { until: '2027-02-19', level: 'meals' }, '2027-02-12');
     const away = await steer('2027-02-15');
-    expect(away.label).toBe('Paused · vacation until 19 Feb');
+    expect(away.label).toBe('Paused · away until 19 Feb');
     const back = await endPause('2027-02-20');
     // 11 days in the Cut before, so the 12th day: week 2. No sessions at all, so no Re-entry.
     expect(back?.text).toBe('Week 2 of your Cut continues.');

@@ -37,7 +37,7 @@ export interface Steer {
   phases: Phase[];
   pauses: Pause[];
   now?: PhaseNow;
-  /** "Cut · week 3 of 8", "Paused · vacation until Fri 10 Jan". */
+  /** "Cut · week 3 of 8", "Paused · away until 10 Jan". */
   label: string;
   training: TrainingPhase;
   lighterWeek: boolean;
@@ -50,7 +50,7 @@ const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' 
 export function pauseText(p: Pause): string {
   if (p.kind === 'ill') return 'Paused · ill';
   // Short enough for the phase line next to the week's squares.
-  return p.until ? `Paused · vacation until ${SHORT.format(new Date(`${p.until}T12:00`))}` : 'Paused · vacation';
+  return p.until ? `Paused · away until ${SHORT.format(new Date(`${p.until}T12:00`))}` : 'Paused · away';
 }
 
 /** Where I am today, in one read. */
