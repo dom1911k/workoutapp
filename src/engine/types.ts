@@ -128,7 +128,11 @@ export type Size = 'full' | 'short' | 'minimum';
 
 // ---- Phase, as far as training needs it (§2, §5.4) ----
 
-export type TrainingPhase = { type: 'reentry'; week: number; weeks: number } | { type: 'maintain' };
+/** §2 the five phases. Pause isn't one: it puts the current phase on hold. */
+export type PhaseType = 'reentry' | 'cut' | 'maintain' | 'build' | 'peak';
+
+/** Cut trains like Maintain (§5.4 table); Build and Peak have their own rows. */
+export type TrainingPhase = { type: 'reentry'; week: number; weeks: number } | { type: 'maintain' | 'cut' | 'build' | 'peak' };
 
 // ---- History ----
 

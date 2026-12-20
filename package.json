@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "screens": "node scripts/screens.mjs",
-    "mockups": "node scripts/mockups.mjs"
+    "mockups": "node scripts/mockups.mjs",
+    "simulation": "SIMULATION_TABLE=docs/simulation.md vitest run src/engine/simulate.test.ts"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

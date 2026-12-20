@@ -27,6 +27,7 @@ import {
   FIND_TOO_HEAVY_BY,
   GAP,
   LIGHT_SLOT_MAINTAIN,
+  LIGHT_SLOT_PEAK,
   LIGHTER_EXTRA_OFF,
   LIGHTER_WEEK_OFF,
   NEW_RANGE_CAP,
@@ -86,6 +87,13 @@ export interface PrescribeInput {
   /** Pain of 3 or more in this movement since it was last done: no progress (§5.6). */
   painSinceLast?: boolean;
   lighterWeek?: boolean;
+  /** Weekly review (§8 rule 7, during a Cut): one accessory set fewer. */
+  fewerAccessories?: boolean;
+  /** Weekly review (§8 rule 1): for 2 weeks this movement stays about 10 % under this weight (kg),
+   *  the one it was at when the suggestion was accepted. */
+  lighten?: number;
+  /** The longest stretch without any session since this lift was last done (a real break, §5.4). */
+  breakDays?: number;
 }
 
 const weighted = (e: Exercise) => e.load === 'barbell' || e.load === 'dumbbell';
@@ -98,8 +106,19 @@ interface Row {
   sets: number;
   reps: [number, number];
   reserve: [number, number];
-  /** Maintain's heavy set + lighter sets. */
-  lighter?: { sets: number; reps: [number, number]; off: number };
+  /** The heavy set + lighter sets of Cut, Maintain, Build and Peak. */
+  lighter?: Lighter;
+}
+type Lighter = { sets: number; reps: [number, number]; off: number };
+
+/** The phase's row of the §5.4 table: Cut trains like Maintain. */
+const tableFor = (phase: TrainingPhase) => (phase.type === 'build' ? PRESCRIPTIONS.build : phase.type === 'peak' ? PRESCRIPTIONS.peak : PRESCRIPTIONS.maintain);
+const HEAVY_ROWS = [PRESCRIPTIONS.maintain, PRESCRIPTIONS.build, PRESCRIPTIONS.peak];
+
+/** The lighter sets that go with a heavy set's range (from the history's stored range). */
+export function lighterFor(heavy?: [number, number]): Lighter {
+  const m = HEAVY_ROWS.find((r) => heavy && r.heavy.reps[0] === heavy[0] && r.heavy.reps[1] === heavy[1]) ?? PRESCRIPTIONS.maintain;
+  return { sets: m.lighter.sets, reps: [...m.lighter.reps], off: m.lighter.off };
 }
 
 /** §5.4 table, for a role. Timed, bodyweight and assisted exercises keep their own rep range. */
@@ -110,12 +129,13 @@ export function phaseRow(phase: TrainingPhase, role: Role, e: Exercise): Row {
     const part = role === 'accessory' ? r.accessory : r.main;
     return { sets: part.sets, reps: own ? [...e.reps] : [...part.reps], reserve: [...r.reserve] };
   }
-  const m = PRESCRIPTIONS.maintain;
+  const m = tableFor(phase);
   if (role === 'heavy' && weighted(e)) {
     return { sets: 1, reps: [...m.heavy.reps], reserve: [...m.reserve], lighter: { sets: m.lighter.sets, reps: [...m.lighter.reps], off: m.lighter.off } };
   }
-  if (role === 'accessory') return { sets: ACCESSORY_SETS_MAINTAIN, reps: own ? [...e.reps] : [...m.accessory.reps], reserve: [...m.reserve] };
-  return { sets: LIGHT_SLOT_MAINTAIN.sets, reps: own ? [...e.reps] : [...LIGHT_SLOT_MAINTAIN.reps], reserve: [...m.reserve] };
+  if (role === 'accessory') return { sets: phase.type === 'peak' ? m.accessory.sets[1] : ACCESSORY_SETS_MAINTAIN, reps: own ? [...e.reps] : [...m.accessory.reps], reserve: [...m.reserve] };
+  const light = phase.type === 'peak' ? LIGHT_SLOT_PEAK : LIGHT_SLOT_MAINTAIN;
+  return { sets: light.sets, reps: own ? [...e.reps] : [...light.reps], reserve: [...m.reserve] };
 }
 
 const restFor = (role: Role, kind: PlannedSet['kind']) =>
@@ -262,7 +282,7 @@ export function afterCalibration(gym: Gym, e: Exercise, p: Prescription, done: L
   const remaining = counts ? p.workSets - 1 : p.workSets;
   const calSleeve = load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined;
   const heavySleeve = calSleeve && changeTo(gym, calSleeve, w)?.sleeve;
-  let sets = plannedWork(gym, e, p.role, w, Math.max(0, remaining), p.reps, p.lighterOff, undefined, heavySleeve ?? undefined);
+  let sets = plannedWork(gym, e, p.role, w, Math.max(0, remaining), p.reps, p.lighterOff, undefined, heavySleeve ?? undefined, lighterFor(p.base));
   if (load === 'barbell') sets = withSleeves(gym, sets, heavySleeve ?? undefined);
   const reason = counts
     ? `Found it: ${fmt(w)} kg × ${last!.reps} with ${last!.reserve} left. That was your first work set.`
@@ -282,6 +302,8 @@ function plannedWork(
   lighterOff?: number,
   prefill?: number[],
   heavySleeve?: Sleeve,
+  lighter: Lighter = lighterFor(reps),
+  lighterSets = lighter.sets,
 ): PlannedSet[] {
   const sets: PlannedSet[] = [];
   if (lighterOff !== undefined && n > 0) {
@@ -289,9 +311,8 @@ function plannedWork(
     const load = e.load === 'barbell' ? 'barbell' : 'dumbbell';
     const from = load === 'barbell' ? (heavySleeve ?? sleeveAfter(gym, [w])) : undefined;
     const lw = lighterWeight(gym, load, w, lighterOff, from);
-    const lr = PRESCRIPTIONS.maintain.lighter.reps;
-    for (let i = 0; i < PRESCRIPTIONS.maintain.lighter.sets; i++)
-      sets.push({ kind: 'lighter', weight: lw, reps: prefill?.[i + 1] ?? lr[0], ask: i === PRESCRIPTIONS.maintain.lighter.sets - 1, rest: REST_S.main });
+    const lr = lighter.reps;
+    for (let i = 0; i < lighterSets; i++) sets.push({ kind: 'lighter', weight: lw, reps: prefill?.[i + 1] ?? lr[0], ask: i === lighterSets - 1, rest: REST_S.main });
     return sets;
   }
   for (let i = 0; i < n; i++) sets.push({ kind: 'work', weight: w, reps: prefill?.[i] ?? reps[0], ask: i === n - 1, rest: restFor(role, 'work') });
@@ -329,7 +350,8 @@ function deciding(h: ExerciseHistory): LoggedSet[] {
 const belowRange = (h: ExerciseHistory) => deciding(h).some((s) => s.reps < h.reps[0]);
 const lighterBelow = (h: ExerciseHistory) => {
   const l = h.sets.filter((s) => s.kind === 'lighter');
-  return l.length > 0 && l.some((s) => s.reps < PRESCRIPTIONS.maintain.lighter.reps[0]);
+  const min = lighterFor(h.base ?? h.reps).reps[0];
+  return l.length > 0 && l.some((s) => s.reps < min);
 };
 
 /** The heaviest work set of the last 2 weeks (rule 11's cap). */
@@ -346,6 +368,8 @@ function heaviestRecent(history: ExerciseHistory[], today: string): number | und
 export function prescribe(i: PrescribeInput): Prescription {
   const { gym, exercise: e, role, phase, today } = i;
   const row = phaseRow(phase, role, e);
+  // Review rule 7 (a Cut where the main lifts fall): one accessory set fewer, at least 2.
+  if (i.fewerAccessories && role === 'accessory') row.sets = Math.max(2, row.sets - 1);
   const history = [...i.history].sort((a, b) => (a.day < b.day ? 1 : -1));
   const sameRole = history.filter((h) => h.role === role && !h.light && !h.lighterWeek);
   const last = sameRole[0];
@@ -376,6 +400,8 @@ export function prescribe(i: PrescribeInput): Prescription {
   let prefill: number[] | undefined;
   let reason: string;
   let setsN = row.sets;
+  // Sets taken away by a break; for a heavy set with lighter sets after it, they come off the lighter ones.
+  let fewer = 0;
   const level = currentLevel(history);
   const gap = gapDays(history, today);
 
@@ -411,7 +437,9 @@ export function prescribe(i: PrescribeInput): Prescription {
       // Rule 11: a new rep range (new week of Re-entry, new phase).
       w = level !== undefined ? fromLevel(i, row, level, history) : lastW;
       reason = `New rep range (${base[0]}–${base[1]}): ${fmt(w)} kg, worked out from your current level.`;
-      if (i.painSinceLast && w > lastW) w = lastW;
+      // Not in the spec, my addition: after pain or a session below the range, a new rep range
+      // never brings a heavier weight either (§12: no weight goes up after a failed session).
+      if ((i.painSinceLast || belowRange(last)) && w > lastW) w = lastW;
     } else {
       w = lastW;
       reps = last.reps;
@@ -476,24 +504,39 @@ export function prescribe(i: PrescribeInput): Prescription {
       if (w > lastW) prefill = undefined;
     }
 
-    // Gaps (§5.4), counted since the lift was last done with real weights.
+    // Gaps (§5.4). The 28+ day row counts since the lift was last done with real weights. Not in
+    // the spec, my fix: the 7–13 and 14–27 day rows count the longest stretch without any session
+    // since then (a real break). Counted per lift, a lift that comes once a week (exactly 7 days)
+    // would never go up, and one that comes every two weeks would lose 10 % every time.
+    const off = i.breakDays ?? gap;
+    const brk = off !== undefined && off >= GAP.sameFrom;
     if (gap !== undefined && gap >= GAP.reentryFrom) {
       w = Math.min(w, pickWorkedOut(gym, load, lastW * (1 - GAP.reentryOff), { from: [], max: lastW }));
       reps = base;
       prefill = undefined;
       reason = `Last time was ${gap} days ago. Starting about 20 % lighter: ${fmt(w)} kg.`;
-    } else if (gap !== undefined && gap >= GAP.lighterFrom) {
+    } else if (brk && off! >= GAP.lighterFrom) {
       w = Math.min(w, pickWorkedOut(gym, load, lastW * (1 - GAP.lighterOff), { from: [], max: lastW }));
       reps = base;
       prefill = undefined;
       setsN = Math.max(1, setsN - 1);
-      reason = `Last session was ${gap} days ago. Starting a bit lighter this time: ${fmt(w)} kg, one set fewer.`;
-    } else if (gap !== undefined && gap >= GAP.sameFrom && gap <= GAP.sameUntil && w > lastW) {
+      fewer = 1;
+      reason = `After ${off} days off, starting a bit lighter: ${fmt(w)} kg, one set fewer.`;
+    } else if (brk && off! <= GAP.sameUntil && w > lastW) {
       w = lastW;
-      reps = last.reps;
-      prefill = deciding(last).map((s) => s.reps);
-      reason = `Last session was ${gap} days ago. Same weights as last time.`;
+      if (same(last.base ?? last.reps, base)) {
+        reps = last.reps;
+        prefill = deciding(last).map((s) => s.reps);
+      } else prefill = undefined;
+      reason = `After ${off} days off: same weights as last time.`;
     }
+  }
+
+  if (i.lighten !== undefined && last) {
+    // Measured from the weight before the pain, so it doesn't drop again every session.
+    w = Math.min(w, pickWorkedOut(gym, load, i.lighten * (1 - LIGHTER_WEEK_OFF), { from: [], max: stepDown(loads, i.lighten) }));
+    prefill = undefined;
+    reason = `Lighter for two weeks because this movement kept hurting: ${fmt(w)} kg.`;
   }
 
   if (i.lighterWeek) {
@@ -504,7 +547,8 @@ export function prescribe(i: PrescribeInput): Prescription {
   }
 
   const warm = warmupPlan(gym, e, role, w, lighterOff);
-  let work = plannedWork(gym, e, role, w, setsN, reps, lighterOff, prefill, warm.work);
+  // Heavy set plus lighter sets: one set fewer after a break comes off the lighter sets.
+  let work = plannedWork(gym, e, role, w, setsN, reps, lighterOff, prefill, warm.work, row.lighter, Math.max(0, (row.lighter?.sets ?? 0) - fewer));
   if (i.lighterWeek && lighterOff !== undefined) work = work.slice(0, Math.max(1, Math.ceil(work.length / 2)));
   if (load === 'barbell') work = withSleeves(gym, work, warm.work);
   return out({ sets: [...warm.sets, ...work], reps, lighterOff, reason });

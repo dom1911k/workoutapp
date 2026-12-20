@@ -3,7 +3,8 @@
  * be changed without touching any logic. Each stage adds the numbers it starts using.
  *
  * Stage 0 uses: the day boundary, backups, the rest timer and the label check.
- * Stage 1a adds training, Stage 1b meals and weigh-ins.
+ * Stage 1a adds training, Stage 1b meals and weigh-ins, Stage 2 food, Stage 3 phases, pauses,
+ * goals, the learned "what you burn" and the weekly review.
  */
 
 /** §11: the app's day starts at 04:00 in the phone's current time zone. */
@@ -84,6 +85,16 @@ export const PRESCRIPTIONS = {
   ],
   /** Cut and Maintain: one heavy set of 4–6, then 2 lighter sets of 6–8 at −10 %. */
   maintain: { heavy: { reps: [4, 6] }, lighter: { sets: 2, reps: [6, 8], off: 0.1 }, accessory: { sets: [2, 3], reps: [8, 15] }, reserve: [1, 3] },
+  /**
+   * Build: one heavy set of 5–8, then 3 sets at −10 %; accessories 3 × 8–15; 1–2 in reserve.
+   * Not in the spec, my choice: the lighter sets aim for 6–10 reps.
+   */
+  build: { heavy: { reps: [5, 8] }, lighter: { sets: 3, reps: [6, 10], off: 0.1 }, accessory: { sets: [3, 3], reps: [8, 15] }, reserve: [1, 2] },
+  /**
+   * Peak: one heavy set of 2–5, then 2–3 sets at −10 % (here 2, "fewer extras"); accessories
+   * 2 × 8–12; 1–2 in reserve. Not in the spec, my choice: the lighter sets aim for 4–6 reps.
+   */
+  peak: { heavy: { reps: [2, 5] }, lighter: { sets: 2, reps: [4, 6], off: 0.1 }, accessory: { sets: [2, 2], reps: [8, 12] }, reserve: [1, 2] },
 } as const;
 
 /** §5.4 rule 1: lower-body barbell lifts may take two steps (here: with 3 or more in reserve). */
@@ -215,6 +226,8 @@ export const GYM_PRESET = {
 
 /** Light slots (Romanian deadlift, lighter bench, light squat or press) in Maintain: straight sets. */
 export const LIGHT_SLOT_MAINTAIN = { sets: 3, reps: [6, 10] } as const;
+/** Stage 3, my choice: light slots in Build keep 3 sets (Build's extra set is on the heavy lift); in Peak 2 sets of 5–8. */
+export const LIGHT_SLOT_PEAK = { sets: 2, reps: [5, 8] } as const;
 /** Accessories in Maintain: 3 sets (the spec says 2–3). */
 export const ACCESSORY_SETS_MAINTAIN = 3;
 /** Warm-ups for a light barbell lift: the empty bar, then about 60 %. */
@@ -332,3 +345,108 @@ export const OFF_LIMITS = { product: 15, search: 10 } as const;
  * minutes away today starts as "Plan it for later" (one tap switches to "Eaten").
  */
 export const PLAN_AHEAD_MIN = 60;
+
+// =====================================================================================
+// Stage 3: steer (§2, §3, §6.7, §7, §8)
+// =====================================================================================
+
+/** §2 default length in weeks. Maintain is open. */
+export const PHASE_WEEKS = { reentry: 3, cut: 8, maintain: undefined, build: 12, peak: 5 } as const;
+/** §2 the usual range, shown as a hint when I change the length. */
+export const PHASE_WEEKS_HINT = { reentry: [1, 3], cut: [6, 10], build: [8, 16], peak: [4, 6] } as const;
+/** §2 tracking depth: Cut, Build and Re-entry Full, Maintain Light. Not in the spec, my choice: Peak Light. */
+export const PHASE_TRACKING = { reentry: 'full', cut: 'full', build: 'full', maintain: 'light', peak: 'light' } as const;
+/** §2 suggested first plan: Re-entry 3 weeks → Cut 8 weeks → Maintain 2 weeks → I choose. */
+export const FIRST_PLAN = [
+  { type: 'cut', weeks: 8 },
+  { type: 'maintain', weeks: 2 },
+] as const;
+/**
+ * §2 expected weight trend per week, in % of bodyweight. Re-entry: roughly flat, not judged.
+ * Peak "flat or slightly up": not in the spec, my numbers −0.1 to +0.25 %.
+ */
+export const WEIGHT_BAND_PCT = { cut: [-0.75, -0.25], maintain: [-0.25, 0.25], build: [0.1, 0.25], peak: [-0.1, 0.25] } as const;
+/** §2 Cut aims for −0.5 % a week (CUT_RATE_PER_WEEK above). */
+export const CUT_AIM_PCT = -0.5;
+/**
+ * §2 Build: +5 to +10 % over what you burn. My choice: +5 %, because that already gives about
+ * +0.15 % a week, in the middle of Build's expected trend; the review moves it if needed.
+ */
+export const BUILD_SURPLUS = 0.05;
+/** §2 Peak: "maintenance or slightly above". My choice: what you burn. */
+export const PEAK_SURPLUS = 0;
+/** §2 suggest a maintenance break after this many weeks of cutting … */
+export const CUT_BREAK_AFTER_WEEKS = 10;
+/** … of this many weeks ("take 2 weeks at maintenance first"). */
+export const BREAK_WEEKS = 2;
+/** Not in the spec, my choice: "Extend" adds this many weeks (changeable on the phase screen). */
+export const EXTEND_WEEKS = 2;
+
+/** §3 at most one main Push goal and two others active at a time. */
+export const GOALS_ACTIVE_MAX = 3;
+/** §3 no "when" estimate until there are this many weeks of data. */
+export const GOAL_ESTIMATE_AFTER_WEEKS = 4;
+/** §3 conflict check: losing faster than this % a week costs muscle and strength. */
+export const GOAL_MAX_LOSS_PCT = 0.75;
+/**
+ * §3 the "when" range: the pace of the last 4–8 weeks, from half as fast to 1.5 × as fast. Not
+ * in the spec, my choice, so the range is honest rather than a promise.
+ */
+export const GOAL_PACE_RANGE = [0.67, 1.5] as const;
+/** Not in the spec: a "when" further away than this is shown as "not at this pace". */
+export const GOAL_ESTIMATE_MAX_WEEKS = 78;
+/** §3 "meals at regular times": a main meal counts as regular within this many minutes of its time. */
+export const REGULAR_MEAL_MIN = 60;
+
+/** §6.7 after this many days without any entry: "Were you away, ill, or just not logging?" */
+export const GAP_QUESTION_DAYS = 5;
+/** §6.7 weigh-ins from the first 7 days after a pause are shown but not judged. */
+export const AFTER_PAUSE_NOT_JUDGED_DAYS = 7;
+/** §6.7 vacation sessions take 10–20 minutes with bands or bodyweight. */
+export const VACATION_SESSION_MIN = [10, 20] as const;
+
+/**
+ * §7 learned "what you burn", recalculated once a week: average calories on complete days minus
+ * the weight change per day × 7700. At most 28 days, never before day 8 of the phase or after a
+ * pause, at least 14 days left. Two thirds of the days complete, half with a weigh-in. Then move
+ * halfway towards the new value, by at most 150 kcal a week.
+ */
+export const LEARN = { windowDays: 28, skipDays: 7, minDays: 14, completeShare: 2 / 3, weighInShare: 0.5, step: 0.5, maxMove: 150 } as const;
+
+/** §8 the weekly review: Sunday by default (0 = Monday … 6 = Sunday), on Today from midday. */
+export const REVIEW_DAY = 6;
+export const REVIEW_FROM_HOUR = 12;
+/**
+ * §8 the suggestion rules, in order:
+ * 1 repeated pain: the same movement on this many days within this many days → swap or lighten for 2 weeks.
+ * 3 under 3 sessions two weeks in a row.
+ * 4 fewer than 3 weigh-ins this week, or with Full tracking fewer than 4 complete days.
+ * 5 the first 2 weeks of a phase change nothing.
+ * 6 Cut losing faster than 0.75 % a week for 2 weeks: +100 (up to 1 %) or +150 kcal (faster).
+ * 7 Cut with 2 or more main lifts falling for 2 weeks: fewer accessory sets; +100 kcal if weight falls fast too.
+ * 8 Light or Off tracking, trend outside the band for 3 weeks: 2 weeks of Full tracking.
+ * 9 food logged well, trend outside the band for 3 weeks or the learned value 100+ kcal off: move up to 150 kcal.
+ */
+export const REVIEW = {
+  painDays: 2,
+  painWithinDays: 14,
+  adjustWeeks: 2,
+  fewSessions: 3,
+  fewSessionsWeeks: 2,
+  minWeighIns: 3,
+  minCompleteDays: 4,
+  firstWeeks: 2,
+  cutFastPct: 0.75,
+  cutVeryFastPct: 1,
+  cutFastWeeks: 2,
+  cutAdd: [100, 150],
+  liftsFalling: 2,
+  liftsFallingWeeks: 2,
+  liftsFallingAdd: 100,
+  outsideWeeks: 3,
+  fullTrackingWeeks: 2,
+  offByKcal: 100,
+  maxMoveKcal: 150,
+} as const;
+/** Not in the spec: a skipped review is offered again the next day, then waits a week. */
+export const REVIEW_OFFER_DAYS = 2;

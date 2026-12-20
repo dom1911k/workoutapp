@@ -257,19 +257,36 @@ describe('gaps (§5.4)', () => {
   it('7–13 days: same weights as last time', () => {
     const p = prescribe(input({ exercise: ex('bench'), history: [h], today: '2027-01-11' }));
     expect(work(p)[0].weight).toBe(60);
-    expect(p.reason).toBe('Last session was 10 days ago. Same weights as last time.');
+    expect(p.reason).toBe('After 10 days off: same weights as last time.');
   });
   it('14–27 days: about −10 %, one set fewer, said neutrally', () => {
     const p = prescribe(input({ exercise: ex('bench'), phase: RE(2), history: [{ ...h, reps: [8, 10], base: [8, 10], sets: [{ kind: 'work', weight: 40, reps: 9, reserve: 3 }] }], today: '2027-01-17' }));
     expect(work(p)).toHaveLength(2);
     expect(work(p)[0].weight).toBeGreaterThanOrEqual(35);
     expect(work(p)[0].weight).toBeLessThanOrEqual(37.5);
-    expect(p.reason).toMatch(/^Last session was 16 days ago\. Starting a bit lighter/);
+    expect(p.reason).toMatch(/^After 16 days off, starting a bit lighter/);
   });
   it('28+ days: about −20 %', () => {
     const p = prescribe(input({ exercise: ex('bench'), history: [h], today: '2027-02-05' }));
     expect(work(p)[0].weight).toBeGreaterThanOrEqual(45.5);
     expect(work(p)[0].weight).toBeLessThanOrEqual(50.5);
+  });
+  it('a lift that comes once a week, with other sessions in between, still goes up', () => {
+    const p = prescribe(input({ exercise: ex('bench'), history: [h], today: '2027-01-08', breakDays: 2 }));
+    expect(work(p)[0].weight).toBeGreaterThan(60);
+  });
+  it('a real break counts, also for the second lift after it', () => {
+    const p = prescribe(input({ exercise: ex('bench'), history: [h], today: '2027-01-22', breakDays: 9 }));
+    expect(work(p)[0].weight).toBe(60);
+    expect(p.reason).toBe('After 9 days off: same weights as last time.');
+    const q = prescribe(input({ exercise: ex('bench'), history: [h], today: '2027-01-22', breakDays: 16 }));
+    expect(work(q)[0].weight).toBeLessThan(60);
+    expect(work(q)).toHaveLength(2);
+  });
+  it('same weights after a break keeps a new rep range', () => {
+    const p = prescribe(input({ exercise: ex('bench'), phase: { type: 'build' }, history: [h], today: '2027-01-11', breakDays: 10 }));
+    expect(p.reps).toEqual([5, 8]);
+    expect(work(p)[0].weight).toBeLessThanOrEqual(60);
   });
   it('band sessions on a break do not count as having benched', () => {
     const p = prescribe(input({ exercise: ex('bench'), history: [h, { ...h, day: '2027-01-25', light: true }], today: '2027-02-05' }));
@@ -288,6 +305,10 @@ describe('pain and readiness (§5.6)', () => {
     const f = oneSetFewer(p);
     expect(work(f)).toHaveLength(2);
     expect(work(f)[1].ask).toBe(true);
+  });
+  it('a lighter week on a main lift: also half the sets (heavy set plus one lighter set)', () => {
+    const p = prescribe(input({ exercise: ex('bench'), lighterWeek: true, history: [session('2027-01-17', { reps: [4, 6], kind: 'heavy', lighterOff: 0.1, sets: [[60, 5, 2], [55, 7, 2], [55, 7, 2]] })] }));
+    expect(work(p).map((s) => s.kind)).toEqual(['heavy', 'lighter']);
   });
   it('a lighter week: half the sets, about 10 % less', () => {
     const p = prescribe(input({ exercise: ex('db-row'), role: 'accessory', lighterWeek: true, history: [session('2027-01-17', { exerciseId: 'db-row', role: 'accessory', reps: [8, 15], sets: [[20, 10, 2], [20, 10, 2], [20, 10, 2]] })] }));
@@ -309,5 +330,51 @@ describe('finding a weight the first time', () => {
     expect(work(plank)[0].reps).toBe(20);
     const next = prescribe(input({ exercise: ex('plank'), role: 'accessory', history: [session('2027-01-17', { exerciseId: 'plank', role: 'accessory', reps: [20, 60], sets: [['', 60, 2], ['', 60, 2], ['', 60, 2]] })] }));
     expect(work(next)[0].reps).toBe(65);
+  });
+});
+
+describe('Stage 3: Build, Peak and the review adjustments (§5.4, §8)', () => {
+  const last = session('2027-01-13', { reps: [4, 6], base: [4, 6], kind: 'heavy', lighterOff: 0.1, sets: [[50, 5, 2], [45, 7, 2], [45, 7, 2]] });
+
+  it('Build: one heavy set of 5–8, then 3 lighter sets; a new rep range is worked out from the level', () => {
+    const p = prescribe(input({ exercise: ex('bench'), phase: { type: 'build' }, history: [last] }));
+    expect(p.base).toEqual([5, 8]);
+    expect(p.reserve).toEqual([1, 2]);
+    expect(work(p).map((s) => s.kind)).toEqual(['heavy', 'lighter', 'lighter', 'lighter']);
+    expect(p.reason).toMatch(/New rep range \(5–8\)/);
+    // Rule 11: never more than 5 % above the heaviest set of the last 2 weeks.
+    expect(work(p)[0].weight!).toBeLessThanOrEqual(52.5);
+  });
+
+  it('Peak: one heavy set of 2–5, then 2 lighter sets; accessories 2 sets of 8–12', () => {
+    const p = prescribe(input({ exercise: ex('bench'), phase: { type: 'peak' }, history: [last] }));
+    expect(p.base).toEqual([2, 5]);
+    expect(work(p).map((s) => s.kind)).toEqual(['heavy', 'lighter', 'lighter']);
+    const a = prescribe(input({ exercise: ex('db-row'), role: 'accessory', phase: { type: 'peak' } }));
+    expect(work(a)).toHaveLength(2);
+    expect(a.base).toEqual([8, 12]);
+  });
+
+  it('Cut trains exactly like Maintain (§5.4 rule 7: no lighter weights because of the Cut)', () => {
+    const cut = prescribe(input({ exercise: ex('bench'), phase: { type: 'cut' }, history: [last] }));
+    const maint = prescribe(input({ exercise: ex('bench'), phase: MAINTAIN, history: [last] }));
+    expect(cut.sets).toEqual(maint.sets);
+  });
+
+  it('review rule 7: one accessory set fewer, never below 2', () => {
+    const a = prescribe(input({ exercise: ex('db-row'), role: 'accessory', phase: { type: 'cut' }, fewerAccessories: true }));
+    expect(work(a)).toHaveLength(2);
+    const h = prescribe(input({ exercise: ex('bench'), phase: { type: 'cut' }, history: [last], fewerAccessories: true }));
+    expect(work(h)).toHaveLength(3); // main lifts untouched
+  });
+
+  it('review rule 1: lighter for two weeks after repeated pain, and never heavier than last time', () => {
+    const p = prescribe(input({ exercise: ex('bench'), history: [last], lighten: 50 }));
+    expect(work(p)[0].weight!).toBeLessThan(50);
+    expect(p.reason).toMatch(/kept hurting/);
+    // The next session stays there instead of dropping another 10 %.
+    const done = session('2027-01-24', { reps: p.reps, kind: 'heavy', lighterOff: 0.1, sets: [[work(p)[0].weight!, 6, 3]] });
+    const q = prescribe(input({ exercise: ex('bench'), history: [last, done], today: '2027-01-27', lighten: 50 }));
+    expect(work(q)[0].weight).toBe(work(p)[0].weight);
   });
 });

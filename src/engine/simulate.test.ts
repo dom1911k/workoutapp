@@ -1,0 +1,36 @@
+import { writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { simulateAll, simulationMarkdown } from './simulate';
+
+describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
+  const all = simulateAll(10);
+  const byId = (id: string) => all.find((runs) => runs[0].user.id === id)!;
+
+  it('writes the readable table when asked (npm run simulation)', () => {
+    if (process.env.SIMULATION_TABLE) writeFileSync(process.env.SIMULATION_TABLE, simulationMarkdown(all));
+    expect(all).toHaveLength(8);
+  });
+
+  it('the calorie target never goes below the floor, never changes without enough data, at most one change a week; no weight goes up after a failed session or pain, nobody pushed harder after missed sessions', () => {
+    expect(all.flat().flatMap((r) => r.violations.map((v) => `${r.user.name} (seed ${r.seed}): ${v}`))).toEqual([]);
+  });
+
+  it('missed sessions only ever lead to "make it smaller"', () => {
+    const twice = byId('twice');
+    for (const r of twice) for (const s of r.suggestions) expect(['smaller', 'none', 'log-more', 'kcal', 'burn', 'snack', 'pain', 'full-tracking', 'accessories']).toContain(s.kind);
+    expect(twice.filter((r) => r.suggestions.some((s) => s.kind === 'smaller')).length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('the one who eats exactly on target never gets the "too little" alert', () => {
+    expect(byId('exact').filter((r) => r.tooLittleDay !== undefined)).toHaveLength(0);
+  });
+
+  it('the one who eats 500 kcal too little gets it within 14 days in at least 9 of 10 runs', () => {
+    expect(byId('too-little').filter((r) => r.tooLittleDay !== undefined && r.tooLittleDay < 14).length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('consistent person: a start 300 kcal off ends within 150 kcal of the truth by week 12 in at least 9 of 10 runs', () => {
+    const ok = byId('consistent').filter((r) => r.week12?.learned !== undefined && Math.abs(r.week12.learned - r.week12.real) <= 150);
+    expect(ok.length).toBeGreaterThanOrEqual(9);
+  });
+});

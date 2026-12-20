@@ -1,13 +1,17 @@
 import type { Anchor, Entry } from './food';
-import { ACTIVITY_DEFAULT, ACTIVITY_FACTOR, CUT_RATE_PER_WEEK, FAT_MIN_PER_KG, KCAL_BAND, KCAL_PER_G, KCAL_PER_KG, MAX_BELOW_MAINTENANCE, MEAL_PICK_WINDOW_MIN, PROTEIN_PER_KG, ROUND_KCAL, SPREAD_MAX, TOO_LITTLE } from './tuning';
+import type { PhaseType } from './types';
+import { ACTIVITY_DEFAULT, ACTIVITY_FACTOR, BUILD_SURPLUS, CUT_RATE_PER_WEEK, FAT_MIN_PER_KG, KCAL_BAND, KCAL_PER_G, KCAL_PER_KG, MAX_BELOW_MAINTENANCE, MEAL_PICK_WINDOW_MIN, PEAK_SURPLUS, PROTEIN_PER_KG, ROUND_KCAL, SPREAD_MAX, TOO_LITTLE } from './tuning';
 
 /**
- * §6.5 calorie and protein targets. Until Stage 3 brings phases: maintenance, or a simple Cut.
- * The starting estimate is a guess that real data corrects later, and the app says so.
+ * §6.5 calorie and protein targets, by phase (§2). The starting estimate is a guess that real
+ * data corrects: the weekly review can move what you burn towards the learned value (§7) and
+ * nudge a phase's target, never below the floor.
  */
 
 export type Activity = keyof typeof ACTIVITY_FACTOR;
-export type EatingMode = 'maintain' | 'cut';
+/** The phase the targets are for (Stage 2 knew only Maintain and Cut). */
+export type EatingMode = PhaseType;
+export type TrackingDepth = 'full' | 'light' | 'off';
 
 export interface Body {
   kg: number;
@@ -38,6 +42,8 @@ export interface Targets {
   /** A Cut that had to be gentler because of the floor: it will take longer. */
   floorLimited: boolean;
   proteinPerKg: number;
+  /** §2 how much I track in this phase. Light: meals and protein only, no calories shown. */
+  tracking?: TrackingDepth;
 }
 
 export const round10 = (n: number) => Math.round(n / ROUND_KCAL) * ROUND_KCAL;
@@ -47,20 +53,34 @@ export function restingNeed(b: Body): number {
   return 10 * b.kg + 6.25 * b.heightCm - 5 * b.age + (b.sex === 'male' ? 5 : -161);
 }
 
-/** The day's targets from my body, the mode and the protein setting. */
-export function dayTargets(b: Body, mode: EatingMode, opts: { proteinPerKg?: number; goalKg?: number } = {}): Targets {
+export interface TargetOptions {
+  proteinPerKg?: number;
+  goalKg?: number;
+  /** What the review learned: added to the formula's "what you burn" (§7, rule 9). */
+  burnAdjust?: number;
+  /** Added to this phase's target by the review or by hand (rules 6, 7, 9). */
+  kcalAdjust?: number;
+  tracking?: TrackingDepth;
+}
+
+/** What you burn in a day: resting need × activity, plus what the review learned. */
+export const burnOf = (b: Body, burnAdjust = 0) => restingNeed(b) * ACTIVITY_FACTOR[b.activity ?? ACTIVITY_DEFAULT] + burnAdjust;
+
+/** The day's targets from my body and the phase. */
+export function dayTargets(b: Body, mode: EatingMode, opts: TargetOptions = {}): Targets {
   const resting = restingNeed(b);
-  const burn = resting * ACTIVITY_FACTOR[b.activity ?? ACTIVITY_DEFAULT];
+  const burn = burnOf(b, opts.burnAdjust);
+  // §6.5 hard floor: never below resting need, or more than 20 % below what you burn.
   const floor = Math.max(resting, burn * (1 - MAX_BELOW_MAINTENANCE));
   let kcal = burn;
+  if (mode === 'cut') kcal = burn - (b.kg * CUT_RATE_PER_WEEK * KCAL_PER_KG) / 7; // −0.5 % of bodyweight a week
+  else if (mode === 'build') kcal = burn * (1 + BUILD_SURPLUS);
+  else if (mode === 'peak') kcal = burn * (1 + PEAK_SURPLUS);
+  kcal += opts.kcalAdjust ?? 0;
   let floorLimited = false;
-  if (mode === 'cut') {
-    // −0.5 % of bodyweight a week.
-    kcal = burn - (b.kg * CUT_RATE_PER_WEEK * KCAL_PER_KG) / 7;
-    if (kcal < floor) {
-      kcal = floor;
-      floorLimited = true;
-    }
+  if (kcal < floor) {
+    kcal = floor;
+    floorLimited = mode === 'cut' || (opts.kcalAdjust ?? 0) < 0;
   }
   const perKg = Math.min(PROTEIN_PER_KG.max, Math.max(PROTEIN_PER_KG.min, opts.proteinPerKg ?? (mode === 'cut' ? PROTEIN_PER_KG.cut : PROTEIN_PER_KG.other)));
   // §6.5: protein on the lower of trend weight and goal weight.
@@ -82,6 +102,7 @@ export function dayTargets(b: Body, mode: EatingMode, opts: { proteinPerKg?: num
     floor: round10(floor),
     floorLimited,
     proteinPerKg: perKg,
+    tracking: opts.tracking,
   };
 }
 
