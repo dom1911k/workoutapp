@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScanLine } from 'lucide-react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ask } from '../components/Confirm';
 import { FoodFlow, per100Line, PrepTag, type FoodTarget } from '../components/FoodFlow';

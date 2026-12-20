@@ -182,6 +182,25 @@ export function expectedWords(t: PhaseType, kg?: number): string {
   return `${f(lo)}–${f(hi)} kg more a week`;
 }
 
+/**
+ * §7 the phase's expected band, drawn behind the trend line: it opens from the trend on the
+ * phase's first day by the band's % a week. A straight fan, so its two ends are enough.
+ * None for Re-entry (not judged) or before there's a trend to start from.
+ */
+export function expectedBand(t: PhaseType, start: string, trend: { day: string; trend: number }[], to: string): { day: string; lo: number; hi: number }[] | undefined {
+  const b = weightBand(t);
+  if (!b || to <= start) return undefined;
+  const before = trend.filter((p) => p.day <= start);
+  const at = before[before.length - 1] ?? trend.find((p) => p.day > start && p.day < to);
+  if (!at) return undefined;
+  const from = at.day > start ? at.day : start;
+  const weeks = daysBetween(from, to) / 7;
+  return [
+    { day: from, lo: at.trend, hi: at.trend },
+    { day: to, lo: at.trend * (1 + (b[0] * weeks) / 100), hi: at.trend * (1 + (b[1] * weeks) / 100) },
+  ];
+}
+
 /** §2 at the planned end, or after 10 weeks of cutting: extend, move on, or 2 weeks at maintenance first. */
 export interface EndQuestion {
   /** Why it's asked now. */

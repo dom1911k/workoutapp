@@ -6,7 +6,8 @@ import type { Programme, SessionTemplate } from '../engine/types';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta } from './db';
 import { activeSession, type SessionRow } from './session';
-import { asDone, doneSessions, fillContext, getSettings, inLighterWeek, phaseLabel, reentryWeeksForGap, toHistory, trainingPhase, type TrainingSettings } from './training';
+import { steer } from './phases';
+import { asDone, doneSessions, fillContext, getSettings, reentryWeeksForGap, toHistory, type TrainingSettings } from './training';
 
 /** A session left open this long is asked about next time: Finish it or Discard (§5.7). */
 export const STALE_MS = STALE_SESSION_HOURS * 60 * 60 * 1000;
@@ -58,7 +59,8 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
   const real = done.filter((s) => !s.lightOnly);
   const lastReal = real[real.length - 1]?.day;
   const gap = lastReal ? daysBetween(lastReal, today) : undefined;
-  const phase = trainingPhase(settings, today);
+  const st = await steer(today);
+  const phase = st.training;
   const dismissed = await getMeta<string | null>('reentryOfferDismissed', null);
   const reentryOffer =
     gap !== undefined && gap >= GAP.reentryFrom && phase.type !== 'reentry' && dismissed !== lastReal ? { weeks: reentryWeeksForGap(gap), days: gap } : undefined;
@@ -72,7 +74,7 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
   }).length;
   const runDown = done.filter((s) => s.day >= addDays(today, -14) && s.readiness && lowDay(s.readiness)).length;
   const lighterDismissed = await getMeta<string | null>('lighterWeekDismissed', null);
-  const lighterWeek = inLighterWeek(settings, today);
+  const lighterWeek = st.lighterWeek;
   const lighterWeekOffer =
     phase.type !== 'reentry' &&
     !lighterWeek &&
@@ -92,7 +94,7 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
     next,
     queue: queueFrom(p, next),
     dots: weekDots(lite, today),
-    phase: phaseLabel(phase) + (lighterWeek ? ' · lighter week' : ''),
+    phase: st.label,
     plan,
     active,
     stale: !!active && now - active.touchedAt > STALE_MS,

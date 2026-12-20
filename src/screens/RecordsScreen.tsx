@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { NumberField, Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';

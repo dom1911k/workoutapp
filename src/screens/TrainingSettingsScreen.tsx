@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { HurtsSheet } from '../components/HurtsSheet';
 import { NumberField, Seg, TimeField, Toggles } from '../components/inputs';
@@ -10,9 +10,10 @@ import { AREAS } from '../engine/pain';
 import { WEEKDAYS_SHORT } from '../engine/queue';
 import { SIZE_MINUTES } from '../engine/tuning';
 import type { Size } from '../engine/types';
-import { addDays, dayKey, daysBetween } from '../lib/day';
+import { addDays, dayKey } from '../lib/day';
 import { db } from '../lib/db';
-import { clearPainStop, exerciseById, getProfile, getSettings, inLighterWeek, injuries, painStops, phaseLabel, saveProfile, saveSettings, trainingPhase, type Profile } from '../lib/training';
+import { clearPainStop, exerciseById, getProfile, getSettings, injuries, painStops, saveProfile, saveSettings, type Profile } from '../lib/training';
+import { steer } from '../lib/phases';
 import { dayName } from './HistoryScreen';
 import { retarget } from '../lib/targets';
 
@@ -23,6 +24,7 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
   const data = useLiveQuery(async () => {
     const stops = await painStops();
     return {
+      st: await steer(),
       s: await getSettings(),
       inj: await injuries(),
       stops: await Promise.all(stops.map(async (p) => ({ ...p, name: (await exerciseById(p.exerciseId))?.name ?? p.exerciseId }))),
@@ -30,9 +32,8 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
   }, []);
   const [hurts, setHurts] = useState(false);
   if (!data?.s) return <Screen title="Training" onBack={nav.back}><Skeleton /></Screen>;
-  const { s, inj, stops } = data;
+  const { s, st, inj, stops } = data;
   const today = dayKey();
-  const phase = trainingPhase(s, today);
   const save = (p: Partial<typeof s>) => saveSettings({ ...s, ...p });
   return (
     <Screen title="Training" onBack={nav.back}>
@@ -47,32 +48,17 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
       <Section n="03" label="Usual length">
         <Seg options={(['full', 'short', 'minimum'] as Size[]).map((v) => ({ value: v, label: `${SIZE_MINUTES[v][0]}–${SIZE_MINUTES[v][1]}` }))} value={s.size} onChange={(size) => void save({ size })} />
       </Section>
-      <Section n="04" label="Phase" right={phaseLabel(phase)}>
-        {phase.type === 'reentry' ? (
-          <>
-            <p className="text-[15px] leading-snug">Re-entry until {dayName(addDays(s.reentryStart, s.reentryWeeks * 7 - 1))}, then Maintain until phases come in a later version.</p>
-            <Button kind="outline" className="w-full" onClick={() => void save({ reentryWeeks: Math.max(0, Math.floor(daysBetween(s.reentryStart, today) / 7)) })}>
-              End Re-entry now
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className="text-[15px] leading-snug">Maintain: one heavy set and lighter sets on the main lifts, normal progression.</p>
-            <div className="flex gap-2">
-              {[1, 2, 3].map((w) => (
-                <Button key={w} kind="outline" className="flex-1" onClick={() => void save({ reentryStart: today, reentryWeeks: w }).then(() => toast(`Re-entry, ${w} week${w > 1 ? 's' : ''}.`))}>
-                  Re-entry {w} wk
-                </Button>
-              ))}
-            </div>
-          </>
-        )}
-        {inLighterWeek(s, today) ? (
+      <Section n="04" label="Phase" right={st.label}>
+        <p className="text-[15px] leading-snug">The phase sets how the main lifts progress, the targets and how much you track.</p>
+        <Button kind="outline" className="w-full" onClick={() => nav.open('phase')}>
+          Phase and plan
+        </Button>
+        {st.lighterWeek ? (
           <Button kind="outline" className="w-full" onClick={() => void save({ lighterWeekFrom: undefined, lighterWeekCountFrom: today })}>
             End the lighter week
           </Button>
         ) : (
-          phase.type !== 'reentry' && (
+          st.training.type !== 'reentry' && (
             <Button kind="quiet" className="w-full" onClick={() => void save({ lighterWeekFrom: today, lighterWeekCountFrom: addDays(today, 7) })}>
               Start a lighter week now
             </Button>

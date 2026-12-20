@@ -11,7 +11,7 @@ import { Toasts } from './components/Toast';
 import { ConfirmHost } from './components/Confirm';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { closeTopSheet } from './components/Sheet';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from './lib/live';
 import { startAutoBackup } from './lib/autoBackup';
 import { getMeta } from './lib/db';
 import { activeSession } from './lib/session';
@@ -30,8 +30,14 @@ import { MealTimesScreen, MealScreen, MealsScreen } from './screens/MealScreens'
 import { WeightScreen } from './screens/WeightScreen';
 import { EatingScreen, FoodDataScreen, FoodWeekScreen, RemindersScreen } from './screens/FoodScreens';
 import { onOpenRequest } from './lib/navBus';
+import { PhaseScreen, WelcomeScreen } from './screens/PhaseScreen';
+import { ReviewScreen, ReviewSettingsScreen } from './screens/ReviewScreen';
+import { GoalScreen, GoalsScreen } from './screens/GoalsScreen';
 import { startReminders } from './lib/reminders';
 import { startShortcuts } from './lib/shortcuts';
+import { ensurePhases } from './lib/phases';
+import { ensureGoals } from './lib/goals';
+import { updateLearned } from './lib/review';
 
 export type Tab = 'today' | 'train' | 'eat' | 'progress';
 export type Page =
@@ -58,7 +64,13 @@ export type Page =
   | 'foodWeek'
   | 'foodData'
   | 'eating'
-  | 'reminders';
+  | 'reminders'
+  | 'phase'
+  | 'welcome'
+  | 'review'
+  | 'reviewSettings'
+  | 'goals'
+  | 'goal';
 
 type Params = Record<string, string>;
 interface Entry {
@@ -96,6 +108,9 @@ export function App() {
     void navigator.storage?.persist?.().catch(() => undefined);
     // §5.7: if Android closed the app mid-session, reopen exactly where I was.
     void activeSession().then((s) => s && !s.past && Date.now() - s.touchedAt < STALE_MS && setStack([{ page: 'workout', params: { id: s.id } }]));
+    // Stage 3: the Re-entry and eating mode from the settings become phases, once; then goals.
+    // The learned burn is worked out once a week (§7); opening the app is enough to keep it fresh.
+    void ensurePhases().then(() => ensureGoals()).then(() => updateLearned());
     const stops = [startAutoBackup(), startReminders()];
     return () => stops.forEach((s) => s());
   }, []);
@@ -205,6 +220,12 @@ export function App() {
   else if (page === 'foodData') content = <FoodDataScreen nav={nav} />;
   else if (page === 'eating') content = <EatingScreen nav={nav} />;
   else if (page === 'reminders') content = <RemindersScreen nav={nav} />;
+  else if (page === 'phase') content = <PhaseScreen nav={nav} />;
+  else if (page === 'welcome') content = <WelcomeScreen nav={nav} />;
+  else if (page === 'review') content = <ReviewScreen nav={nav} />;
+  else if (page === 'reviewSettings') content = <ReviewSettingsScreen nav={nav} />;
+  else if (page === 'goals') content = <GoalsScreen nav={nav} />;
+  else if (page === 'goal') content = <GoalScreen nav={nav} id={p.id} kind={p.kind} />;
   else if (tab === 'today') content = <TodayScreen nav={nav} />;
   else if (tab === 'train') content = <TrainScreen nav={nav} />;
   else if (tab === 'eat') content = <EatScreen nav={nav} />;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Anchor, Entry } from '../engine/food';
 import { dayPicture, type DayPicture, type Targets } from '../engine/targets';
 import { dayKey } from '../lib/day';
@@ -59,6 +59,17 @@ export function DayTargets({ t, anchors, entries, isToday }: { t: Targets; ancho
   const max = Math.max(t.high, p.eaten.kcal + p.planned.kcal) * 1.04;
   const pc = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
   const next = isToday ? p.ahead[0] : undefined;
+  // §2 Light tracking: meals eaten and protein only, no calories shown. Off: weigh-ins only.
+  if (t.tracking === 'off') return <p className="border-b border-rule py-3 text-[15px] leading-snug text-ink-soft">Tracking is off in this phase: weigh-ins only. Logging food is still fine.</p>;
+  if (t.tracking === 'light')
+    return (
+      <div className="space-y-1 border-b border-rule py-3">
+        <span className="font-mono text-[15px] font-medium">
+          {Math.round(p.eaten.protein)} <span className="text-ink-soft">of {t.protein} g protein</span>
+        </span>
+        <p className="text-[15px] leading-snug text-ink-soft">Light tracking: meals and protein only.</p>
+      </div>
+    );
   return (
     <div className="space-y-2 border-b border-rule py-3">
       <div className="flex items-baseline justify-between gap-3">

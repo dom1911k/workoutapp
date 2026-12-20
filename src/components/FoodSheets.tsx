@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import { ScanLine, Search } from 'lucide-react';
 import { BETWEEN, dayStatus, mealNumbers, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
 import { forAmount, portionOf, portionShare, regram } from '../engine/foods';

@@ -66,10 +66,10 @@ export function Box({ children, warn, className = '' }: { children: ReactNode; w
 }
 
 /** A line of the log: small-print key on the left, the value on the right of it. */
-export function KV({ k, children }: { k: ReactNode; children: ReactNode }) {
+export function KV({ k, children, center }: { k: ReactNode; children: ReactNode; center?: boolean }) {
   return (
-    <div className="flex gap-3 border-t border-rule py-2 text-[15px] leading-snug first:border-t-0">
-      <span className="label w-24 shrink-0 pt-0.5 text-[11px] text-ink-soft">{k}</span>
+    <div className={`flex gap-3 border-t border-rule py-2 text-[15px] leading-snug first:border-t-0 ${center ? 'items-center' : ''}`}>
+      <span className={`label w-24 shrink-0 text-[11px] text-ink-soft ${center ? '' : 'pt-0.5'}`}>{k}</span>
       <span className="min-w-0 flex-1">{children}</span>
     </div>
   );

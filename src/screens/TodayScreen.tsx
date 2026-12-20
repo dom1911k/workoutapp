@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ScanLine } from 'lucide-react';
 import { AddSheet, MissingCard, numbers, useFoodDay, UsualRow } from '../components/FoodSheets';
@@ -17,10 +17,15 @@ import { UpdateNotice } from '../components/Updates';
 import { useWeight, WeighInCard } from '../components/WeighIn';
 import { PhaseLine } from '../components/Week';
 import { askAboutYesterday, nextMeal, totals, usualFor } from '../engine/food';
-import { SNACK_BEFORE_TRAINING_H, TODAY_HOURS, WEIGH_IN_UNTIL_HOUR } from '../engine/tuning';
+import { SNACK_BEFORE_TRAINING_H, TODAY_HOURS, VACATION_SESSION_MIN, WEIGH_IN_UNTIL_HOUR } from '../engine/tuning';
 import { addDays, afterMidnight, dayKey } from '../lib/day';
 import { fmtWeight } from '../lib/num';
 import { trainOverview } from '../lib/overview';
+import { todaySteer } from '../lib/phases';
+import { reachedGoal } from '../lib/goals';
+import { planFree, startSession } from '../lib/session';
+import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, ReviewBody } from '../components/SteerCards';
+import { ReachedBody } from './GoalsScreen';
 
 const SHORT_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -55,10 +60,12 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
   const w = useWeight();
   const tg = useDayTargets(today);
   const low = useTooLittle(f?.anchors);
+  const s = useLiveQuery(() => todaySteer(fixed ?? Date.now()), [today, fixed]);
+  const reached = useLiveQuery(async () => (await reachedGoal(today)) ?? null, [today]);
   const [add, setAdd] = useState<string | null>(null);
   const [scan, setScan] = useState<string | null>(null);
   // Right after the day turns, the overview can still be yesterday's for a moment.
-  if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined) return <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
+  if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || reached === undefined) return <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
   if (!o) return null;
 
   const hour = new Date(now).getHours() + (afterMidnight(now) ? 24 : 0);
@@ -66,8 +73,41 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
   const open: Card[] = [];
   const done: string[] = [];
 
-  // During a session: only "Back to your workout".
-  if (o.active && !o.stale) {
+  const paused = s.st.now?.paused;
+  const tracking = tg.t?.tracking ?? 'full';
+
+  // §6.7 after 5+ days without an entry: one question first, nothing else.
+  if (s.gap && !o.active) {
+    open.push({ key: 'gap', label: 'Welcome back', body: (first) => <GapBody gap={s.gap!} first={first} /> });
+  } else if (paused && !(o.active && !o.stale)) {
+    // §6.7 on a pause: no weigh-ins, no review, nothing expected.
+    if (s.backHome) open.push({ key: 'home', label: 'Vacation', right: 'return day', body: (first) => <BackHomeBody st={s.st} nav={nav} first={first} /> });
+    if (paused.kind === 'ill') open.push({ key: 'ill', label: 'Ill', body: (first) => <IllBody nav={nav} first={first} /> });
+    else {
+      const logged = new Set(f.entries.map((e) => e.meal));
+      const next = paused.level === 'meals' ? nextMeal(f.anchors, hhmm(now), logged) : undefined;
+      if (next) open.push({ key: `ate-${next.id}`, label: next.name, right: next.time, body: (first) => <AteBody meal={next.id} name={next.name} first={first} /> });
+      if (!o.trainedToday)
+        open.push({
+          key: 'band',
+          label: 'If you feel like it',
+          body: () => (
+            <div className="space-y-2">
+              <p className="text-[16px] leading-snug">A {VACATION_SESSION_MIN[0]}–{VACATION_SESSION_MIN[1]} minute session with bands or bodyweight fills a square. Nothing is expected.</p>
+              <Button kind="outline" className="w-full" onClick={async () => nav.open('workout', { id: await startSession(await planFree()) })}>
+                Free session
+              </Button>
+            </div>
+          ),
+        });
+      for (const a of f.anchors) {
+        const mine = f.entries.filter((e) => e.meal === a.id && !e.planned);
+        if (mine.length) done.push(`${a.name}: ${mine.map((e) => (e.name ?? 'ate').toLowerCase()).join(', ')}`);
+      }
+    }
+    if (o.trainedToday) done.push('Session done ✓');
+  } else if (o.active && !o.stale) {
+    // During a session: only "Back to your workout".
     open.push({ key: 'workout', label: 'Workout', body: () => <ActiveCard nav={nav} o={o} /> });
   } else {
     if (o.active) open.push({ key: 'stale', label: 'Open workout', body: () => <ActiveCard nav={nav} o={o} /> });
@@ -104,7 +144,7 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
       const planned = f.entries.filter((e) => e.meal === id && e.planned);
       const ahead = picture?.ahead.find((x) => x.anchor.id === id);
       // §10.1 midday: lunch with its target. Evening: what's left today, in one sentence.
-      const line = picture && tg.t ? (hour >= TODAY_HOURS.evening ? leftSentence(picture, tg.t) : ahead && !picture.comesInLow ? mealTargetText(ahead) : leftSentence(picture, tg.t)) : hour >= TODAY_HOURS.evening && (t.kcal > 0 || t.protein > 0) ? `So far today: ${numbers(t)}.` : undefined;
+      const line = tracking === 'light' && tg.t ? `Protein so far: ${Math.round(t.protein)} of ${tg.t.protein} g.` : picture && tg.t ? (hour >= TODAY_HOURS.evening ? leftSentence(picture, tg.t) : ahead && !picture.comesInLow ? mealTargetText(ahead) : leftSentence(picture, tg.t)) : hour >= TODAY_HOURS.evening && (t.kcal > 0 || t.protein > 0) ? `So far today: ${numbers(t)}.` : undefined;
       return {
         key: `meal-${id}`,
         label: a.name,
@@ -155,15 +195,28 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
       open.length = 0;
       open.push({ key: 'end', label: 'Today', body: () => <p className="text-[22px] leading-snug">That’s it for today.</p> });
     } else {
+      // §10.1 review day, from midday: the review, on top.
+      if (s.review) open.push({ key: 'review', label: 'Weekly review', body: (first) => <ReviewBody nav={nav} first={first} day={s.review!.day} /> });
       if (hour < WEIGH_IN_UNTIL_HOUR && !weighed) open.push({ key: 'weigh', label: 'Weigh-in', right: w.collecting ?? (w.last ? `trend ${fmtWeight(w.last.trend)}` : undefined), body: (first) => <WeighInCard primary={first} /> });
-      const next = nextMeal(f.anchors, time, logged);
+      // Tracking Off in this phase: weigh-ins only, no meal cards.
+      const next = tracking === 'off' ? undefined : nextMeal(f.anchors, time, logged);
       // Before training: the session comes first.
       if (beforeTraining) open.push(sessionCard);
       if (next) open.push(mealCard(next.id));
       // §6.5 a real alert, right after the next meal.
-      if (low) open.push({ key: 'low', label: 'Eating too little', body: (first) => <LowBody anchors={f.anchors} low={low} first={first} /> });
-      if (missingY.length) open.push({ key: 'missing', label: 'Yesterday', body: () => <MissingCard day={yesterday} missing={missingY} /> });
+      if (low && tracking === 'full') open.push({ key: 'low', label: 'Eating too little', body: (first) => <LowBody anchors={f.anchors} low={low} first={first} /> });
+      // §2 at the planned end of a phase; §3 a goal reached; the first plan, once.
+      if (s.end) open.push({ key: 'end', label: s.end.reason === 'long-cut' ? 'A break?' : 'Phase ends', body: (first) => <EndBody q={s.end!} st={s.st} nav={nav} first={first} /> });
+      if (reached) open.push({ key: 'reached', label: 'Goal reached', body: () => <ReachedBody v={reached} /> });
+      if (s.proposal) open.push({ key: 'plan', label: 'Your plan', body: () => <ProposalBody st={s.st} nav={nav} /> });
+      if (missingY.length && tracking !== 'off' && !s.afterGap) open.push({ key: 'missing', label: 'Yesterday', body: () => <MissingCard day={yesterday} missing={missingY} /> });
       if (!beforeTraining && o.plan.training && !o.trainedToday) open.push(sessionCard);
+      // §6.7 right after a gap: one action, usually a Short session or the next meal. No backlog.
+      if (s.afterGap) {
+        const one = open.find((c) => c.key === 'train') ?? open.find((c) => c.key.startsWith('meal-'));
+        open.length = 0;
+        if (one) open.push(one);
+      }
     }
 
     if (weighed) done.push(`Weighed in: ${fmtWeight(weighed.kg)} kg`);
@@ -182,8 +235,8 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
   const shown = open.slice(0, 3);
   return (
     <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}>
-      <PhaseLine phase={o.phase} {...o.dots} />
-      {!o.active && !o.trainedToday && !shown.some((c) => c.key === 'train') && (
+      <PhaseLine phase={o.phase} {...o.dots} onClick={() => nav.open('phase')} />
+      {!o.active && !o.trainedToday && !paused && !s.gap && !shown.some((c) => c.key === 'train') && (
         <div className="flex items-center gap-3 border-b border-rule py-1.5">
           <p className="flex-1 text-[16px] leading-snug">{o.plan.text}.</p>
           {/* §10.3: today's workout is always two taps away, even when its card isn't open yet. */}

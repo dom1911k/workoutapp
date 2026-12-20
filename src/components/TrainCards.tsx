@@ -3,6 +3,7 @@ import { dayKey } from '../lib/day';
 import { setMeta } from '../lib/db';
 import type { Overview } from '../lib/overview';
 import { discardSession, finishSession, type SessionRow } from '../lib/session';
+import { insertPhase } from '../lib/phases';
 import { saveSettings } from '../lib/training';
 import { ask } from './Confirm';
 import { toast } from './Toast';
@@ -79,7 +80,7 @@ export function OfferCards({ o }: { o: Overview }) {
               kind="solid"
               className="flex-1"
               onClick={async () => {
-                await saveSettings({ ...o.settings, reentryStart: o.today, reentryWeeks: o.reentryOffer!.weeks });
+                await insertPhase('reentry', o.reentryOffer!.weeks, o.today);
                 toast(`Re-entry, ${o.reentryOffer!.weeks} week${o.reentryOffer!.weeks > 1 ? 's' : ''}.`);
               }}
             >

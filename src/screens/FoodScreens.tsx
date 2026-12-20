@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { Seg, Stepper } from '../components/inputs';
 import { toast } from '../components/Toast';
@@ -9,7 +9,7 @@ import { Box, Button, KV, Screen, Section, Skeleton } from '../components/ui';
 import { BLS_CREDIT, BLS_DOI } from '../engine/bls';
 import type { DayStatus } from '../engine/food';
 import { inQuiet, reminderTime } from '../engine/reminder';
-import { dayTargets, restingNeed, weekAverage, type EatingMode } from '../engine/targets';
+import { dayTargets, restingNeed, weekAverage } from '../engine/targets';
 import { ACTIVITY_FACTOR, ACTIVITY_DEFAULT, PROTEIN_PER_KG, REMINDER } from '../engine/tuning';
 import { blsInfo, importBls } from '../lib/catalog';
 import { addDays, dayKey, weekStart } from '../lib/day';
@@ -18,7 +18,10 @@ import { anchors as getAnchors } from '../lib/food';
 import { fmtNum } from '../lib/num';
 import { OFF_CREDIT } from '../lib/off';
 import { reminderSettings, setReminder } from '../lib/reminders';
-import { bodyNow, changeEating, eatingSettings, foodWeek } from '../lib/targets';
+import { bodyNow, burnAdjust, changeProtein, changes, foodWeek, targetsFor, type ChangeRow } from '../lib/targets';
+import { steer } from '../lib/phases';
+import { learnedBurn, reviewDay } from '../lib/review';
+import { TRACKING_NAMES } from '../engine/phases';
 import { dayName } from './HistoryScreen';
 
 const STATUS_WORD: Record<DayStatus, string> = { complete: '✓ complete', partial: 'partial', open: 'open', 'not-tracked': 'not tracked' };
@@ -198,19 +201,17 @@ export function FoodDataScreen({ nav }: { nav: Nav }) {
 const ACTIVE_WORD: Record<string, string> = { low: 'little', some: 'some', active: 'active', very: 'very active' };
 
 /**
- * §6.5 targets, set by hand until the weekly review exists: Maintain or Cut, and protein per kg.
- * A change starts tomorrow morning, or now if nothing is logged today (§2).
+ * §6.5 targets. The phase sets them (§2); the weekly review moves them (§8). By hand: protein per
+ * kg. A change starts tomorrow morning, or now if nothing is logged today.
  */
 export function EatingScreen({ nav }: { nav: Nav }) {
-  const data = useLiveQuery(async () => ({ s: await eatingSettings(), body: await bodyNow() }), []);
-  const [mode, setMode] = useState<EatingMode | null>(null);
+  const data = useLiveQuery(async () => {
+    const st = await steer();
+    return { st, body: await bodyNow(), t: await targetsFor(), adjust: await burnAdjust(), learned: await learnedBurn(), log: await changes(8), reviewDay: await reviewDay() };
+  }, []);
   const [perKg, setPerKg] = useState<number | null>(null);
   if (!data) return <Screen title="Targets" onBack={nav.back}><Skeleton /></Screen>;
-  const { s, body } = data;
-  const m = mode ?? s.mode;
-  const defaultKg = m === 'cut' ? PROTEIN_PER_KG.cut : PROTEIN_PER_KG.other;
-  const pk = perKg ?? s.proteinPerKg ?? defaultKg;
-  const changed = m !== s.mode || Math.abs(pk - (s.proteinPerKg ?? defaultKg)) > 0.01;
+  const { st, body, t, adjust, learned, log } = data;
   if (!body.body)
     return (
       <Screen title="Targets" onBack={nav.back}>
@@ -223,48 +224,55 @@ export function EatingScreen({ nav }: { nav: Nav }) {
       </Screen>
     );
   const b = body.body;
-  const t = dayTargets(b, m, { proteinPerKg: pk });
+  const ph = st.now?.phase;
+  const type = ph?.type ?? 'maintain';
+  const defaultKg = type === 'cut' ? PROTEIN_PER_KG.cut : PROTEIN_PER_KG.other;
+  const saved = ph?.proteinPerKg ?? defaultKg;
+  const pk = perKg ?? saved;
+  const changed = Math.abs(pk - saved) > 0.01;
   const factor = ACTIVITY_FACTOR[b.activity ?? ACTIVITY_DEFAULT];
+  const preview = t ? dayTargets(b, type, { proteinPerKg: pk, kcalAdjust: ph?.kcalAdjust, burnAdjust: adjust, tracking: t.tracking }) : undefined;
   return (
-    <Screen title="Targets" subtitle="A first guess from a formula. Your weigh-ins and complete days will correct it." onBack={nav.back}>
-      <Section n="01" label="Goal for now">
-        <Seg
-          options={[
-            { value: 'maintain', label: 'Maintain' },
-            { value: 'cut', label: 'Cut' },
-          ]}
-          value={m}
-          onChange={setMode}
-        />
-        <p className="text-[15px] leading-snug text-ink-soft">
-          {m === 'cut'
-            ? 'Lose about 0.5 % of your weight a week. Never more than 20 % under what you burn, never under what your body needs at rest.'
-            : 'Eat what you burn and keep your weight.'}
-        </p>
+    <Screen title="Targets" subtitle="A first guess from a formula. Your weigh-ins and complete days correct it, through the weekly review." onBack={nav.back}>
+      <Section n="01" label="Set by your phase" right={st.label}>
+        {st.now?.paused ? (
+          <p className="text-[16px] leading-snug">Paused: no targets until you’re back.</p>
+        ) : (
+          <p className="text-[16px] leading-snug">{PHASE_EATS[type]}</p>
+        )}
+        <Button kind="outline" className="w-full" onClick={() => nav.open('phase')}>
+          Phase and plan
+        </Button>
       </Section>
       <Section n="02" label="What you burn in a day">
         <div>
           <KV k="At rest">{fmtNum(Math.round(restingNeed(b) / 10) * 10)} kcal</KV>
-          <KV k="In a day">
-            about {fmtNum(t.burn)} kcal <span className="text-ink-soft">(× {factor}, {ACTIVE_WORD[b.activity ?? ACTIVITY_DEFAULT]} outside training)</span>
+          <KV k="Formula">
+            about {fmtNum(Math.round((restingNeed(b) * factor) / 10) * 10)} kcal <span className="text-ink-soft">(× {factor}, {ACTIVE_WORD[b.activity ?? ACTIVITY_DEFAULT]} outside training)</span>
           </KV>
+          {adjust !== 0 && <KV k="Review">{adjust > 0 ? '+' : '−'}{fmtNum(Math.abs(adjust))} kcal, from your own numbers</KV>}
+          {learned?.value !== undefined && <KV k="Learned">about {fmtNum(learned.value)} kcal</KV>}
           <KV k="From">
             {b.kg.toFixed(1)} kg, {b.heightCm} cm, {b.age} years
           </KV>
         </div>
         <p className="text-[14px] leading-snug text-ink-soft">Training is already in this. No calories are added back for workouts.</p>
       </Section>
-      <Section n="03" label="Each day" right={m === 'cut' ? 'Cut' : 'Maintain'}>
-        <KcalProtein kcal={t.kcal} protein={t.protein} />
-        <div>
-          <KV k="On target">
-            {fmtNum(t.low)}–{fmtNum(t.high)} kcal
-          </KV>
-          <KV k="Fat">at least {t.fat} g</KV>
-          <KV k="Carbs">about {t.carbs} g, the rest</KV>
-        </div>
-        {t.floorLimited && <Box>Held at the limit: a Cut never goes lower than this for you. It just takes longer.</Box>}
-      </Section>
+      {preview && (
+        <Section n="03" label="Each day" right={t?.tracking === 'full' ? undefined : `${TRACKING_NAMES[t!.tracking!]} tracking`}>
+          <KcalProtein kcal={preview.kcal} protein={preview.protein} />
+          <div>
+            <KV k="On target">
+              {fmtNum(preview.low)}–{fmtNum(preview.high)} kcal
+            </KV>
+            <KV k="Fat">at least {preview.fat} g</KV>
+            <KV k="Carbs">about {preview.carbs} g, the rest</KV>
+          </div>
+          {t?.tracking === 'light' && <p className="text-[14px] leading-snug text-ink-soft">Light tracking: only meals and protein are shown during the day.</p>}
+          {t?.tracking === 'off' && <p className="text-[14px] leading-snug text-ink-soft">Tracking is off in this phase: only weigh-ins.</p>}
+          {preview.floorLimited && <Box>Held at the limit: a Cut never goes lower than this for you. It just takes longer.</Box>}
+        </Section>
+      )}
       <Section n="04" label="Protein" right="a minimum, more is fine">
         <Stepper
           size="md"
@@ -274,24 +282,54 @@ export function EatingScreen({ nav }: { nav: Nav }) {
           onStep={(d) => setPerKg(Math.min(PROTEIN_PER_KG.max, Math.max(PROTEIN_PER_KG.min, Math.round((pk + d * 0.1) * 10) / 10)))}
           onType={(n) => setPerKg(Math.min(PROTEIN_PER_KG.max, Math.max(PROTEIN_PER_KG.min, Math.round(n * 10) / 10)))}
         />
-      </Section>
-      <div className="pt-3">
         <Button
-          big
           kind={changed ? 'primary' : 'outline'}
           className="w-full"
-          disabled={!changed}
+          disabled={!changed || !ph}
           onClick={async () => {
-            const when = await changeEating({ mode: m, proteinPerKg: Math.abs(pk - defaultKg) > 0.01 ? pk : undefined }, 'by hand');
+            const when = await changeProtein(Math.abs(pk - defaultKg) > 0.01 ? pk : undefined, 'by hand');
+            setPerKg(null);
             toast(when === 'now' ? 'Saved. Starts now.' : 'Saved. Starts tomorrow morning, today keeps its targets.', 3000);
-            nav.back();
           }}
         >
-          {changed ? 'Save' : 'No changes'}
+          {changed ? 'Save protein' : 'No changes'}
         </Button>
-      </div>
+      </Section>
+      <Section n="05" label="Changes">
+        <p className="text-[15px] leading-snug">The weekly review on {WEEKDAY[data.reviewDay]} can move calories by up to 150 kcal, once a week. A change by hand starts the next morning.</p>
+        {log.length > 0 && (
+          <ul className="space-y-1">
+            {log.map((c) => (
+              <li key={c.id} className="flex gap-3 text-[15px] leading-snug">
+                <span className="w-16 shrink-0 font-mono text-[13px] text-ink-soft">{shortDate(c.day ?? dayKey(c.at))}</span>
+                <span>{changeWords(c)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
     </Screen>
   );
+}
+
+const WEEKDAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+const PHASE_EATS: Record<string, string> = {
+  reentry: 'Re-entry: eat what you burn. Weight isn’t judged yet.',
+  cut: 'Cut: lose about 0.5 % of your weight a week. Never more than 20 % under what you burn, never under what your body needs at rest.',
+  maintain: 'Maintain: eat what you burn and keep your weight.',
+  build: 'Build: about 5 % more than you burn, for slow, steady gains.',
+  peak: 'Peak: eat what you burn, so the heavy sessions have fuel.',
+};
+
+/** One line per change: what moved, and why. */
+function changeWords(c: ChangeRow): string {
+  const why = c.why ? ` (${c.why})` : '';
+  if (c.kind === 'protein') return `Protein ${c.to === undefined ? 'back to the default' : `${c.to} g per kg`}${why}.`;
+  if (c.kind === 'kcal' || c.kind === 'burn') return `Calories ${Number(c.to) > 0 ? '+' : '−'}${Math.abs(Number(c.to))} kcal${why}.`;
+  if (c.kind === 'phase') return `Phase: ${String(c.to)}${why}.`;
+  if (c.kind === 'eating') return `Eating: ${String((c.to as { mode?: string })?.mode ?? '')}${why}.`;
+  return `${c.kind}: ${String(c.to ?? '')}${why}.`;
 }
 
 /** §6.1 reminders: off unless switched on, one per meal, with the rules in plain words. */

@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { Gear } from '../components/Gear';
 import { ActiveCard, OfferCards } from '../components/TrainCards';

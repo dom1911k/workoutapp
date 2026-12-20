@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import { AREA_JOINTS, AREAS, painAction, painAdvice, RED_FLAG_TEXT, repeatedArea, type Area, type PainReport } from '../engine/pain';
 import { swapOptions } from '../engine/programme';
 import { PATTERN_NAMES } from '../engine/library';

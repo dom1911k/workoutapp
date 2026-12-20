@@ -5,8 +5,8 @@ import { programme, type FillContext } from '../engine/programme';
 import type { DoneSession } from '../engine/queue';
 import type { Layoff } from '../engine/strength';
 import { REENTRY_WEEKS_BY_GAP_DAYS, REENTRY_WEEKS_BY_LAYOFF } from '../engine/tuning';
-import type { Exercise, ExerciseHistory, Gym, Joint, LoggedSet, PastRecord, Pref, Role, Size, TrainingPhase } from '../engine/types';
-import { addDays, dayKey, daysBetween } from './day';
+import type { Exercise, ExerciseHistory, Gym, Joint, LoggedSet, PastRecord, Pref, Role, Size } from '../engine/types';
+import { addDays, dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
 import type { SessionRow, SetRow } from './session';
 
@@ -41,7 +41,7 @@ export interface TrainingSettings {
   time?: string;
   /** Usual session length. */
   size: Size;
-  /** Re-entry: when it started and how many weeks. After that, Maintain (until Stage 3 has phases). */
+  /** Stage 1–2 kept the Re-entry here; since Stage 3 it lives in the phases (lib/phases.ts moves it once). */
   reentryStart: string;
   reentryWeeks: number;
   /** A lighter week runs from this Monday for 7 days. */
@@ -69,15 +69,6 @@ export function reentryWeeksForGap(days: number): number {
   for (const g of REENTRY_WEEKS_BY_GAP_DAYS) if (days >= g.from) weeks = g.weeks;
   return weeks;
 }
-
-/** Re-entry week n of N from its start; Maintain after it (§13: until Stage 3 brings phases). */
-export function trainingPhase(s: TrainingSettings, today = dayKey()): TrainingPhase {
-  const week = Math.floor(daysBetween(s.reentryStart, today) / 7) + 1;
-  if (week >= 1 && week <= s.reentryWeeks) return { type: 'reentry', week, weeks: s.reentryWeeks };
-  return { type: 'maintain' };
-}
-
-export const phaseLabel = (p: TrainingPhase) => (p.type === 'reentry' ? `Re-entry · week ${p.week} of ${p.weeks}` : 'Maintain');
 
 export const inLighterWeek = (s: TrainingSettings, today = dayKey()) =>
   !!s.lighterWeekFrom && today >= s.lighterWeekFrom && today < addDays(s.lighterWeekFrom, 7);
@@ -146,13 +137,15 @@ export interface PainStop {
   exerciseId: string;
   area: Area;
   day: string;
+  /** A swap from the weekly review (§8 rule 1) ends by itself on this day. */
+  until?: string;
 }
 
 export async function injuries(): Promise<Injury[]> {
   return ((await db.injuries.toArray()) as unknown as Injury[]).filter((i) => !i.cleared);
 }
 
-export const painStops = () => getMeta<PainStop[]>('painStops', []);
+export const painStops = async (today = dayKey()) => (await getMeta<PainStop[]>('painStops', [])).filter((p) => !p.until || today < p.until);
 export async function clearPainStop(exerciseId: string) {
   await setMeta('painStops', (await painStops()).filter((p) => p.exerciseId !== exerciseId));
 }

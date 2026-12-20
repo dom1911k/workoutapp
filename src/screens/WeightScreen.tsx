@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { DateField, NumberField } from '../components/inputs';
 import { LineChart } from '../components/LineChart';
@@ -7,34 +8,67 @@ import { toast } from '../components/Toast';
 import { Button, Empty, Screen, Section, Skeleton } from '../components/ui';
 import { useWeight, WeighInCard } from '../components/WeighIn';
 import { Seg } from '../components/inputs';
-import { addDays, dayKey } from '../lib/day';
+import { addDays, dayKey, daysBetween } from '../lib/day';
 import { db } from '../lib/db';
 import { fmtWeight } from '../lib/num';
 import type { WeighInRow } from '../lib/food';
 import { dayName } from './HistoryScreen';
+import { expectedBand, expectedWords, PHASE_NAMES } from '../engine/phases';
+import { steer } from '../lib/phases';
 
-export type Range = 30 | 90 | 365 | 0;
+/** §10.2 charts show the current phase by default, with 3 months, 1 year and all as options. */
+export type Range = 'phase' | 90 | 365 | 0;
 export const RANGES: { value: Range; label: string }[] = [
-  { value: 30, label: '1 M' },
+  { value: 'phase', label: 'Phase' },
   { value: 90, label: '3 M' },
   { value: 365, label: '1 Y' },
   { value: 0, label: 'All' },
 ];
 
-/** The weight chart with its range chips. Phases (and their expected band) come in Stage 3. */
+/** The weight chart with its range chips, and the current phase's expected band behind it (§7). */
 export function WeightChart({ range }: { range: Range }) {
   const w = useWeight();
-  if (!w || w.pts.length < 2) return null;
-  const from = range ? addDays(dayKey(), -range) : '0000';
+  const st = useLiveQuery(() => steer(), []);
+  if (!w || !st || w.pts.length < 2) return null;
+  const today = dayKey();
+  const phase = st.now?.phase;
+  const phaseFrom = phase?.start;
+  const from = range === 'phase' ? (phaseFrom ?? addDays(today, -90)) : range ? addDays(today, -range) : '0000';
   const pts = w.pts.filter((p) => p.day >= from);
-  if (pts.length < 2) return <p className="text-[15px] text-ink-soft">No weigh-ins in this range.</p>;
-  return <LineChart unit="kg" step={0.5} points={pts.map((p) => ({ day: p.day, y: p.trend, raw: p.kg, label: `${dayName(p.day)} · ${fmtWeight(p.kg)} kg, trend ${fmtWeight(p.trend)}` }))} />;
+  if (pts.length < 2)
+    return <p className="text-[15px] text-ink-soft">{range === 'phase' ? 'Too few weigh-ins in this phase for a line yet. 3 M shows more.' : 'No weigh-ins in this range.'}</p>;
+  const last = pts[pts.length - 1].day;
+  const band = phase && phaseFrom && !st.now?.paused ? expectedBand(phase.type, phaseFrom, w.pts, last) : undefined;
+  // Only the part of the band inside the chart: cut at the chart's first day.
+  const shown = band && clip(band, pts[0].day);
+  return (
+    <>
+      <LineChart
+        unit="kg"
+        step={0.5}
+        band={shown}
+        points={pts.map((p) => ({ day: p.day, y: p.trend, raw: p.kg, label: `${dayName(p.day)} · ${fmtWeight(p.kg)} kg, trend ${fmtWeight(p.trend)}` }))}
+      />
+      {shown && phase && (
+        <p className="text-[13.5px] leading-snug text-ink-soft">
+          Shaded: where the trend should run in a {PHASE_NAMES[phase.type]}, {expectedWords(phase.type, w.last?.trend)}.
+        </p>
+      )}
+    </>
+  );
+}
+
+function clip(band: { day: string; lo: number; hi: number }[], from: string) {
+  const [a, b] = band;
+  if (a.day >= from) return band;
+  const f = daysBetween(a.day, from) / daysBetween(a.day, b.day);
+  return [{ day: from, lo: a.lo + (b.lo - a.lo) * f, hi: a.hi + (b.hi - a.hi) * f }, b];
 }
 
 /** §7: every weigh-in, with the trend. Tap one to correct or delete it; add one for a missed day. */
 export function WeightScreen({ nav }: { nav: Nav }) {
   const w = useWeight();
-  const [range, setRange] = useState<Range>(90);
+  const [range, setRange] = useState<Range>('phase');
   const [edit, setEdit] = useState<WeighInRow | 'new' | null>(null);
   if (!w) return <Screen title="Weight" onBack={nav.back}><Skeleton /></Screen>;
   return (

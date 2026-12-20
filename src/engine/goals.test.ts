@@ -100,3 +100,20 @@ describe('§6.7 coming back', () => {
     expect(backHomeDue({ ...p, end: '2027-01-16' }, '2027-01-17')).toBe(false);
   });
 });
+
+describe('§3 sessions a week', () => {
+  it('counts full weeks from the goal on, never the empty weeks before it', () => {
+    // Today Sun 20 Dec; weeks from Mon 9 Nov to this one. The goal started Wed 2 Dec.
+    const g = goal({ kind: 'sessions', role: 'push', target: 4, since: '2026-12-02' });
+    const p = progress(g, { today: '2026-12-20', sessions: [0, 0, 0, 3, 4, 4] });
+    // Only the week of 7 Dec is full and after the start: 4. This week isn't over yet.
+    expect(p.now).toBe(4);
+    const later = progress(g, { today: '2027-01-10', sessions: [4, 4, 3, 2, 4, 1] });
+    // 4, 3, 2, 4 from the week of 7 Dec: 3.25, shown as 3.3.
+    expect(later.now).toBe(3.3);
+  });
+  it('says nothing until the first full week is over', () => {
+    const g = goal({ kind: 'sessions', role: 'push', target: 4, since: '2026-12-16' });
+    expect(progress(g, { today: '2026-12-20', sessions: [0, 0, 0, 3, 4, 2] }).now).toBeUndefined();
+  });
+});

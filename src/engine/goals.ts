@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from '../lib/day';
+import { addDays, daysBetween, weekStart } from '../lib/day';
 import { slopePerDay } from './maintenance';
 import { PHASE_NAMES, weightBand } from './phases';
 import { estimatedMax } from './strength';
@@ -274,7 +274,15 @@ export function progress(g: Goal, d: GoalData): Progress {
     };
   }
   if (g.kind === 'sessions') {
-    const full = (d.sessions ?? []).slice(0, -1).slice(-4);
+    // Full weeks only, and only from the first full week of the goal: weeks before it don't count.
+    const w = d.sessions ?? [];
+    const monday = weekStart(d.today);
+    const full = w
+      .map((n, i) => ({ n, from: addDays(monday, -7 * (w.length - 1 - i)) }))
+      .slice(0, -1)
+      .filter((x) => x.from >= g.since)
+      .slice(-4)
+      .map((x) => x.n);
     const avg = full.length ? full.reduce((s, x) => s + x, 0) / full.length : undefined;
     return { ...base, now: avg === undefined ? undefined : Math.round(avg * 10) / 10, target: g.target, holding: g.role === 'hold' ? avg === undefined || avg >= (g.target ?? 0) - 0.5 : undefined, reached: false };
   }

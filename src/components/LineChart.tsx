@@ -23,11 +23,13 @@ const PAD = { l: 34, r: 10, t: 10, b: 22 };
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const short = (day: string) => DAY.format(new Date(`${day}T12:00`));
 
-export function LineChart({ points, height = 170, unit, reference, step = 1 }: {
+export function LineChart({ points, height = 170, unit, reference, band, step = 1 }: {
   points: ChartPoint[];
   height?: number;
   unit: string;
   reference?: { y: number; label: string };
+  /** A shaded band behind the line: the phase's expected trend (§7). */
+  band?: { day: string; lo: number; hi: number }[];
   /** Round the axis to this. */
   step?: number;
 }) {
@@ -36,7 +38,10 @@ export function LineChart({ points, height = 170, unit, reference, step = 1 }: {
   const H = height;
   const first = points[0].day;
   const span = Math.max(1, daysBetween(first, points[points.length - 1].day));
-  const ys = points.flatMap((p) => [p.y, p.raw ?? p.y]).concat(reference ? [reference.y] : []);
+  const ys = points
+    .flatMap((p) => [p.y, p.raw ?? p.y])
+    .concat(reference ? [reference.y] : [])
+    .concat((band ?? []).flatMap((b) => [b.lo, b.hi]));
   let lo = Math.floor(Math.min(...ys) / step) * step;
   let hi = Math.ceil(Math.max(...ys) / step) * step;
   if (hi - lo < step * 2) (lo -= step), (hi += step);
@@ -68,6 +73,15 @@ export function LineChart({ points, height = 170, unit, reference, step = 1 }: {
         onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
         onPointerMove={(e) => e.buttons && pick(e.clientX, e.currentTarget)}
       >
+        {band && band.length >= 2 && (
+          <path
+            d={`${band.map((b, i) => `${i ? 'L' : 'M'}${x(b.day).toFixed(1)},${y(b.hi).toFixed(1)}`).join('')}${[...band].reverse().map((b) => `L${x(b.day).toFixed(1)},${y(b.lo).toFixed(1)}`).join('')}Z`}
+            fill="var(--color-fill)"
+            stroke="var(--color-rule)"
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
+        )}
         {ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--color-rule)" strokeWidth={1} />

@@ -1,9 +1,10 @@
 import { dayStatus, totals, type Anchor, type DayStatus, type Entry } from '../engine/food';
-import { dayTargets, tooLittle, type Body, type DayFood, type DayIntake, type EatingMode, type Targets } from '../engine/targets';
+import { dayTargets, tooLittle, type Body, type DayFood, type DayIntake, type Targets } from '../engine/targets';
 import { TOO_LITTLE_QUIET_DAYS } from '../engine/tuning';
 import { trend } from '../engine/weight';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta, newId, setMeta } from './db';
+import { steer } from './phases';
 import { getProfile } from './training';
 
 /**
@@ -12,13 +13,30 @@ import { getProfile } from './training';
  * morning and never rewrites a day that's already under way.
  */
 
-export interface EatingSettings {
-  mode: EatingMode;
-  /** Protein per kg, if I changed it (1.6–2.2). */
-  proteinPerKg?: number;
+/** What the weekly review learned about what you burn (§7, rule 9), added to the formula. */
+export const burnAdjust = () => getMeta<number>('burnAdjust', 0);
+
+/** A weight goal's target, for protein on the lower of trend weight and goal weight (§6.5). */
+async function goalKg(): Promise<number | undefined> {
+  const goals = (await db.goals.toArray()) as unknown as { kind: string; role: string; reached?: string; targetKg?: number }[];
+  return goals.find((g) => g.kind === 'weight' && g.role !== 'parked' && !g.reached && g.targetKg !== undefined)?.targetKg;
 }
 
-export const eatingSettings = () => getMeta<EatingSettings>('eating', { mode: 'maintain' });
+/** The targets a day would get from its phase right now. Undefined on a pause or without a body. */
+export async function targetsFor(day = dayKey()): Promise<Targets | undefined> {
+  const { body } = await bodyNow();
+  if (!body) return undefined;
+  const st = await steer(day);
+  if (st.now?.paused) return undefined;
+  const ph = st.now?.phase;
+  return dayTargets(body, ph?.type ?? 'maintain', {
+    proteinPerKg: ph?.proteinPerKg,
+    kcalAdjust: ph?.kcalAdjust,
+    burnAdjust: await burnAdjust(),
+    goalKg: await goalKg(),
+    tracking: st.now?.tracking ?? 'full',
+  });
+}
 
 /** What the formula needs, or the fields still missing ("height", "born in", "sex"). */
 export async function bodyNow(): Promise<{ body?: Body; missing: string[] }> {
@@ -40,10 +58,8 @@ export async function ensureDayTargets(day = dayKey()): Promise<Targets | undefi
   const row = (await db.days.get(day)) as DayRow | undefined;
   if (row?.targets) return row.targets;
   if (day > dayKey() || daysBetween(day, dayKey()) > 1) return undefined;
-  const { body } = await bodyNow();
-  if (!body) return undefined;
-  const s = await eatingSettings();
-  const t = dayTargets(body, s.mode, { proteinPerKg: s.proteinPerKg });
+  const t = await targetsFor(day);
+  if (!t) return undefined;
   await db.days.put({ ...(row ?? {}), day, targets: t });
   return t;
 }
@@ -51,15 +67,34 @@ export async function ensureDayTargets(day = dayKey()): Promise<Targets | undefi
 export const dayTargetsOn = async (day: string) => ((await db.days.get(day)) as DayRow | undefined)?.targets;
 
 /**
- * Changing Maintain/Cut or protein by hand. Starts the next morning, unless nothing is logged
- * today yet, then it starts now. Noted in `changes` (§2: one change a week, Stage 3 checks it).
+ * Changing protein by hand (§6.5, 1.6–2.2 g per kg), for the current phase. Starts the next
+ * morning, unless nothing is logged today yet, then it starts now. Noted in `changes`.
  */
-export async function changeEating(next: EatingSettings, why: string): Promise<'now' | 'tomorrow'> {
-  const before = await eatingSettings();
-  await setMeta('eating', next);
-  await db.changes.put({ id: newId(), at: Date.now(), kind: 'eating', from: before, to: next, why } as never);
+export async function changeProtein(perKg: number | undefined, why: string): Promise<'now' | 'tomorrow'> {
+  const st = await steer();
+  const ph = st.now?.phase;
+  if (!ph) return 'tomorrow';
+  await db.phases.put({ ...ph, proteinPerKg: perKg } as never);
+  await logChange('protein', ph.proteinPerKg, perKg, why);
   return retarget();
 }
+
+/** Every change to targets or training, with the reason (§8: "keep a log"). */
+export async function logChange(kind: string, from: unknown, to: unknown, why: string) {
+  await db.changes.put({ id: newId(), at: Date.now(), day: dayKey(), kind, from, to, why } as never);
+}
+
+export interface ChangeRow {
+  id: string;
+  at: number;
+  day?: string;
+  kind: string;
+  from?: unknown;
+  to?: unknown;
+  why: string;
+}
+
+export const changes = async (n = 20) => ((await db.changes.orderBy('at').reverse().limit(n).toArray()) as unknown as ChangeRow[]);
 
 /**
  * After a change that moves the targets (mode, protein, height, how active): today takes it

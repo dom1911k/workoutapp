@@ -1,5 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
 import { dayStatus, isWeekend, type Anchor, type Entry, type UsualMeal } from '../engine/food';
+import type { Pause } from '../engine/phases';
 import { REMINDER } from '../engine/tuning';
 import { addDays, dayKey } from './day';
 import { db, getMeta, setMeta } from './db';
@@ -27,7 +28,9 @@ export async function syncReminders(): Promise<void> {
   if (!isNative) return;
   const s = await reminderSettings();
   const anchors = await getMeta<Anchor[] | null>('anchors', null);
-  const list = anchors ?? [];
+  // §6.7 no reminders on a pause, unless I switch them on for it.
+  const pause = ((await db.pauses.toArray()) as unknown as Pause[]).find((p) => p.start <= dayKey() && p.end === undefined);
+  const list = pause && !pause.reminders ? [] : (anchors ?? []);
   const usuals = (await db.usualMeals.toArray()) as unknown as UsualMeal[];
   const meals = list
     .filter((a) => s.meals.includes(a.id))

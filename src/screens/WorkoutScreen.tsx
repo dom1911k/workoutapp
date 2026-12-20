@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ReserveChips, Stepper } from '../components/inputs';
 import { BandSwatch, PlateChangeText, Sleeve } from '../components/Plates';

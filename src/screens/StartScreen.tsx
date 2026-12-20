@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { Seg } from '../components/inputs';
 import { HurtsSheet } from '../components/HurtsSheet';
@@ -9,6 +9,7 @@ import { template } from '../engine/programme';
 import { lowDay, READY, type Level, type Readiness } from '../engine/queue';
 import { SIZE_MINUTES } from '../engine/tuning';
 import type { Size } from '../engine/types';
+import { getMeta } from '../lib/db';
 import { fmtKg } from '../lib/num';
 import { trainOverview } from '../lib/overview';
 import { planSession, startSession, type PlanItem, type SessionRow } from '../lib/session';
@@ -45,7 +46,9 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
   const [plan, setPlan] = useState<SessionRow | null>(null);
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
-  const chosen = size ?? o?.settings.size ?? 'full';
+  const shortNext = useLiveQuery(() => getMeta<boolean>('shortNext', false), []);
+  // §6.7 after being ill, the first session back is a Short one.
+  const chosen = size ?? (shortNext && o?.settings.size === 'full' ? 'short' : o?.settings.size) ?? 'full';
 
   useEffect(() => {
     if (!t || hurts === undefined) return;
@@ -54,7 +57,7 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
     return () => {
       live = false;
     };
-  }, [t?.id, fewer, hurts, o?.settings.reentryStart, o?.lighterWeek]);
+  }, [t?.id, fewer, hurts, o?.phase, o?.lighterWeek]);
 
   if (!o || !t) return <Screen title="" onBack={nav.back}><Skeleton /></Screen>;
   if (o.active) {

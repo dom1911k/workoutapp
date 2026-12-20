@@ -1,0 +1,378 @@
+import { useState } from 'react';
+import { useLiveQuery } from '../lib/live';
+import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import type { Nav } from '../App';
+import { DateField, Seg, Stepper, TextField } from '../components/inputs';
+import { Sheet } from '../components/Sheet';
+import { toast } from '../components/Toast';
+import { Box, Button, KV, Screen, Section, Skeleton } from '../components/ui';
+import { defaultTracking, defaultWeeks, expectedWords, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, timeline, type Phase, type Tracking } from '../engine/phases';
+import { dayTargets } from '../engine/targets';
+import { PRESCRIPTIONS } from '../engine/tuning';
+import type { PhaseType } from '../engine/types';
+import { addDays, dayKey, daysBetween } from '../lib/day';
+import { getMeta, newId, setMeta } from '../lib/db';
+import { fmtNum } from '../lib/num';
+import { changePhase, confirmPlan, dayName, endPause, planOf, savePlan, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
+import { bodyNow, burnAdjust, targetsFor } from '../lib/targets';
+
+const TYPES: PhaseType[] = ['reentry', 'cut', 'maintain', 'build', 'peak'];
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const date = (d: string) => DATE.format(new Date(`${d}T12:00`));
+const weeksWord = (w?: number) => (w === undefined ? 'open' : `${w} week${w === 1 ? '' : 's'}`);
+
+/** How the main lifts and the extras train in a phase (§5.4), in words for the before/after. */
+export function trainingWords(t: PhaseType): { main: string; extras: string } {
+  if (t === 'reentry') {
+    const w = PRESCRIPTIONS.reentry;
+    return { main: `${w[0].main.sets}–${w[2].main.sets} × ${w[2].main.reps[0]}–${w[0].main.reps[1]}, plenty in reserve`, extras: `${w[0].accessory.sets}–${w[2].accessory.sets} × ${w[2].accessory.reps[0]}–${w[0].accessory.reps[1]}` };
+  }
+  const p = PRESCRIPTIONS[t === 'cut' ? 'maintain' : t];
+  const acc = p.accessory.sets[0] === p.accessory.sets[1] ? `${p.accessory.sets[0]}` : `${p.accessory.sets[0]}–${p.accessory.sets[1]}`;
+  return { main: `1 heavy set of ${p.heavy.reps[0]}–${p.heavy.reps[1]}, then ${p.lighter.sets} lighter`, extras: `${acc} × ${p.accessory.reps[0]}–${p.accessory.reps[1]}` };
+}
+
+/** §2 the phase: what it's for, how long, how much I track, the plan after it, and the timeline. */
+export function PhaseScreen({ nav }: { nav: Nav }) {
+  const today = dayKey();
+  const data = useLiveQuery(async () => ({ st: await steer(today), body: await bodyNow() }), [today]);
+  const [change, setChange] = useState<PhaseChoice | null>(null);
+  const [pause, setPause] = useState(false);
+  const [add, setAdd] = useState(false);
+  const [why, setWhy] = useState<string | null>(null);
+  if (!data) return <Screen title="Phase" onBack={nav.back}><Skeleton /></Screen>;
+  const { st, body } = data;
+  const n = st.now;
+  const ph = n?.phase;
+  const plan = planOf(st.phases);
+  const proposal = plan.some((p) => p.proposal);
+  const past = timeline(st.phases).filter((p) => p.id !== ph?.id).reverse();
+  const kg = body.body?.kg;
+
+  const movePlan = (i: number, d: number) => {
+    const next = [...plan];
+    const [x] = next.splice(i, 1);
+    next.splice(i + d, 0, x);
+    void savePlan(next);
+  };
+
+  return (
+    <Screen title="Phase" meta={st.label} onBack={nav.back}>
+      {ph && n && (
+        <Section n="01" label="Now" right={n.paused ? 'on hold' : n.weeks ? `week ${n.week} of ${n.weeks}` : `week ${n.week}`}>
+          <h2 className="text-[30px] leading-none tracking-[-0.02em]">{PHASE_NAMES[ph.type]}</h2>
+          <p className="text-[16px] leading-snug">
+            {PHASE_FOR[ph.type]}. Weight: {expectedWords(ph.type, kg)}.{n.then ? ` Then week ${Math.max(1, n.week)} of your ${PHASE_NAMES[n.then.type]} carries on.` : ''}
+          </p>
+          {n.paused && (
+            <Box className="space-y-2.5">
+              <p>{n.paused.kind === 'ill' ? 'Paused while you’re ill. Nothing is asked until you’re better.' : `Paused for a vacation${n.paused.until ? ` until ${dayName(n.paused.until)}` : ''}. The ${PHASE_NAMES[ph.type]} waits with the same weeks left.`}</p>
+              {n.paused.kind === 'vacation' && (
+                <Seg
+                  options={[
+                    { value: 'meals', label: 'Meals only' },
+                    { value: 'off', label: 'Off' },
+                  ]}
+                  value={n.paused.level}
+                  onChange={(level) => void updatePause(n.paused!.id, { level })}
+                />
+              )}
+              <Button kind="solid" className="w-full" onClick={() => void back(nav)}>
+                {n.paused.kind === 'ill' ? 'I’m better' : 'I’m back'}
+              </Button>
+            </Box>
+          )}
+          <div>
+            <KV k="Length" center={!ph.resumes}>
+              {ph.resumes ? (
+                `${weeksWord(ph.weeks)}, ends by itself`
+              ) : (
+                <span className="flex items-center gap-2">
+                  <span className="flex-1">{weeksWord(n.weeks)}{n.over ? ', past the plan' : ''}</span>
+                  {ph.weeks !== undefined && (
+                    <>
+                      <LittleButton label="1 week shorter" onClick={() => void updatePhase(ph.id, { weeks: Math.max(n.week, ph.weeks! - 1) })}>−</LittleButton>
+                      <LittleButton label="1 week longer" onClick={() => void updatePhase(ph.id, { weeks: ph.weeks! + 1 })}>+</LittleButton>
+                    </>
+                  )}
+                </span>
+              )}
+            </KV>
+            <KV k="Since">{ph.start ? date(ph.start) : '–'}</KV>
+            <KV k="Training">{trainingWords(ph.type).main}</KV>
+          </div>
+          <div className="space-y-1.5">
+            <p className="label text-ink-soft">Tracking</p>
+            <Seg
+              options={(['full', 'light', 'off'] as Tracking[]).map((v) => ({ value: v, label: TRACKING_NAMES[v] }))}
+              value={ph.tracking}
+              onChange={(tracking) => void updatePhase(ph.id, { tracking }).then(async () => toast((await usedToday()) ? 'Changed. Today keeps its numbers.' : 'Changed.'))}
+            />
+            <p className="text-[14px] leading-snug text-ink-soft">
+              {TRACKING_NAMES[ph.tracking]}: {TRACKING_WORDS[ph.tracking]}.{n.tracking !== ph.tracking && ph.fullUntil ? ` Full until ${dayName(addDays(ph.fullUntil, -1))}, from the weekly review.` : ''}
+            </p>
+          </div>
+          <TextField label="Why I’m doing this" value={why ?? ph.why ?? ''} placeholder="One line, in your words" onChange={setWhy} />
+          {why !== null && why !== (ph.why ?? '') && (
+            <Button kind="solid" className="w-full" onClick={() => void updatePhase(ph.id, { why: why.trim() || undefined }).then(() => setWhy(null))}>
+              Save the line
+            </Button>
+          )}
+          {!n.paused && (
+            <div className="flex gap-2">
+              <Button kind="outline" className="flex-1" onClick={() => setChange({ type: plan[0]?.type ?? 'maintain', plannedId: plan[0]?.id })}>
+                Change phase
+              </Button>
+              <Button kind="outline" className="flex-1" onClick={() => setPause(true)}>
+                Pause
+              </Button>
+            </div>
+          )}
+        </Section>
+      )}
+
+      <Section n="02" label="Then" right={proposal ? 'suggested' : plan.length ? undefined : 'you choose'}>
+        {plan.length === 0 && <p className="text-[15px] leading-snug text-ink-soft">Nothing planned. At the end of this phase you choose what comes next.</p>}
+        {plan.length > 0 && (
+          <ol>
+            {plan.map((p, i) => (
+              <li key={p.id} className="flex min-h-14 items-center gap-1 border-t border-rule first:border-t-0">
+                <span className="w-6 font-mono text-[13px] text-ink-soft">{i + 1}</span>
+                <span className="min-w-0 flex-1 py-2 leading-tight">
+                  <span className="block text-[17px]">{PHASE_NAMES[p.type]}</span>
+                  <span className="block text-[14px] text-ink-soft">{weeksWord(p.weeks)}</span>
+                </span>
+                {p.weeks !== undefined && (
+                  <>
+                    <LittleButton label={`${PHASE_NAMES[p.type]} 1 week shorter`} onClick={() => void savePlan(plan.map((x) => (x.id === p.id ? { ...x, weeks: Math.max(1, (x.weeks ?? 1) - 1) } : x)))}>−</LittleButton>
+                    <LittleButton label={`${PHASE_NAMES[p.type]} 1 week longer`} onClick={() => void savePlan(plan.map((x) => (x.id === p.id ? { ...x, weeks: (x.weeks ?? 0) + 1 } : x)))}>+</LittleButton>
+                  </>
+                )}
+                {i > 0 && (
+                  <LittleButton label={`${PHASE_NAMES[p.type]} earlier`} onClick={() => movePlan(i, -1)}>
+                    <ArrowUp size={18} strokeWidth={1.8} />
+                  </LittleButton>
+                )}
+                {i < plan.length - 1 && (
+                  <LittleButton label={`${PHASE_NAMES[p.type]} later`} onClick={() => movePlan(i, 1)}>
+                    <ArrowDown size={18} strokeWidth={1.8} />
+                  </LittleButton>
+                )}
+                <LittleButton label={`Remove ${PHASE_NAMES[p.type]}`} onClick={() => void savePlan(plan.filter((x) => x.id !== p.id))}>
+                  <X size={18} strokeWidth={1.8} />
+                </LittleButton>
+              </li>
+            ))}
+          </ol>
+        )}
+        {proposal && (
+          <p className="text-[14px] leading-snug text-ink-soft">The suggested first plan. Change the weeks or the order, or keep it as it is.</p>
+        )}
+        <div className="flex gap-2">
+          {proposal && (
+            <Button kind="solid" className="flex-1" onClick={() => void confirmPlan().then(() => toast('Plan kept.'))}>
+              Keep this plan
+            </Button>
+          )}
+          <Button kind="outline" className="flex-1" onClick={() => setAdd(true)}>
+            Add a phase
+          </Button>
+        </div>
+      </Section>
+
+      <Section n="03" label="Before">
+        {past.length === 0 && st.pauses.length === 0 && <p className="text-[15px] text-ink-soft">Nothing yet. Every phase stays here once it’s over.</p>}
+        <div>
+          {past.map((p) => (
+            <KV key={p.id} k={date(p.start!)}>
+              {PHASE_NAMES[p.type]}
+              <span className="text-ink-soft"> · {p.end ? `${Math.max(1, Math.round(daysBetween(p.start!, p.end) / 7))} wk` : 'running'}{p.resumes ? ', in between' : ''}{p.why ? `. ${p.why}` : ''}</span>
+            </KV>
+          ))}
+          {[...st.pauses].sort((a, b) => (a.start < b.start ? 1 : -1)).map((p) => (
+            <KV key={p.id} k={date(p.start)}>
+              Pause: {p.kind === 'ill' ? 'ill' : 'away'}
+              <span className="text-ink-soft"> · {p.end ? `${daysBetween(p.start, p.end)} days` : 'now'}{p.filed ? ', filed afterwards' : ''}</span>
+            </KV>
+          ))}
+        </div>
+      </Section>
+
+      {change && <ChangeSheet choice={change} onClose={() => setChange(null)} plan={plan} />}
+      {pause && <PauseSheet onClose={() => setPause(false)} />}
+      {add && (
+        <Sheet title="Add to the plan" onClose={() => setAdd(false)}>
+          <div>
+            {TYPES.filter((t) => t !== 'reentry').map((t) => (
+              <button
+                key={t}
+                className="flex min-h-14 w-full items-baseline gap-3 border-t border-rule py-3 text-left first:border-t-0 active:bg-fill"
+                onClick={() => {
+                  void savePlan([...plan, { id: newId(), type: t, weeks: defaultWeeks(t), tracking: defaultTracking(t), createdAt: Date.now() }]);
+                  setAdd(false);
+                }}
+              >
+                <span className="text-[18px] font-medium">{PHASE_NAMES[t]}</span>
+                <span className="text-[14px] text-ink-soft">{PHASE_FOR[t]} · {weeksWord(defaultWeeks(t))}</span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </Screen>
+  );
+}
+
+function LittleButton({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
+  return (
+    <button aria-label={label} onClick={onClick} className="flex h-12 w-12 shrink-0 items-center justify-center font-mono text-[20px] active:bg-fill">
+      {children}
+    </button>
+  );
+}
+
+/** Back home or better (§6.7): the welcome screen says what happens next. */
+async function back(nav: Nav) {
+  const r = await endPause();
+  if (!r) return;
+  await setMeta('welcomeBack', { day: dayKey(), text: r.text });
+  nav.open('welcome');
+}
+
+/**
+ * §2 changing phase: a before/after of what changes (calories, protein, sets, rep ranges), asked
+ * once. Starts today if nothing of today is logged yet, otherwise tomorrow morning.
+ */
+function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: () => void; plan: Phase[] }) {
+  const [type, setType] = useState<PhaseType>(choice.type);
+  const [weeks, setWeeks] = useState<number | undefined>(plan.find((p) => p.id === choice.plannedId)?.weeks ?? defaultWeeks(choice.type));
+  const [why, setWhy] = useState('');
+  const data = useLiveQuery(async () => ({ st: await steer(), body: await bodyNow(), now: await targetsFor(), adjust: await burnAdjust(), used: await usedToday() }), []);
+  if (!data) return null;
+  const { st, body, now, adjust, used } = data;
+  const cur = st.now?.phase;
+  const planned = plan.find((p) => p.type === type && p.id === choice.plannedId) ?? (plan[0]?.type === type ? plan[0] : undefined);
+  const next = body.body ? dayTargets(body.body, type, { burnAdjust: adjust, tracking: defaultTracking(type) }) : undefined;
+  const a = cur ? trainingWords(cur.type) : undefined;
+  const b = trainingWords(type);
+  const rows: [string, string | undefined, string][] = [
+    ['Calories', now ? `${fmtNum(now.kcal)} kcal` : undefined, next ? `${fmtNum(next.kcal)} kcal` : '–'],
+    ['Protein', now ? `${now.protein} g` : undefined, next ? `${next.protein} g` : '–'],
+    ['Main lifts', a?.main, b.main],
+    ['Extras', a?.extras, b.extras],
+    ['Tracking', cur ? TRACKING_NAMES[cur.tracking] : undefined, TRACKING_NAMES[defaultTracking(type)]],
+  ];
+  return (
+    <Sheet title="Change phase" onClose={onClose}>
+      <Seg options={TYPES.map((t) => ({ value: t, label: PHASE_NAMES[t] }))} value={type} onChange={(t) => (setType(t), setWeeks(plan.find((p) => p.type === t)?.weeks ?? defaultWeeks(t)))} fit />
+      <p className="text-[15px] leading-snug">{PHASE_FOR[type]}. Weight: {expectedWords(type, body.body?.kg)}.</p>
+      {weeks !== undefined ? (
+        <Stepper size="md" label="weeks" value={String(weeks)} unit="weeks planned" typeDecimal={false} onStep={(d) => setWeeks(Math.max(1, Math.min(26, weeks + d)))} onType={(n) => setWeeks(Math.max(1, Math.min(26, Math.round(n))))} />
+      ) : (
+        <p className="text-[15px] text-ink-soft">Open: it runs until you change it.</p>
+      )}
+      <table className="w-full text-[15px] leading-snug">
+        <thead>
+          <tr className="label text-left text-ink-soft">
+            <th className="w-24 pb-1 font-medium" />
+            <th className="pb-1 font-medium">Now</th>
+            <th className="pb-1 font-medium">{PHASE_NAMES[type]}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([k, x, y]) => (
+            <tr key={k} className="border-t border-rule align-top">
+              <td className="label py-2 pr-2 text-[11px] text-ink-soft">{k}</td>
+              <td className="py-2 pr-2 text-ink-soft">{x ?? '–'}</td>
+              <td className={`py-2 ${x !== y ? 'font-semibold' : ''}`}>{y}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <TextField label="Why I’m doing this" value={why} placeholder="Optional, one line" onChange={setWhy} />
+      <p className="text-[14px] leading-snug text-ink-soft">Nothing is lost: the {cur ? PHASE_NAMES[cur.type] : 'old phase'} stays in the list below. {used ? 'Starts tomorrow morning; today keeps its numbers.' : 'Starts today.'}</p>
+      <Button
+        big
+        className="w-full"
+        disabled={cur?.type === type && !planned}
+        onClick={async () => {
+          const from = await changePhase({ type, weeks, why: why.trim() || undefined, plannedId: planned?.id }, dayKey());
+          toast(from === dayKey() ? `${PHASE_NAMES[type]} from today.` : `${PHASE_NAMES[type]} from tomorrow morning.`);
+          onClose();
+        }}
+      >
+        Change to {PHASE_NAMES[type]}
+      </Button>
+    </Sheet>
+  );
+}
+
+/** §6.7 Pause: Vacation with a return date, or Ill with an open end. */
+export function PauseSheet({ onClose }: { onClose: () => void }) {
+  const today = dayKey();
+  const [kind, setKind] = useState<'vacation' | 'ill'>('vacation');
+  const [until, setUntil] = useState(addDays(today, 7));
+  const [level, setLevel] = useState<'meals' | 'off'>('meals');
+  return (
+    <Sheet title="Pause" onClose={onClose}>
+      <Seg
+        options={[
+          { value: 'vacation', label: 'Vacation' },
+          { value: 'ill', label: 'Ill' },
+        ]}
+        value={kind}
+        onChange={setKind}
+        big
+      />
+      {kind === 'vacation' ? (
+        <>
+          <DateField label="Back on" value={until} min={addDays(today, 1)} onChange={setUntil} />
+          <div className="space-y-1.5">
+            <Seg
+              options={[
+                { value: 'meals', label: 'Meals only' },
+                { value: 'off', label: 'Off' },
+              ]}
+              value={level}
+              onChange={setLevel}
+            />
+            <p className="text-[14px] leading-snug text-ink-soft">
+              {level === 'meals' ? 'One tap per meal, “Ate” or “Ate, with protein”. No calories anywhere.' : 'Nothing at all.'} Photos with rough numbers come with the AI helper.
+            </p>
+          </div>
+          <p className="text-[15px] leading-snug">No weigh-ins, no review, no reminders. Short sessions with bands or bodyweight fill the squares if you feel like it. On {dayName(until)} I’ll ask “Back home?”.</p>
+        </>
+      ) : (
+        <p className="text-[15px] leading-snug">Nothing is asked or offered until you tap “I’m better”. The first session back is a Short one.</p>
+      )}
+      <Button
+        big
+        className="w-full"
+        onClick={async () => {
+          await startPause(kind, { until: kind === 'vacation' ? until : undefined, level });
+          toast(kind === 'ill' ? 'Paused. Get well.' : 'Paused. Enjoy it.');
+          onClose();
+        }}
+      >
+        Pause {kind === 'ill' ? 'while ill' : `until ${dayName(until)}`}
+      </Button>
+    </Sheet>
+  );
+}
+
+/** §6.7 "Then one calm screen: Welcome back. Week 4 of your Cut continues." */
+export function WelcomeScreen({ nav }: { nav: Nav }) {
+  const w = useLiveQuery(() => getMeta<{ day: string; text: string } | null>('welcomeBack', null), []);
+  if (w === undefined) return null;
+  return (
+    <Screen title="Welcome back" onBack={nav.back}>
+      <Section>
+        <p className="text-[24px] leading-snug">{w?.text ?? 'Your plan carries on.'}</p>
+        <p className="text-[15px] leading-snug text-ink-soft">Weigh-ins from the first 7 days are shown but not judged: travel adds water.</p>
+        <Button big className="w-full" onClick={() => nav.tab('today')}>
+          To Today
+        </Button>
+      </Section>
+    </Screen>
+  );
+}

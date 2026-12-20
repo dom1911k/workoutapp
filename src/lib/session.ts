@@ -3,22 +3,59 @@ import { adjustAfterSet, afterCalibration, calibrationNext, oneSetFewer, prescri
 import { fill, sized, template, type FilledBlock } from '../engine/programme';
 import type { Readiness } from '../engine/queue';
 import { REST_S } from '../engine/tuning';
-import type { Exercise, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot } from '../engine/types';
+import type { Exercise, ExerciseHistory, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot, TrainingPhase } from '../engine/types';
 import { dayKey } from './day';
-import { db, newId } from './db';
+import { db, newId, setMeta } from './db';
+import { addDays, daysBetween } from './day';
+import { steer } from './phases';
+import { lightenList } from './review';
 import {
   activeGym,
+  doneSessions,
   exerciseById,
   fillContext,
   getSettings,
   historyFor,
-  inLighterWeek,
   painSinceLast,
   pastRecords,
-  phaseLabel,
-  trainingPhase,
   type TrainingSettings,
 } from './training';
+
+/** What the training rules need from the phase and the weekly review, read once per plan. */
+export interface TrainCtx {
+  phase: TrainingPhase;
+  label: string;
+  lighterWeek: boolean;
+  /** Review rule 7: one accessory set fewer for the rest of the phase. */
+  fewerAccessories: boolean;
+  /** Review rule 1: kept lighter until a day. */
+  lighten: Record<string, number>;
+  /** Days with a session that had real weights, oldest first. */
+  realDays: string[];
+}
+
+export async function trainCtx(day: string): Promise<TrainCtx> {
+  const st = await steer(day);
+  const done = await doneSessions();
+  return {
+    phase: st.training,
+    label: st.label,
+    lighterWeek: st.lighterWeek,
+    fewerAccessories: !!st.now?.phase.fewerAccessories,
+    lighten: Object.fromEntries((await lightenList(day)).map((l) => [l.exerciseId, l.kg])),
+    realDays: [...new Set(done.filter((x) => !x.lightOnly && x.day < day).map((x) => x.day))].sort(),
+  };
+}
+
+/** §5.4 a real break: the longest stretch without a session with real weights, since `from`. */
+export function breakDays(realDays: string[], from: string | undefined, today: string): number | undefined {
+  if (!from) return undefined;
+  const ds = [...realDays.filter((d) => d >= from && d < today), today];
+  if (ds[0] !== from) ds.unshift(from);
+  let most = 0;
+  for (let k = 1; k < ds.length; k++) most = Math.max(most, daysBetween(ds[k - 1], ds[k]));
+  return most;
+}
 
 /**
  * A workout as it's stored: the plan (a copy of everything worked out at the start, so later
@@ -110,20 +147,26 @@ const SAFETY = new Set(['bench', 'squat', 'paused-bench', 'close-grip-bench', 'p
 /** Does the barbell or rack exercise need the safety bars? (§5.6) */
 const needsSafety = (e: Exercise) => SAFETY.has(e.id);
 
-async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gym: Gym, s: TrainingSettings, today: string, slot?: Slot): Promise<PlanItem> {
+/** The last day this exercise was done with real weights in this role. */
+const lastReal = (history: ExerciseHistory[], role: Role) => history.filter((h) => h.role === role && !h.light).map((h) => h.day).sort().pop();
+
+async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gym: Gym, s: TrainingSettings, today: string, c: TrainCtx, slot?: Slot): Promise<PlanItem> {
   const history = await historyFor(e.id);
   const records = await pastRecords(e.id);
   const p: Prescription = prescribe({
     gym,
     exercise: e,
     role,
-    phase: trainingPhase(s, today),
+    phase: c.phase,
     today,
     history,
     records,
     layoff: s.layoff,
     painSinceLast: await painSinceLast(e, history, role),
-    lighterWeek: inLighterWeek(s, today),
+    lighterWeek: c.lighterWeek,
+    fewerAccessories: c.fewerAccessories,
+    lighten: c.lighten[e.id],
+    breakDays: breakDays(c.realDays, lastReal(history, role), today),
   });
   const seen = history.length > 0 || (await db.exercisePrefs.get(e.id)) !== undefined;
   return {
@@ -157,6 +200,7 @@ export async function planSession(t: SessionTemplate, size: Size, readiness?: Re
   const today = dayKey();
   const gym = await activeGym();
   const ctx = await fillContext(gym);
+  const c = await trainCtx(today);
   const blocks: FilledBlock[] = fill(t, ctx);
   const short = new Set(sized(blocks, 'short'));
   const min = new Set(sized(blocks, 'minimum'));
@@ -164,7 +208,7 @@ export async function planSession(t: SessionTemplate, size: Size, readiness?: Re
   for (const [b, block] of blocks.entries()) {
     const sizes: Size[] = ['full', ...(short.has(block) ? (['short'] as Size[]) : []), ...(min.has(block) ? (['minimum'] as Size[]) : [])];
     for (const f of block) {
-      let item = await itemFor(f.exercise, f.slot.role, b, sizes, gym, s, today, f.slot);
+      let item = await itemFor(f.exercise, f.slot.role, b, sizes, gym, s, today, c, f.slot);
       if (fewerSets) item = { ...item, ...pick(oneSetFewer(asPrescription(item))) };
       items.push(item);
     }
@@ -179,11 +223,11 @@ export async function planSession(t: SessionTemplate, size: Size, readiness?: Re
     templateId: t.id,
     name: t.name,
     size,
-    phase: phaseLabel(trainingPhase(s, today)),
+    phase: c.label,
     gymId: gym.id,
     readiness,
     items,
-    lighterWeek: inLighterWeek(s, today) || undefined,
+    lighterWeek: c.lighterWeek || undefined,
     lightOnly: !gym.barbell && gym.dumbbells.kind === 'none' ? true : undefined,
     fewerSets: fewerSets || undefined,
   };
@@ -191,11 +235,10 @@ export async function planSession(t: SessionTemplate, size: Size, readiness?: Re
 
 /** A free session (§5.1): exercises I pick myself, added one by one. */
 export async function planFree(): Promise<SessionRow> {
-  const s = (await getSettings())!;
   const gym = await activeGym();
   const today = dayKey();
   const now = Date.now();
-  return { id: newId(), day: today, startedAt: now, touchedAt: now, status: 'active', name: 'Free session', size: 'full', phase: phaseLabel(trainingPhase(s, today)), gymId: gym.id, items: [], free: true };
+  return { id: newId(), day: today, startedAt: now, touchedAt: now, status: 'active', name: 'Free session', size: 'full', phase: (await steer(today)).label, gymId: gym.id, items: [], free: true };
 }
 
 const asPrescription = (i: PlanItem): Prescription => ({
@@ -344,8 +387,7 @@ async function react(s: SessionRow, x: Slotted, row: SetRow, all: SetRow[]): Pro
   const e = await exerciseById(x.item.exerciseId);
   if (!e) return { session: s };
   const gym = await activeGym();
-  const settings = (await getSettings())!;
-  const phase = trainingPhase(settings, s.day);
+  const phase = (await steer(s.day)).training;
   const mine: LoggedSet[] = all.filter((r) => r.itemKey === x.item.key).map((r) => ({ kind: r.kind, weight: r.weight, band: r.band, reps: r.reps, reserve: r.reserve }));
   const setItem = (item: PlanItem) => ({ ...s, items: s.items.map((i) => (i.key === item.key ? item : i)) });
 
@@ -424,7 +466,7 @@ export async function swapItem(s: SessionRow, key: string, exerciseId: string): 
   const e = (await exerciseById(exerciseId))!;
   const settings = (await getSettings())!;
   const gym = await activeGym();
-  const fresh = await itemFor(e, old.role, old.block, old.sizes, gym, settings, s.day, old.slot);
+  const fresh = await itemFor(e, old.role, old.block, old.sizes, gym, settings, s.day, await trainCtx(s.day), old.slot);
   const started = (await setsOf(s.id)).some((x) => x.itemKey === key);
   const items = s.items.flatMap((i) => (i.key !== key ? [i] : started ? [{ ...i, ended: true }, fresh] : [fresh]));
   const session = { ...s, items };
@@ -438,13 +480,15 @@ export async function addExercise(s: SessionRow, exerciseId: string, role: Role 
   const settings = (await getSettings())!;
   const gym = await activeGym();
   const block = Math.max(0, ...s.items.map((i) => i.block + 1));
-  const item = await itemFor(e, role, block, ['full', 'short', 'minimum'], gym, settings, s.day);
+  const item = await itemFor(e, role, block, ['full', 'short', 'minimum'], gym, settings, s.day, await trainCtx(s.day));
   const session = { ...s, items: [...s.items, item] };
   await saveSession(session);
   return session;
 }
 
 export async function finishSession(s: SessionRow): Promise<SessionRow> {
+  // §6.7 the Short first session after being ill is done.
+  await setMeta('shortNext', false);
   const sets = await setsOf(s.id);
   if (!sets.length) {
     await db.sessions.delete(s.id);
@@ -483,17 +527,21 @@ export async function nextPrescription(exerciseId: string, role: Role, day = day
   const s = (await getSettings())!;
   const gym = await activeGym();
   const history = await historyFor(e.id);
+  const c = await trainCtx(addDays(day, 1));
   return prescribe({
     gym,
     exercise: e,
     role,
-    phase: trainingPhase(s, day),
+    phase: c.phase,
     today: day,
     history,
     records: await pastRecords(e.id),
     layoff: s.layoff,
     painSinceLast: await painSinceLast(e, history, role),
-    lighterWeek: inLighterWeek(s, day),
+    lighterWeek: c.lighterWeek,
+    fewerAccessories: c.fewerAccessories,
+    lighten: c.lighten[e.id],
+    breakDays: breakDays(c.realDays, lastReal(history, role), day),
   });
 }
 

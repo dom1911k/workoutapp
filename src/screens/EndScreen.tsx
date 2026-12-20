@@ -1,4 +1,4 @@
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { Button, Screen, Section, Skeleton } from '../components/ui';
 import { bandsByLevel } from '../engine/gym';

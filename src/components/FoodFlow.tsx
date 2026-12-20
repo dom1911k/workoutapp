@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import { ScanLine, X } from 'lucide-react';
 import { BLS_CREDIT } from '../engine/bls';
 import { mealNumbers, type MealItem, type SavedMeal } from '../engine/food';

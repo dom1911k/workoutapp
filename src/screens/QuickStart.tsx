@@ -15,6 +15,8 @@ import type { Gym, Size } from '../engine/types';
 import { db, newId, setMeta } from '../lib/db';
 import { dayKey } from '../lib/day';
 import { defaultSettings, reentryWeeksFor, saveGym, saveProfile, saveSettings, type Injury, type Profile } from '../lib/training';
+import { startPhases } from '../lib/phases';
+import { ensureGoals } from '../lib/goals';
 import { DataScreen } from './DataScreen';
 
 /** The launcher icon's drawing: a black barbell on signal orange. */
@@ -95,14 +97,16 @@ export function QuickStart({ nav }: { nav: Nav }) {
       programmeId: days.length && days.length <= 3 ? 'full-body' : 'upper-lower',
       reentryWeeks: reentryWeeksFor(layoff),
     };
-    await db.transaction('rw', [db.profile, db.equipmentProfiles, db.meta, db.injuries, db.weighIns], async () => {
+    await db.transaction('rw', [db.profile, db.equipmentProfiles, db.meta, db.injuries, db.weighIns, db.phases], async () => {
       await saveProfile(me);
       await saveGym(gym, true);
       await saveSettings(s);
+      await startPhases(s.reentryWeeks, today);
       for (const i of list) await db.injuries.put(i as never);
       if (me.weight) await db.weighIns.put({ id: newId(), day: today, at: Date.now(), kg: me.weight } as never);
       await setMeta('setupDone', true);
     });
+    await ensureGoals(today);
     nav.tab('train');
   };
 
@@ -203,7 +207,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
             ))}
           </div>
           <p className="text-[14px] text-ink-soft">
-            You start with {reentryWeeksFor(layoff) === 1 ? '1 easier week' : `${reentryWeeksFor(layoff)} easier weeks`} (Re-entry), finding today’s weights from scratch.
+            You start with {reentryWeeksFor(layoff) === 1 ? '1 easier week' : `${reentryWeeksFor(layoff)} easier weeks`} (Re-entry), finding today’s weights from scratch. Then a suggested plan: Cut 8 weeks, Maintain 2. You can change it any time.
           </p>
         </Row>
         <Row label="Days you’d like to train">

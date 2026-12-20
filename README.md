@@ -5,15 +5,17 @@ both by phase (getting back into it, cutting, maintaining, building). One person
 works offline and has no accounts and no cloud.
 
 The full description is in [`docs/SPEC.md`](docs/SPEC.md). The mock-ups are in
-[`docs/mockups.html`](docs/mockups.html) (download it and open it in a browser).
+[`docs/mockups.html`](docs/mockups.html) (download it and open it in a browser). How the weekly
+review steers 8 made-up people over 16 weeks: [`docs/simulation.md`](docs/simulation.md). Ideas for
+later: [`docs/IDEAS.md`](docs/IDEAS.md).
 
 | Stage | What | State |
 |---|---|---|
 | 0 | Foundation, look, phone tests, mock-ups | done |
 | 1a | Train | done |
 | 1b | First eating and weighing | done |
-| 2 | Eat | this build |
-| 3 | Steer | |
+| 2 | Eat | done |
+| 3 | Steer | this build |
 | 4 | AI helper | |
 | 5 | Look back | |
 
@@ -70,6 +72,7 @@ npm install
 npm run dev          # the app in a browser (the phone-only parts are switched off)
 npm test             # unit tests
 npm run screens      # screenshots at Pixel 9 size, light and dark, into .cache/screens
+npm run simulation   # the weekly review on 8 made-up people, written to docs/simulation.md
 ```
 
 The rules (training, food, steering) live in `src/engine` as plain functions, and every number

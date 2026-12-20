@@ -4,12 +4,15 @@ import { presetGym } from '../engine/gym';
 import { template } from '../engine/programme';
 import { db } from './db';
 import { answerReserve, current, finishSession, logSet, order, planSession, restAfter, setsOf, startSession, undoLast, type SessionRow } from './session';
+import { ensurePhases } from './phases';
 import { defaultSettings, historyFor, saveGym, saveSettings } from './training';
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()));
   await saveGym(presetGym(), true);
   await saveSettings({ ...defaultSettings('2027-01-04'), reentryStart: '2027-01-04', returnDay: '2027-01-04' });
+  // Stage 3: the Re-entry lives in the phases, made from the settings the way the app does it.
+  await ensurePhases('2027-01-04');
 });
 
 async function doAll(s: SessionRow, answer: (kind: string, w?: number) => number | undefined) {

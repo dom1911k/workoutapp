@@ -12,6 +12,9 @@ import { addDays } from './day';
 import { bodyNow } from './targets';
 import { current, finishSession, logSet, planSession, setsOf, startSession, type SessionRow } from './session';
 import { defaultSettings, saveGym, saveProfile, saveSettings } from './training';
+import { allPhases, changePhase, planOf, startPause, startPhases } from './phases';
+import { ensureGoals } from './goals';
+import { targetsFor as phaseTargets } from './targets';
 
 /**
  * Made-up data for the screenshot tool only (scripts/screens.mjs), loaded in the browser when
@@ -54,6 +57,9 @@ export async function setup(returnDay: string) {
   await m('Korean beef and rice', [['Beef mince 150 g', 330, 30], ['Rice 90 g dry', 320, 6], ['Sauce', 60, 1]], { dinner: 3 });
   await m('Chicken wrap from the shop', [['Wrap', 520, 32]], { lunch: 5 });
   await m('Skyr with banana', [['Skyr 250 g', 160, 27], ['Banana', 100, 1]], { snack: 4 });
+  // Stage 3: Re-entry from the return, the suggested plan after it, and the goals that come with it.
+  await startPhases(3, returnDay);
+  await ensureGoals(returnDay);
 }
 
 /** One finished session on the clock's current day, every set as planned, reps at the top of the range. */
@@ -183,11 +189,14 @@ export async function eatSetup(from: string, to: string, o: { catalog?: boolean 
   await targetsFor(from, to);
 }
 
-/** Each day's copy of its targets, as if the app had been open on each of them. */
+/** Each day's copy of its targets from that day's phase, as if the app had been open on each of them. */
 export async function targetsFor(from: string, to: string) {
   const { body } = await bodyNow();
   if (!body) return;
-  for (let d = from; d <= to; d = addDays(d, 1)) await db.days.put({ day: d, targets: dayTargets(body, 'cut') } as never);
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const t = (await phaseTargets(d)) ?? dayTargets(body, 'maintain');
+    await db.days.put({ day: d, targets: t } as never);
+  }
 }
 
 /** Tonight's dinner, planned at noon (§6.2). */
@@ -195,3 +204,14 @@ export async function plan(day: string, meal: string, name: string) {
   const m = ((await db.meals.toArray()) as unknown as SavedMeal[]).find((x) => x.name === name)!;
   return logSaved(m, meal, day, { planned: true });
 }
+
+// ---- Stage 3: phases and pauses ----
+
+/** Start the planned Cut on this day (the Re-entry ends there). */
+export async function cut(day: string) {
+  const next = planOf(await allPhases()).find((p) => p.type === 'cut');
+  await setMeta('proposalSeen', true);
+  return changePhase({ type: 'cut', plannedId: next?.id }, day);
+}
+
+export const vacation = (from: string, until: string) => startPause('vacation', { until, level: 'meals' }, from);

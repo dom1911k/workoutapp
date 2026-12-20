@@ -83,6 +83,8 @@ try {
       const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
       await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
       const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
       await page.clock.setFixedTime(at('2026-12-02', '07:30'));
       await page.goto(url);
       await page.waitForSelector('h1');
@@ -105,6 +107,8 @@ try {
       const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
       await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
       const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
       await page.clock.setFixedTime(at('2026-12-13', '07:30'));
       await page.goto(url);
       await page.waitForFunction(() => window.rackDemo);
@@ -125,6 +129,7 @@ try {
     const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
     await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
     const page = await ctx.newPage();
+    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
     await seed(page);
 
     // Thursday morning: yesterday's dinner is missing, weigh-in, usual breakfast.
@@ -132,13 +137,15 @@ try {
     await page.goto(url);
     await page.waitForSelector('main h1');
     await shots(page, 'today-morning', scheme, 2);
+    // Stage 3: the suggested plan after the Re-entry is shown once; "Looks good" puts it away.
+    if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
     await page.getByRole('button', { name: 'More weight' }).click();
     await page.getByRole('button', { name: 'Less weight' }).click();
     await page.getByRole('button', { name: 'Less weight' }).click();
     await page.getByRole('button', { name: /^Save .* kg$/ }).click();
     await page.waitForTimeout(300);
     await tap(page, 'Ate it');
-    await tap(page, 'Skipped');
+    if (await page.getByRole('button', { name: 'Skipped', exact: true }).count()) await tap(page, 'Skipped');
     await page.waitForTimeout(4500);
 
     // Lunchtime: lunch with its target and a scan button; tonight's dinner planned at noon.
@@ -249,7 +256,7 @@ try {
     await shots(page, 'today-late', scheme, 1);
 
     for (const [name, steps, max] of [
-      ['progress', [/^Progress$/], 3],
+      ['progress', [/^Progress$/], 5],
       ['weight', [/^Progress$/, /^All weigh-ins/], 2],
       ['history', [/^Train$/, /^History/], 2],
       ['session', [/^Train$/, /^History/, /Lower A/], 2],
@@ -288,6 +295,97 @@ try {
     await page.goto(url);
     await page.waitForSelector('main h1');
     await shots(page, 'today-rest-day', scheme, 1);
+
+    // ---- Stage 3 ----
+    // Sunday after midday: the weekly review on top, then the review itself.
+    await page.clock.setFixedTime(at('2026-12-20', '12:30'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await shots(page, 'today-review', scheme, 1);
+    await tap(page, 'Weekly review');
+    await page.waitForTimeout(700);
+    await shots(page, 'review', scheme, 4);
+
+    for (const [name, steps, max] of [
+      ['phase', [/^Settings$/, /^Phase/], 3],
+      ['goals', [/^Settings$/, /^Goals/], 2],
+      ['review-settings', [/^Settings$/, /^Weekly review/], 1],
+      ['targets-phase', [/^Settings$/, /^Targets/], 3],
+    ]) {
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      for (const label of steps) await tap(page, label);
+      await shots(page, name, scheme, max);
+    }
+    // One goal, from the Goals page that's open.
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await tap(page, /^Settings$/);
+    await tap(page, /^Goals/);
+    await page.locator('main button').filter({ hasText: /Main · Push/ }).first().click();
+    await page.waitForTimeout(300);
+    await shots(page, 'goal', scheme, 2);
+    // Changing phase, and a pause, from the Phase page.
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await tap(page, /^Settings$/);
+    await tap(page, /^Phase/);
+    await tap(page, 'Change phase');
+    await shots(page, 'phase-change', scheme, 1);
+    await closeSheets(page);
+    await tap(page, /^Pause$/);
+    await shots(page, 'phase-pause', scheme, 1);
+    await closeSheets(page);
+
+    // Tuesday: the Re-entry ends with this week. On to the Cut.
+    await page.clock.setFixedTime(at('2026-12-22', '07:40'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await shots(page, 'today-phase-end', scheme, 1);
+    await tap(page, /^On to/);
+    await page.waitForTimeout(3200);
+
+    // Away from Wednesday to the 30th: Today on a pause, then back home.
+    await page.evaluate(() => window.rackDemo.vacation('2026-12-23', '2026-12-30'));
+    await page.clock.setFixedTime(at('2026-12-26', '12:40'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await shots(page, 'today-paused', scheme, 1);
+    await page.clock.setFixedTime(at('2026-12-30', '08:10'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await shots(page, 'today-back-home', scheme, 1);
+    await tap(page, /I’m back/);
+    await page.waitForTimeout(400);
+    await shots(page, 'welcome', scheme, 1);
+    await ctx.close();
+  }
+
+  // Stage 3: a Cut from the start, with its expected band on the weight chart; then 6 days of nothing.
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+    await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+    const page = await ctx.newPage();
+    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+    await page.clock.setFixedTime(at('2026-12-02', '07:30'));
+    await page.goto(url);
+    await page.waitForFunction(() => window.rackDemo);
+    await page.evaluate(() => window.rackDemo.setup('2026-12-02'));
+    await page.evaluate(() => window.rackDemo.cut('2026-12-02'));
+    for (const [d, kg] of WEIGHTS) await page.evaluate(([d, kg]) => window.rackDemo.weigh(d, kg), [d, kg]);
+    for (let i = 2; i <= 16; i++) await page.evaluate((d) => window.rackDemo.food(d, { lunch: 'wrap', dinner: true }), `2026-12-${String(i).padStart(2, '0')}`);
+    await page.clock.setFixedTime(at('2026-12-17', '09:00'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await tap(page, /^Progress$/);
+    await shots(page, 'progress-cut', scheme, 1);
+    await page.clock.setFixedTime(at('2026-12-23', '09:00'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await shots(page, 'today-gap', scheme, 1);
+    await tap(page, /^Away$/);
+    await page.waitForTimeout(400);
+    await shots(page, 'today-after-gap', scheme, 1);
     await ctx.close();
   }
 

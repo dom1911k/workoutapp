@@ -257,7 +257,7 @@ export function TextField({ value, onChange, placeholder, label, multiline }: { 
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 /** A day, shown as "Thu 17 Dec 2026" whatever the phone's language; the phone's date picker opens on a tap. */
-export function DateField({ value, onChange, max, label }: { value: string; onChange: (day: string) => void; max?: string; label?: string }) {
+export function DateField({ value, onChange, min, max, label }: { value: string; onChange: (day: string) => void; min?: string; max?: string; label?: string }) {
   return (
     <label className="relative flex min-h-12 min-w-0 items-center gap-2 border-b-[1.5px] border-ink focus-within:border-accent">
       {label && <span className="label w-28 shrink-0 text-ink-soft">{label}</span>}
@@ -266,6 +266,7 @@ export function DateField({ value, onChange, max, label }: { value: string; onCh
       <input
         type="date"
         value={value}
+        min={min}
         max={max}
         aria-label={label ?? 'Day'}
         onClick={(e) => {

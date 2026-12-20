@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import type { Anchor } from '../engine/food';
 import { round10, snackTime } from '../engine/targets';
 import { ANCHORS_MAX, SNACK_SHARE } from '../engine/tuning';

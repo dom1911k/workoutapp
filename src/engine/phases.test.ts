@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeDays, cutWeeks, endQuestion, expectedWords, lastSwitch, notJudged, phaseNow, phaseOn, phaseText, trainingPhaseOf, type Pause, type Phase } from './phases';
+import { activeDays, cutWeeks, endQuestion, expectedBand, expectedWords, lastSwitch, notJudged, phaseNow, phaseOn, phaseText, trainingPhaseOf, type Pause, type Phase } from './phases';
 import { dayTargets } from './targets';
 
 let t = 0;
@@ -117,5 +117,31 @@ describe('§6.5 targets by phase', () => {
     const learned = dayTargets(body, 'maintain', { burnAdjust: 200 });
     expect(learned.burn).toBe(maint.burn + 200);
     expect(learned.floor).toBeGreaterThan(maint.floor);
+  });
+});
+
+describe('§7 the expected band behind the trend', () => {
+  const trend = [
+    { day: '2027-01-01', trend: 90 },
+    { day: '2027-01-04', trend: 89.8 },
+    { day: '2027-01-20', trend: 88.9 },
+  ];
+  it('opens from the trend on the first day by the band a week', () => {
+    const b = expectedBand('cut', '2027-01-04', trend, '2027-02-01')!;
+    expect(b[0]).toEqual({ day: '2027-01-04', lo: 89.8, hi: 89.8 });
+    // 4 weeks of −0.75 to −0.25 % a week.
+    expect(b[1].day).toBe('2027-02-01');
+    expect(b[1].lo).toBeCloseTo(89.8 * (1 - 0.03), 5);
+    expect(b[1].hi).toBeCloseTo(89.8 * (1 - 0.01), 5);
+  });
+  it('starts at the first weigh-in when the phase began before any', () => {
+    const b = expectedBand('maintain', '2026-12-20', trend, '2027-01-29')!;
+    expect(b[0]).toEqual({ day: '2027-01-01', lo: 90, hi: 90 });
+    expect(b[1].lo).toBeLessThan(90);
+    expect(b[1].hi).toBeGreaterThan(90);
+  });
+  it('has none for Re-entry or without a trend', () => {
+    expect(expectedBand('reentry', '2027-01-04', trend, '2027-02-01')).toBeUndefined();
+    expect(expectedBand('cut', '2027-01-04', [], '2027-02-01')).toBeUndefined();
   });
 });

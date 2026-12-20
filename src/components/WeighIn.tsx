@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
+import { useLiveQuery } from '../lib/live';
 import { collecting, reallyWeight, trend, waterJump } from '../engine/weight';
 import { dayKey } from '../lib/day';
 import { getMeta, setMeta } from '../lib/db';
