@@ -20,6 +20,7 @@ export function SettingsScreen({ nav }: { nav: Nav }) {
       <RowButton title="Targets" detail="Calories from your phase, protein per kg" onClick={() => nav.open('eating')} />
       <RowButton title="My meals" detail="Saved meals, usual meals, cooking a pot" onClick={() => nav.open('meals')} />
       <RowButton title="Food data" detail="Food database, scanned packs, sources" onClick={() => nav.open('foodData')} />
+      <RowButton title="AI helper" detail="Optional: your key, the model, this month’s cost" onClick={() => nav.open('aiSettings')} />
       <RowButton title="Data and backup" detail="Daily backup, send a copy, restore" onClick={() => nav.open('data')} />
       <Section label="More">
         <RowButton title="Phone tests" detail="Rest timer, barcode scanner, label reading" onClick={() => nav.open('phoneTests')} />

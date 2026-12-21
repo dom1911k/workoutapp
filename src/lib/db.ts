@@ -79,9 +79,10 @@ export const SCHEMA_VERSION = Math.max(...Object.keys(SCHEMAS).map(Number));
 export const TABLES = [...new Set(Object.values(SCHEMAS).flatMap((v) => Object.keys(v)))];
 /**
  * Not in backups: the food database (7,000 foods of public data, about 1 MB), which can be
- * imported again. Everything I logged keeps its own copy of the numbers anyway.
+ * imported again. Everything I logged keeps its own copy of the numbers anyway. And meal photos
+ * (§11: "Photos are only included if I switch that on"; the switch comes with Stage 5).
  */
-export const LOCAL_ONLY = ['catalog'];
+export const LOCAL_ONLY = ['catalog', 'photos'];
 export const BACKUP_TABLES = TABLES.filter((t) => !LOCAL_ONLY.includes(t));
 
 export type RackDB = Dexie & {

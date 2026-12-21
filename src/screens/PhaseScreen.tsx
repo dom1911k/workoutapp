@@ -6,7 +6,7 @@ import { DateField, Seg, Stepper, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, Screen, Section, Skeleton } from '../components/ui';
-import { defaultTracking, defaultWeeks, expectedWords, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, timeline, type Phase, type Tracking } from '../engine/phases';
+import { defaultTracking, defaultWeeks, expectedWords, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, timeline, type Pause, type Phase, type Tracking } from '../engine/phases';
 import { dayTargets } from '../engine/targets';
 import { PRESCRIPTIONS } from '../engine/tuning';
 import type { PhaseType } from '../engine/types';
@@ -69,10 +69,7 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
               <p>{n.paused.kind === 'ill' ? 'Paused while you’re ill. Nothing is asked until you’re better.' : `Paused for a vacation${n.paused.until ? ` until ${dayName(n.paused.until)}` : ''}. The ${PHASE_NAMES[ph.type]} waits with the same weeks left.`}</p>
               {n.paused.kind === 'vacation' && (
                 <Seg
-                  options={[
-                    { value: 'meals', label: 'Meals only' },
-                    { value: 'off', label: 'Off' },
-                  ]}
+                  options={LEVELS}
                   value={n.paused.level}
                   onChange={(level) => void updatePause(n.paused!.id, { level })}
                 />
@@ -307,12 +304,23 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
   );
 }
 
+const LEVELS: { value: Pause['level']; label: string }[] = [
+  { value: 'meals', label: 'Meals only' },
+  { value: 'camera', label: 'With camera' },
+  { value: 'off', label: 'Off' },
+];
+const LEVEL_TEXT: Record<Pause['level'], string> = {
+  meals: 'One tap per meal, “Ate” or “Ate, with protein”. No calories anywhere.',
+  camera: 'A photo per meal. With the AI helper, rough calories and protein as a range for the day. No target, no judgement.',
+  off: 'Nothing at all.',
+};
+
 /** §6.7 Pause: Vacation with a return date, or Ill with an open end. */
 export function PauseSheet({ onClose }: { onClose: () => void }) {
   const today = dayKey();
   const [kind, setKind] = useState<'vacation' | 'ill'>('vacation');
   const [until, setUntil] = useState(addDays(today, 7));
-  const [level, setLevel] = useState<'meals' | 'off'>('meals');
+  const [level, setLevel] = useState<Pause['level']>('meals');
   return (
     <Sheet title="Pause" onClose={onClose}>
       <Seg
@@ -328,17 +336,8 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
         <>
           <DateField label="Back on" value={until} min={addDays(today, 1)} onChange={setUntil} />
           <div className="space-y-1.5">
-            <Seg
-              options={[
-                { value: 'meals', label: 'Meals only' },
-                { value: 'off', label: 'Off' },
-              ]}
-              value={level}
-              onChange={setLevel}
-            />
-            <p className="text-[14px] leading-snug text-ink-soft">
-              {level === 'meals' ? 'One tap per meal, “Ate” or “Ate, with protein”. No calories anywhere.' : 'Nothing at all.'} Photos with rough numbers come with the AI helper.
-            </p>
+            <Seg options={LEVELS} value={level} onChange={setLevel} />
+            <p className="text-[14px] leading-snug text-ink-soft">{LEVEL_TEXT[level]}</p>
           </div>
           <p className="text-[15px] leading-snug">No weigh-ins, no review, no reminders. Short sessions with bands or bodyweight fill the squares if you feel like it. On {dayName(until)} I’ll ask “Back home?”.</p>
         </>

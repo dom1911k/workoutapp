@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from '../lib/live';
-import { ScanLine, Search } from 'lucide-react';
+import { Camera, ScanLine, Search, Sparkles } from 'lucide-react';
 import { BETWEEN, dayStatus, mealNumbers, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
 import { forAmount, portionOf, portionShare, regram } from '../engine/foods';
 import { PLAN_AHEAD_MIN, REALLY_KCAL, REALLY_PROTEIN_G } from '../engine/tuning';
@@ -8,6 +8,11 @@ import { addEntry, anchors as getAnchors, confirmPlanned, copyEntries, deleteEnt
 import { lightTap } from '../lib/haptics';
 import { addDays, dayKey } from '../lib/day';
 import { FoodFlow } from './FoodFlow';
+import { DescribeSheet, FillSheet, PhotoView } from './AiSheets';
+import { useAi } from '../lib/ai';
+import { isNative } from '../lib/native';
+import { demo } from '../lib/demo';
+import { photoFirst, removePhoto, takePhoto } from '../lib/photos';
 import { newId } from '../lib/db';
 import { ask } from './Confirm';
 import { NumberField, Seg, TextField } from './inputs';
@@ -67,7 +72,9 @@ export function AddSheet({ day, meal: start, onClose, scan }: { day: string; mea
   const f = useFoodDay(day);
   const [meal, setMeal] = useState(start);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [flow, setFlow] = useState<'search' | 'scan' | null>(scan ? 'scan' : null);
+  const [flow, setFlow] = useState<'search' | 'scan' | 'describe' | null>(scan ? 'scan' : null);
+  const ai = useAi();
+  const [fillId, setFillId] = useState<string | null>(null);
   const [potFor, setPotFor] = useState<SavedMeal | null>(null);
   const [planned, setPlanned] = useState<boolean | null>(null);
   const [n, setN] = useState<{ name: string; kcal?: number; protein?: number }>({ name: '' });
@@ -103,6 +110,33 @@ export function AddSheet({ day, meal: start, onClose, scan }: { day: string; mea
     done(`${m.name} ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
   };
 
+  const photo = async () => {
+    let p;
+    try {
+      p = await takePhoto();
+    } catch (e) {
+      return toast((e as Error).message, 4000);
+    }
+    if (!p) return;
+    const e = await photoFirst(day, meal, name, p);
+    lightTap();
+    setFillId(e.id);
+  };
+  if (fillId) return <FillSheet id={fillId} mealName={name} onClose={onClose} />;
+  if (flow === 'describe')
+    return (
+      <DescribeSheet
+        mode="log"
+        day={day}
+        meal={meal}
+        mealName={name}
+        planned={plan}
+        onClose={() => setFlow(null)}
+        onRough={() => (setFlow(null), setPanel('rough'))}
+        onMeal={(m) => (setFlow(null), void logMeal(m))}
+        onDone={onClose}
+      />
+    );
   if (flow)
     return <FoodFlow start={flow} target={{ kind: 'log', day, meal, mealName: name, planned: plan }} onClose={() => setFlow(null)} onFinished={onClose} onMeal={(m) => (setFlow(null), void logMeal(m))} />;
   if (potFor) return <PotSheet m={potFor} onClose={() => setPotFor(null)} onLog={async (share) => {
@@ -144,6 +178,16 @@ export function AddSheet({ day, meal: start, onClose, scan }: { day: string; mea
         <Button kind="outline" onClick={() => setFlow('search')}>
           <Search size={18} strokeWidth={1.8} /> Search
         </Button>
+        {ai?.ready && (
+          <Button kind="outline" onClick={() => setFlow('describe')}>
+            <Sparkles size={18} strokeWidth={1.8} /> Describe
+          </Button>
+        )}
+        {(isNative || demo) && !plan && (
+          <Button kind="outline" className={ai?.ready ? '' : 'col-span-2'} onClick={() => void photo()}>
+            <Camera size={18} strokeWidth={1.8} /> Photo
+          </Button>
+        )}
       </div>
       <Seg
         options={[
@@ -190,25 +234,14 @@ export function AddSheet({ day, meal: start, onClose, scan }: { day: string; mea
       {p === 'rough' && (
         <div className="space-y-1.5">
           <p className="text-[14px] text-ink-soft">How big was the plate, and how much protein? Marked as an estimate.</p>
-          <div className="grid grid-cols-[64px_1fr_1fr_1fr] gap-1">
-            <span />
-            {ROUGH_PROTEIN.map((pr) => (
-              <span key={pr.value} className="label text-center text-[10.5px] text-ink-soft">
-                {pr.label} protein
-              </span>
-            ))}
-            {ROUGH_SIZES.map((sz) => (
-              <RoughRow
-                key={sz.value}
-                size={sz}
-                onPick={async (protein) => {
-                  const g = roughGuess(sz.value, protein);
-                  const e = await addEntry({ day, meal, kind: 'food', name: `${sz.label} plate, ${protein} protein`, ...g, estimate: true, source: 'rough', ...(plan ? { planned: true } : {}) });
-                  done(`~${g.kcal} kcal ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
-                }}
-              />
-            ))}
-          </div>
+          <RoughGrid
+            onPick={async (size, protein) => {
+              const g = roughGuess(size, protein);
+              const label = ROUGH_SIZES.find((x) => x.value === size)!.label;
+              const e = await addEntry({ day, meal, kind: 'food', name: `${label} plate, ${protein} protein`, ...g, estimate: true, source: 'rough', ...(plan ? { planned: true } : {}) });
+              done(`~${g.kcal} kcal ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
+            }}
+          />
         </div>
       )}
       {p === 'numbers' && (
@@ -288,6 +321,23 @@ export function PotSheet({ m, onClose, onLog }: { m: SavedMeal; onClose: () => v
   );
 }
 
+/** §6.2 the rough guess: plate size by protein, one tap. */
+export function RoughGrid({ onPick }: { onPick: (size: PlateSize, protein: ProteinLevel) => void }) {
+  return (
+    <div className="grid grid-cols-[64px_1fr_1fr_1fr] gap-1">
+      <span />
+      {ROUGH_PROTEIN.map((pr) => (
+        <span key={pr.value} className="label text-center text-[10.5px] text-ink-soft">
+          {pr.label} protein
+        </span>
+      ))}
+      {ROUGH_SIZES.map((sz) => (
+        <RoughRow key={sz.value} size={sz} onPick={(protein) => onPick(sz.value, protein)} />
+      ))}
+    </div>
+  );
+}
+
 function RoughRow({ size, onPick }: { size: { value: PlateSize; label: string }; onPick: (p: ProteinLevel) => void }) {
   return (
     <>
@@ -355,6 +405,22 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
             </p>
           )}
           {e.items && e.items.length > 1 && <p className="text-[14px] text-ink-soft">{e.items.map((i) => (i.grams ? `${i.name} ${i.grams} g` : i.name)).join(', ')}</p>}
+          {entry.photoId && (
+            <div className="space-y-1">
+              <PhotoView id={entry.photoId} small />
+              <Button
+                kind="quiet"
+                onClick={async () => {
+                  if (!(await ask({ title: 'Remove the photo?', text: 'The entry stays; only the photo goes.', action: 'Remove', danger: true }))) return;
+                  await removePhoto(entry);
+                  toast('Photo removed.');
+                  onClose();
+                }}
+              >
+                Remove photo
+              </Button>
+            </div>
+          )}
         </>
       )}
       <div className="space-y-2">
@@ -378,7 +444,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           <Button
             kind="outline"
             onClick={async () => {
-              const copy = await addEntry({ ...e, id: undefined, at: undefined, day: today, source: 'copy' } as never);
+              const copy = await addEntry({ ...e, id: undefined, at: undefined, photoId: undefined, day: today, source: 'copy' } as never);
               toast(entry.day === today ? 'Copied.' : 'Copied to today.', { undo: () => void deleteEntry(copy.id) });
               onClose();
             }}
@@ -486,7 +552,21 @@ function ChangeSheet({ u, day, onClose }: { u: UsualMeal; day: string; onClose: 
 /** §6.2: the next morning, one card for yesterday's missing main meals: Add, Skipped, Don't know. */
 export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }) {
   const [add, setAdd] = useState<string | null>(null);
+  const [fill, setFill] = useState<string | null>(null);
+  const photos = useLiveQuery(async () => (await entriesOn(day)).filter((e) => e.fill), [day]);
   const a = missing[0];
+  // §6.6 a photo taken yesterday and not filled in: that's the thing to do, not "Skipped".
+  const photo = photos?.find((e) => e.meal === a.id);
+  if (photo)
+    return (
+      <div className="space-y-2">
+        <p className="text-[17px] leading-snug">Yesterday’s {a.name.toLowerCase()}: a photo, not filled in yet.</p>
+        <Button kind="solid" className="w-full" onClick={() => setFill(photo.id)}>
+          {photo.fill?.state === 'ready' ? 'Check the list' : 'Fill in'}
+        </Button>
+        {fill && <FillSheet id={fill} mealName={a.name} onClose={() => setFill(null)} />}
+      </div>
+    );
   return (
     <div className="space-y-2">
       <p className="text-[17px] leading-snug">

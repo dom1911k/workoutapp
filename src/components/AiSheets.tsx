@@ -1,0 +1,471 @@
+import { useEffect, useState } from 'react';
+import { Camera, Minus, Plus, Sparkles, X } from 'lucide-react';
+import { AI_MODEL_NAMES, gramStep, listName, type AiModel, type DayRange } from '../engine/ai';
+import { mealNumbers, type AiFailure, type Entry, type Fill, type MealItem, type Proposal, type SavedMeal } from '../engine/food';
+import { regram } from '../engine/foods';
+import { AI_TIMEOUT_S } from '../engine/tuning';
+import { estimateMeal, failureText, useAi } from '../lib/ai';
+import { db } from '../lib/db';
+import { addEntry, deleteEntry, logSaved, saveEntry, savedMeals } from '../lib/food';
+import { dropFill, finishFill, getPhoto, photoFirst, photoUrl, roughFill, sendFill, takePhoto } from '../lib/photos';
+import { lightTap } from '../lib/haptics';
+import { fmtNum, parseNum } from '../lib/num';
+import { useLiveQuery } from '../lib/live';
+import { FoodFlow, PrepTag } from './FoodFlow';
+import { ask as confirm } from './Confirm';
+import { numbers, RoughGrid } from './FoodSheets';
+import { NumberField, TextField } from './inputs';
+import { Sheet } from './Sheet';
+import { toast } from './Toast';
+import { Box, Button } from './ui';
+
+/**
+ * §6.6 the AI helper's screens: the list to check (grams large with − and +), the wait, and
+ * "Describe it". Nothing is saved until I tap the button under the list.
+ */
+
+/** "Asking Sonnet … 6 s", with a bar that fills over the 20 seconds. */
+export function Asking({ model, since }: { model?: AiModel; since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+  const s = Math.max(0, (now - since) / 1000);
+  return (
+    <div className="space-y-2 py-2" role="status" aria-live="polite">
+      <p className="text-[17px]">
+        Asking {model ? AI_MODEL_NAMES[model] : 'the AI'} … <span className="font-mono text-ink-soft">{Math.floor(s)} s</span>
+      </p>
+      <div className="h-2 border border-ink" aria-hidden>
+        <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${Math.min(100, (s / AI_TIMEOUT_S) * 100)}%` }} />
+      </div>
+      <p className="text-[14px] text-ink-soft">Usually a few seconds. You can put the phone away; the list waits here.</p>
+    </div>
+  );
+}
+
+/** Grams, large, with − and + (5, 10 or 25 g steps). Tapping the number lets you type it. */
+function Grams({ g, onChange, label }: { g: number; onChange: (g: number) => void; label: string }) {
+  const [typing, setTyping] = useState(false);
+  const btn = 'flex h-12 w-12 shrink-0 items-center justify-center border-[1.5px] border-ink active:bg-fill';
+  return (
+    <div className="flex items-center gap-2">
+      <button aria-label={`Less ${label}`} className={btn} onClick={() => (lightTap(), onChange(gramStep(g, -1)))}>
+        <Minus size={20} strokeWidth={1.8} />
+      </button>
+      {typing ? (
+        <input
+          autoFocus
+          inputMode="numeric"
+          defaultValue={String(g)}
+          aria-label={`Grams of ${label}`}
+          onBlur={(e) => {
+            const n = parseNum(e.target.value);
+            if (n !== undefined && n > 0) onChange(Math.round(n));
+            setTyping(false);
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          className="w-24 bg-fill py-1 text-center font-mono text-[30px] font-medium outline-none"
+        />
+      ) : (
+        <button onClick={() => setTyping(true)} aria-label={`${label}: ${g} g. Tap to type`} className="min-h-12 w-24 text-center font-mono text-[30px] leading-none font-medium tracking-[-0.03em]">
+          {fmtNum(g)}
+          <span className="ml-1 text-[14px] text-ink-soft">g</span>
+        </button>
+      )}
+      <button aria-label={`More ${label}`} className={btn} onClick={() => (lightTap(), onChange(gramStep(g, 1)))}>
+        <Plus size={20} strokeWidth={1.8} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The list to check (§6.6): each food with its grams, where the numbers come from, and a way to
+ * take it out or pick another food. Tapping a food's name opens search to swap it.
+ */
+export function ProposalList({ items, estimate, onChange }: { items: MealItem[]; estimate: boolean; onChange: (items: MealItem[]) => void }) {
+  const [flow, setFlow] = useState<null | { swap?: number }>(null);
+  const total = mealNumbers(items);
+  const guesses = items.some((i) => i.guess);
+  return (
+    <div>
+      {items.map((it, k) => (
+        <div key={k} className="space-y-1.5 border-t border-rule py-2.5 first:border-t-0">
+          <div className="flex items-start gap-2">
+            <button className="min-h-12 min-w-0 flex-1 text-left active:bg-fill" onClick={() => setFlow({ swap: k })} aria-label={`${it.name}. Tap to pick another food`}>
+              <span className="block text-[16.5px] leading-snug">
+                {it.name}
+                <PrepTag prep={it.prep} />
+                {it.guess && <span className="ml-1.5 inline-block bg-ink px-1 align-[2px] font-mono text-[10.5px] font-semibold tracking-[0.06em] text-bg uppercase">AI numbers</span>}
+              </span>
+              <span className="block font-mono text-[13px] text-ink-soft">
+                {numbers({ ...it, estimate })}
+                {it.said ? ` · AI said “${it.said}”` : ''}
+              </span>
+            </button>
+            <button aria-label={`Take out ${it.name}`} className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center text-ink-soft active:bg-fill" onClick={() => onChange(items.filter((_, j) => j !== k))}>
+              <X size={20} strokeWidth={1.6} />
+            </button>
+          </div>
+          {it.grams !== undefined && <Grams g={it.grams} label={it.name} onChange={(g) => onChange(items.map((x, j) => (j === k ? regram(x, g) : x)))} />}
+        </div>
+      ))}
+      {!items.length && <p className="py-2 text-[15px] text-ink-soft">Nothing left in the list.</p>}
+      <div className="flex items-center gap-3 border-t-[1.5px] border-ink pt-2">
+        <span className="min-w-0 flex-1 font-mono text-[15px] font-medium">Together: {numbers({ ...total, estimate })}</span>
+        <Button kind="quiet" onClick={() => setFlow({})}>
+          Add a food
+        </Button>
+      </div>
+      {(guesses || estimate) && (
+        <p className="pt-1 text-[13.5px] leading-snug text-ink-soft">
+          {estimate ? '“~” marks an estimate: check the grams. ' : ''}
+          {guesses ? '“AI numbers”: nothing in your foods or the database fitted, so these are the AI’s own. ' : ''}Tap a food to pick another.
+        </p>
+      )}
+      {flow && (
+        <FoodFlow
+          start="search"
+          target={{
+            kind: 'item',
+            presetG: flow.swap !== undefined ? items[flow.swap].grams : undefined,
+            onItem: (x) => onChange(flow.swap !== undefined ? items.map((y, j) => (j === flow.swap ? x : y)) : [...items, x]),
+          }}
+          onClose={() => setFlow(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** "This looks like your Korean beef" (§6.6), with the saved meal one tap away. */
+export function SavedMealHint({ id, onUse }: { id?: string; onUse: (m: SavedMeal) => void }) {
+  const m = useLiveQuery(async () => (id ? (await savedMeals()).find((x) => x.id === id) : undefined), [id]);
+  if (!m) return null;
+  return (
+    <Box className="flex items-center gap-3">
+      <span className="min-w-0 flex-1">This looks like your {m.name}.</span>
+      <Button kind="outline" onClick={() => onUse(m)}>
+        Use it
+      </Button>
+    </Box>
+  );
+}
+
+/** What failed, plainly, and the rough guess right there (§6.6 "without drama"). */
+export function Failed({ why, onRetry, onRough }: { why: AiFailure; onRetry?: () => void; onRough?: () => void }) {
+  const ai = useAi();
+  const retry = onRetry && !['key', 'limit', 'credit'].includes(why);
+  return (
+    <div className="space-y-3">
+      <Box warn>{failureText(why, ai?.backOn)}</Box>
+      <div className="flex gap-2">
+        {onRough && (
+          <Button kind="solid" className="flex-1" onClick={onRough}>
+            Rough guess instead
+          </Button>
+        )}
+        {retry && (
+          <Button kind="outline" className="flex-1" onClick={onRetry}>
+            Try again
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const DRAFT = 'rack.describeDraft';
+const EXAMPLE = '200 g cooked rice, 150 g salmon, 10 g butter, some cucumber';
+
+type DescribeStep = { s: 'write' } | { s: 'asking'; since: number } | { s: 'failed'; why: AiFailure } | { s: 'check'; p: Proposal };
+
+/**
+ * §6.6 "Describe it": what I ate in my own words becomes a list to check. Into the diary
+ * (`log`) or into the meal builder (`items`), where it's the quickest way to a saved meal.
+ */
+export function DescribeSheet(
+  props: { onClose: () => void } & (
+    | { mode: 'log'; day: string; meal: string; mealName: string; planned?: boolean; onRough: () => void; onMeal: (m: SavedMeal) => void; onDone: () => void }
+    | { mode: 'items'; onItems: (items: MealItem[]) => void }
+  ),
+) {
+  const ai = useAi();
+  const [text, setText] = useState(() => localStorage.getItem(DRAFT) ?? '');
+  const [step, setStep] = useState<DescribeStep>({ s: 'write' });
+  const [items, setItems] = useState<MealItem[]>([]);
+  const [name, setName] = useState('');
+  const write = (t: string) => {
+    setText(t);
+    if (t.trim()) localStorage.setItem(DRAFT, t);
+    else localStorage.removeItem(DRAFT);
+  };
+  const go = async () => {
+    setStep({ s: 'asking', since: Date.now() });
+    const r = await estimateMeal({ text });
+    if (!r.ok) return setStep({ s: 'failed', why: r.why });
+    setItems(r.proposal.items);
+    setName(r.proposal.name ?? listName(r.proposal.items));
+    setStep({ s: 'check', p: r.proposal });
+  };
+  const finish = async () => {
+    localStorage.removeItem(DRAFT);
+    if (step.s !== 'check') return;
+    if (props.mode === 'items') {
+      props.onItems(items);
+      return props.onClose();
+    }
+    const n = mealNumbers(items);
+    const e = await addEntry({ day: props.day, meal: props.meal, kind: 'food', name: name.trim() || listName(items), items, ...n, ...(step.p.estimate ? { estimate: true } : {}), source: 'ai', ...(props.planned ? { planned: true } : {}) });
+    lightTap();
+    toast(`${props.planned ? 'Planned' : 'Logged'}: ${numbers({ ...n, estimate: step.p.estimate })}.`, { undo: () => void deleteEntry(e.id) });
+    props.onDone();
+  };
+  const rough = props.mode === 'log' ? props.onRough : undefined;
+  const title = props.mode === 'log' ? `Describe ${props.mealName.toLowerCase()}` : 'Describe it';
+
+  return (
+    <Sheet title={title} onClose={props.onClose}>
+      {step.s === 'write' && (
+        <div className="space-y-3">
+          <TextField multiline label="What did you eat?" placeholder={EXAMPLE} value={text} onChange={write} />
+          <p className="text-[14px] leading-snug text-ink-soft">Grams where you know them, words where you don’t. You check the list before anything is saved.</p>
+          <Button className="w-full" disabled={!text.trim() || !ai?.ready} onClick={() => void go()}>
+            <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Make the list
+          </Button>
+          {ai?.paused && <Failed why="limit" onRough={rough} />}
+        </div>
+      )}
+      {step.s === 'asking' && (
+        <>
+          <Asking model={ai?.model} since={step.since} />
+          {rough && (
+            <Button kind="quiet" className="w-full" onClick={rough}>
+              Rough guess instead
+            </Button>
+          )}
+        </>
+      )}
+      {step.s === 'failed' && <Failed why={step.why} onRetry={() => void go()} onRough={rough} />}
+      {step.s === 'check' && (
+        <div className="space-y-3">
+          {props.mode === 'log' && <SavedMealHint id={step.p.savedMealId} onUse={(m) => (localStorage.removeItem(DRAFT), props.onMeal(m))} />}
+          <ProposalList items={items} estimate={step.p.estimate} onChange={setItems} />
+          {props.mode === 'log' && <TextField label="Name in the diary" value={name} onChange={setName} />}
+          <div className="flex gap-2">
+            <Button kind="outline" onClick={() => setStep({ s: 'write' })}>
+              Change text
+            </Button>
+            <Button className="flex-1" disabled={!items.length} onClick={() => void finish()}>
+              {props.mode === 'items' ? 'Add to the meal' : props.planned ? 'Plan it' : 'Log it'}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** Where a photo entry is: "photo, to fill in", "estimating …", "list ready to check". */
+export function fillWord(f: Fill): string {
+  return { waiting: 'photo', sending: 'estimating …', ready: 'list ready to check', failed: 'no estimate yet' }[f.state];
+}
+
+/** A photo from the photos table, or a line saying it isn't on this phone (after a restore). */
+export function PhotoView({ id, small }: { id?: string; small?: boolean }) {
+  const p = useLiveQuery(async () => (await getPhoto(id)) ?? null, [id]);
+  if (p === undefined) return <div className={`skeleton bg-fill ${small ? 'h-28' : 'h-48'}`} aria-hidden />;
+  if (!p) return <p className="text-[14px] text-ink-soft">The photo isn’t on this phone (photos aren’t in backups).</p>;
+  return <img src={photoUrl(p)} alt="The meal photo" className={`w-full border border-ink object-cover ${small ? 'max-h-36' : 'max-h-64'}`} />;
+}
+
+/**
+ * §6.6 a photographed meal: the two optional hints, the estimate, and the list to check. The
+ * request runs on its own (sendFill), so this sheet can be closed while it runs; the answer
+ * waits on the entry. Without a key, the rough guess fills it in.
+ */
+export function FillSheet({ id, mealName, onClose }: { id: string; mealName: string; onClose: () => void }) {
+  const e = useLiveQuery(async () => ((await db.foodLog.get(id)) as unknown as Entry | undefined) ?? null, [id]);
+  const ai = useAi();
+  const [plateG, setPlateG] = useState<number>();
+  const [note, setNote] = useState('');
+  const [items, setItems] = useState<MealItem[] | null>(null);
+  const [name, setName] = useState<string>();
+  const [keep, setKeep] = useState(false);
+  const [rough, setRough] = useState(false);
+  if (e === undefined || !ai) return null;
+  if (!e?.fill) {
+    // Filled in or deleted (from here or elsewhere).
+    return null;
+  }
+  const fill = e.fill;
+  const list = items ?? fill.proposal?.items ?? [];
+  const send = () => void sendFill(e.id, { plateG: plateG ?? fill.plateG, note: note || fill.note });
+  const closeWith = (text: string, undo?: () => void) => {
+    lightTap();
+    toast(text, undo ? { undo } : undefined);
+    onClose();
+  };
+  const roughGrid = (
+    <div className="space-y-1.5">
+      <p className="text-[14px] text-ink-soft">How big was the plate, and how much protein?</p>
+      <RoughGrid
+        onPick={async (size, protein) => {
+          const before = e;
+          const done = await roughFill(e, size, protein, keep);
+          closeWith(`~${done.kcal} kcal logged.`, keep || !before.fill?.photoId ? () => void saveEntry(before) : undefined);
+        }}
+      />
+    </div>
+  );
+
+  return (
+    <Sheet title={`${mealName}, to fill in`} onClose={onClose}>
+      <PhotoView id={fill.photoId} small={fill.state === 'ready'} />
+      {fill.state === 'waiting' && (
+        <div className="space-y-3">
+          {ai.ready ? (
+            <>
+              <div className="flex gap-4">
+                <NumberField stack className="w-36" label="Plate weight" unit="g" decimal={false} placeholder="optional" value={plateG ?? fill.plateG} onChange={setPlateG} />
+                <div className="min-w-0 flex-1">
+                  <TextField label="Note" placeholder="optional: fried, half eaten…" value={note} onChange={setNote} />
+                </div>
+              </div>
+              <Button className="w-full" onClick={send}>
+                <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Estimate
+              </Button>
+            </>
+          ) : (
+            <Box>{ai.key ? failureText('limit', ai.backOn) : 'Saved in your diary. With an AI key (Settings → AI helper) the photo becomes a list to check; for now, a rough guess fills it in.'}</Box>
+          )}
+          {(rough || !ai.ready) && roughGrid}
+          {ai.ready && !rough && (
+            <Button kind="quiet" className="w-full" onClick={() => setRough(true)}>
+              Rough guess instead
+            </Button>
+          )}
+        </div>
+      )}
+      {fill.state === 'sending' && (
+        <>
+          <Asking model={ai.model} since={fill.sentAt ?? Date.now()} />
+          {rough ? roughGrid : (
+            <Button kind="quiet" className="w-full" onClick={() => setRough(true)}>
+              Rough guess instead
+            </Button>
+          )}
+        </>
+      )}
+      {fill.state === 'failed' && (
+        <>
+          <Failed why={fill.failed ?? 'error'} onRetry={ai.ready ? send : undefined} />
+          {roughGrid}
+        </>
+      )}
+      {fill.state === 'ready' && fill.proposal && (
+        <div className="space-y-3">
+          <SavedMealHint
+            id={fill.proposal.savedMealId}
+            onUse={async (m) => {
+              if (m.pot) return toast('A pot: log your share from the + sheet, then delete this photo entry.', 4000);
+              await logSaved(m, e.meal, e.day);
+              await dropFill(e);
+              closeWith(`${m.name} logged.`);
+            }}
+          />
+          <ProposalList items={list} estimate onChange={setItems} />
+          <TextField label="Name in the diary" value={name ?? fill.proposal.name ?? listName(list)} onChange={setName} />
+          <label className="flex min-h-12 items-center gap-3">
+            <input type="checkbox" checked={keep} onChange={(x) => setKeep(x.target.checked)} className="h-6 w-6 accent-ink" />
+            <span className="text-[16px]">Keep the photo in my diary</span>
+          </label>
+          <Button className="w-full" big disabled={!list.length} onClick={async () => {
+            const done = await finishFill(e, { items: list, name: name ?? fill.proposal?.name, keepPhoto: keep });
+            closeWith(`Logged: ${numbers(done)}.`);
+          }}>
+            Log it
+          </Button>
+        </div>
+      )}
+      <Button
+        kind="quiet"
+        className="w-full"
+        onClick={async () => {
+          if (!(await confirm({ title: 'Delete this photo entry?', text: 'The photo is deleted with it.', action: 'Delete', danger: true }))) return;
+          await dropFill(e);
+          closeWith('Deleted.');
+        }}
+      >
+        Delete photo entry
+      </Button>
+    </Sheet>
+  );
+}
+
+/** A photo entry on Today: what state it's in, and the button to fill it in or check the list. */
+export function FillCardBody({ e, first, onOpen }: { e: Entry; first: boolean; onOpen: () => void }) {
+  const ready = e.fill?.state === 'ready';
+  return (
+    <div className="space-y-2">
+      <p className="text-[16px] leading-snug">{ready ? 'The list from your photo is ready to check.' : e.fill?.state === 'sending' ? 'Estimating from your photo …' : 'A photo, not filled in yet.'}</p>
+      <Button big={first} kind={first ? 'primary' : 'solid'} className="w-full" onClick={onOpen}>
+        {ready ? 'Check the list' : 'Fill in'}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * §6.7 vacation with camera: a photo per meal, or just "Ate". Without a key the photo still goes
+ * into the diary and can be filled in later.
+ */
+export function CameraBody({ day, meal, name, first, onFill }: { day: string; meal: string; name: string; first: boolean; onFill: (id: string) => void }) {
+  const photo = async () => {
+    let p;
+    try {
+      p = await takePhoto();
+    } catch (x) {
+      return toast((x as Error).message, 4000);
+    }
+    if (!p) return;
+    const e = await photoFirst(day, meal, name, p);
+    lightTap();
+    onFill(e.id);
+  };
+  const ate = async () => {
+    lightTap();
+    const e = await addEntry({ day, meal, kind: 'food', name: 'Ate' });
+    toast(`${name}: noted.`, { undo: () => void deleteEntry(e.id) });
+  };
+  return (
+    <div className="flex gap-2">
+      <Button big={first} kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => void photo()}>
+        <Camera size={18} strokeWidth={1.8} aria-hidden /> Photo
+      </Button>
+      <Button big={first} kind="outline" className="flex-1" onClick={() => void ate()}>
+        Ate
+      </Button>
+    </div>
+  );
+}
+
+/** §6.7 "rough calories and protein, shown as a range per day. No target and no judgement." */
+export function RangeBody({ r }: { r: DayRange }) {
+  return (
+    <div className="space-y-1">
+      <p className="font-mono text-[22px] leading-tight font-medium">
+        {fmtNum(r.kcal[0])}–{fmtNum(r.kcal[1])} kcal
+      </p>
+      <p className="font-mono text-[16px]">
+        {r.protein[0]}–{r.protein[1]} g protein
+      </p>
+      <p className="text-[14px] leading-snug text-ink-soft">
+        Roughly, from {r.with} {r.with === 1 ? 'meal' : 'meals'}
+        {r.without ? `; ${r.without} without numbers` : ''}.
+      </p>
+    </div>
+  );
+}

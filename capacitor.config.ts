@@ -10,6 +10,9 @@ const config: CapacitorConfig = {
     // The WebView origin (https://localhost) must stay the same between versions so the
     // database survives updates.
     allowMixedContent: false,
+    // No plugin calls in the phone's log, not even in test builds: the AI helper's key passes
+    // through one (§6.6 "never in logs").
+    loggingBehavior: 'none',
   },
   plugins: {
     SystemBars: {

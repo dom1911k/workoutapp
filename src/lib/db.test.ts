@@ -66,14 +66,18 @@ describe('version 2 (Stage 2)', () => {
     v2.close();
   });
 
-  it('the imported food database stays out of backups, and a restore keeps it', async () => {
+  it('the imported food database and meal photos stay out of backups, and a restore keeps them', async () => {
     const a = fresh();
     await a.table('catalog').put({ id: 'bls', foods: [['C352000', 'Reis', 'Rice', 347]] });
+    await a.table('photos').put({ id: 'p1', day: '2026-12-16', at: 1, data: 'AAAA' });
     const backup = await exportAll(a);
     expect(backup.tables.catalog).toBeUndefined();
+    expect(backup.tables.photos).toBeUndefined();
     expect(BACKUP_TABLES).not.toContain('catalog');
+    expect(BACKUP_TABLES).not.toContain('photos');
     await importAll(a, backup);
     expect(await a.table('catalog').get('bls')).toBeTruthy();
+    expect(await a.table('photos').get('p1')).toBeTruthy();
   });
 });
 

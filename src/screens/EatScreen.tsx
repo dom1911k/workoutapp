@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, ScanLine } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { AddSheet, EntrySheet, mealName, numbers, useFoodDay, UsualRow } from '../components/FoodSheets';
+import { FillSheet, fillWord } from '../components/AiSheets';
 import { FoodFlow } from '../components/FoodFlow';
 import { Gear } from '../components/Gear';
 import { DayTargets, useDayTargets } from '../components/Targets';
@@ -40,6 +41,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
   const [add, setAdd] = useState<{ meal: string; scan?: boolean } | null>(null);
   const [scan, setScan] = useState<{ meal: string; code?: string } | null>(null);
   const [edit, setEdit] = useState<Entry | null>(null);
+  const [fill, setFill] = useState<Entry | null>(null);
   // A notification's "Open" or the app icon's "Scan" lands here with its sheet open.
   useEffect(
     () =>
@@ -118,14 +120,15 @@ export function EatScreen({ nav }: { nav: Nav }) {
           <Section key={a.id} label={a.name} right={right}>
             {mine.map((e) => (
               <div key={e.id} className="flex items-center gap-2 border-t border-rule first:border-t-0">
-                <button onClick={() => setEdit(e)} className="flex min-h-12 min-w-0 flex-1 items-baseline gap-3 py-2 text-left active:bg-fill">
-                  <span className={`min-w-0 flex-1 text-[16.5px] ${e.kind !== 'food' || e.planned ? 'text-ink-soft italic' : ''}`}>
+                <button onClick={() => (e.fill ? setFill(e) : setEdit(e))} className="flex min-h-12 min-w-0 flex-1 items-baseline gap-3 py-2 text-left active:bg-fill">
+                  <span className={`min-w-0 flex-1 text-[16.5px] ${e.kind !== 'food' || e.planned || e.fill ? 'text-ink-soft italic' : ''}`}>
                     {e.kind === 'skipped' ? 'Skipped' : e.kind === 'unknown' ? 'Don’t know' : (e.name ?? 'Food')}
                     {e.planned && <span className="label ml-2 border border-ink px-1 text-[10px] not-italic">planned</span>}
+                    {e.fill && <span className="block font-mono text-[13px] not-italic">{fillWord(e.fill)}</span>}
                     {/* Planned: the numbers go under the name, to leave room for "Ate it". */}
                     {e.planned && <span className="block font-mono text-[13px] not-italic">{numbers(e)}</span>}
                   </span>
-                  {e.kind === 'food' && !e.planned && <span className="shrink-0 font-mono text-[13px] text-ink-soft">{numbers(e)}</span>}
+                  {e.kind === 'food' && !e.planned && !e.fill && <span className="shrink-0 font-mono text-[13px] text-ink-soft">{numbers(e)}</span>}
                 </button>
                 {e.planned && (
                   <Button
@@ -138,6 +141,11 @@ export function EatScreen({ nav }: { nav: Nav }) {
                     }}
                   >
                     Ate it
+                  </Button>
+                )}
+                {e.fill && (
+                  <Button kind="solid" className="!min-h-12 shrink-0 !px-3" onClick={() => setFill(e)}>
+                    {e.fill.state === 'ready' ? 'Check' : 'Fill in'}
                   </Button>
                 )}
               </div>
@@ -206,6 +214,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
         <FoodFlow start="scan" code={scan.code} target={{ kind: 'log', day, meal: scan.meal || plusMeal, mealName: mealName(f.anchors, scan.meal || plusMeal) }} onClose={() => setScan(null)} />
       )}
       {edit && <EntrySheet entry={edit} anchors={f.anchors} onClose={() => setEdit(null)} />}
+      {fill && <FillSheet id={fill.id} mealName={mealName(f.anchors, fill.meal)} onClose={() => setFill(null)} />}
     </Screen>
   );
 }

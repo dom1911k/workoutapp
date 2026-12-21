@@ -17,6 +17,8 @@ await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
 const scale = Number(process.env.SCALE ?? 2);
+/** ONLY=4 takes just the Stage 4 screens (faster while working on them). */
+const ONLY = process.env.ONLY;
 
 /** Pixel 9 in Germany: the clock and the time zone are set per screenshot, so Today shows a fixed time of day. */
 const CTX = { viewport: { width: 412, height: 915 }, deviceScaleFactor: scale, timezoneId: 'Europe/Berlin', locale: 'en-GB' };
@@ -77,7 +79,7 @@ const closeSheets = async (page) => {
 };
 
 try {
-  for (const scheme of ['light', 'dark']) {
+  for (const scheme of ONLY ? [] : ['light', 'dark']) {
     // Quick start, on a fresh phone.
     {
       const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
@@ -362,7 +364,7 @@ try {
   }
 
   // Stage 3: a Cut from the start, with its expected band on the weight chart; then 6 days of nothing.
-  for (const scheme of ['light', 'dark']) {
+  for (const scheme of ONLY ? [] : ['light', 'dark']) {
     const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
     await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
     const page = await ctx.newPage();
@@ -389,17 +391,113 @@ try {
     await ctx.close();
   }
 
+  // ---- Stage 4: the AI helper (demo answers, no network) ----
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+    await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+    const page = await ctx.newPage();
+    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+    await seed(page);
+    await page.evaluate(() => window.rackDemo.weighed('2026-12-16'));
+    await page.clock.setFixedTime(at('2026-12-17', '12:40'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
+    // The + sheet with a key: Describe and Photo next to Scan and Search.
+    await tap(page, /^Eat$/);
+    await page.getByRole('button', { name: /^Add to/ }).click();
+    await shots(page, 'ai-add', scheme, 1);
+    await tap(page, /^Describe$/);
+    await page.locator('[role=dialog] textarea').fill('200 g cooked rice, 150 g salmon, 10 g butter, some cucumber');
+    await shots(page, 'ai-describe', scheme, 1);
+    await tap(page, /Make the list/);
+    await page.waitForTimeout(900);
+    await shots(page, 'ai-describe-list', scheme, 1);
+    await page.locator('[role=dialog]').evaluate((d) => d.scrollTo(0, d.scrollHeight));
+    await page.screenshot({ path: `${out}/app-ai-describe-list-2-${scheme}.png` });
+    await tap(page, /^Log it$/);
+    await page.waitForTimeout(400);
+    // Photo first: the photo, the two hints, the estimate.
+    await page.getByRole('button', { name: /^Add to/ }).click();
+    await page.locator('[role=dialog]').getByRole('radio', { name: 'Dinner', exact: true }).click();
+    await page.locator('[role=dialog]').getByRole('radio', { name: 'Eaten', exact: true }).click();
+    await tap(page, /^Photo$/);
+    await page.waitForTimeout(500);
+    await shots(page, 'ai-photo', scheme, 1);
+    await tap(page, /^Estimate$/);
+    await page.waitForTimeout(1200);
+    await shots(page, 'ai-photo-list', scheme, 1);
+    await closeSheets(page);
+    await shots(page, 'ai-eat', scheme, 2);
+    await tap(page, /^Today$/);
+    await shots(page, 'ai-today', scheme, 1);
+    // Settings → AI helper, after these requests; the comparison test.
+    await tap(page, /^Settings$/);
+    await tap(page, /^AI helper/);
+    await shots(page, 'ai-settings', scheme, 2);
+    await tap(page, /^Comparison test/);
+    await shots(page, 'ai-compare', scheme, 1);
+    await page.locator('main button').filter({ hasText: /Salmon rice, weighed/ }).first().click();
+    await page.waitForTimeout(1500);
+    await shots(page, 'ai-compare-done', scheme, 1);
+    // A label the phone can't read: the AI reads the photo.
+    await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
+    await tap(page, /^Eat$/);
+    await page.getByRole('button', { name: 'Scan a pack' }).click();
+    await page.waitForTimeout(500);
+    await tap(page, /^Read the label$/);
+    await page.waitForTimeout(900);
+    await shots(page, 'ai-label', scheme, 1);
+    await closeSheets(page);
+    // Without a key: no AI buttons; the settings page says how to add one.
+    await page.evaluate(() => localStorage.setItem('rack.demoKey', '0'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await tap(page, /^Settings$/);
+    await tap(page, /^AI helper/);
+    await shots(page, 'ai-settings-no-key', scheme, 1);
+    await page.evaluate(() => localStorage.setItem('rack.demoKey', '1'));
+    // Vacation with camera: a photo per meal, the day as a range.
+    await page.evaluate(() => window.rackDemo.vacation('2026-12-23', '2026-12-30', 'camera'));
+    await page.clock.setFixedTime(at('2026-12-26', '13:20'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await shots(page, 'ai-today-camera', scheme, 1);
+    await tap(page, /^Photo$/);
+    await page.waitForTimeout(400);
+    await tap(page, /^Estimate$/);
+    await page.waitForTimeout(1200);
+    await tap(page, /^Log it$/);
+    await page.waitForTimeout(400);
+    await page.clock.setFixedTime(at('2026-12-26', '19:40'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await tap(page, /^Photo$/);
+    await page.waitForTimeout(400);
+    await tap(page, /^Estimate$/);
+    await page.waitForTimeout(1200);
+    await tap(page, /^Log it$/);
+    await page.waitForTimeout(4500);
+    await shots(page, 'ai-today-range', scheme, 1);
+    await ctx.close();
+  }
+
   // The mock-ups: each phone on its own.
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 1100 }, deviceScaleFactor: scale });
   const page = await ctx.newPage();
-  await page.goto(`file://${root}docs/mockups.html`);
-  await page.evaluate(() => document.fonts.ready);
-  const phones = page.locator('.phone');
-  const names = ['today-morning', 'today-evening', 'today-rest-day', 'workout-set', 'workout-rest', 'workout-superset', 'eat', 'quick-start-welcome', 'quick-start-gym'];
-  for (let i = 0; i < (await phones.count()); i++) {
-    await phones.nth(i).screenshot({ path: `${out}/mockup-${names[i >> 1]}-${i % 2 ? 'dark' : 'light'}.png` });
+  if (!ONLY) {
+    await page.goto(`file://${root}docs/mockups.html`);
+    await page.evaluate(() => document.fonts.ready);
+    const phones = page.locator('.phone');
+    const names = ['today-morning', 'today-evening', 'today-rest-day', 'workout-set', 'workout-rest', 'workout-superset', 'eat', 'quick-start-welcome', 'quick-start-gym'];
+    for (let i = 0; i < (await phones.count()); i++) {
+      await phones.nth(i).screenshot({ path: `${out}/mockup-${names[i >> 1]}-${i % 2 ? 'dark' : 'light'}.png` });
+    }
+    await page.screenshot({ path: `${out}/mockups-page-top.png` });
   }
-  await page.screenshot({ path: `${out}/mockups-page-top.png` });
 
   // One overview sheet of the app per colour scheme, easier to look at than single files.
   const { readdirSync } = await import('node:fs');

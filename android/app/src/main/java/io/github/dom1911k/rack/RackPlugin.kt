@@ -7,11 +7,16 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.util.Base64
 import android.view.WindowManager
 import androidx.activity.result.ActivityResult
 import androidx.core.app.NotificationManagerCompat
@@ -30,6 +35,7 @@ import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.ref.WeakReference
 
@@ -239,7 +245,11 @@ class RackPlugin : Plugin() {
 
     // ---- Nutrition label ----
 
-    /** Takes a photo with the camera app, then reads its text on the phone. The photo is deleted afterwards. */
+    /**
+     * Takes a photo with the camera app, then reads its text on the phone. The photo is deleted
+     * afterwards. With `withPhoto`, a shrunk copy comes back too, kept only in memory, for the AI
+     * helper when the phone can't read the label (§6.6 foreign labels).
+     */
     @PluginMethod
     fun readLabel(call: PluginCall) {
         val file = labelFile().also { it.parentFile?.mkdirs(); it.delete() }
@@ -272,8 +282,15 @@ class RackPlugin : Plugin() {
                 ScannerModules.recognizer().process(image)
                     .addOnSuccessListener { text ->
                         val ms = SystemClock.elapsedRealtime() - t0
+                        val out = JSObject().put("lines", linesJson(text)).put("width", image.width).put("height", image.height).put("ms", ms)
+                        if (call.getBoolean("withPhoto", false) == true) {
+                            try {
+                                out.put("photo", shrunkJpeg(file, call.getInt("longSide", 1120)!!, call.getInt("quality", 80)!!).getString("data"))
+                            } catch (_: Exception) {
+                            }
+                        }
                         file.delete()
-                        call.resolve(JSObject().put("lines", linesJson(text)).put("width", image.width).put("height", image.height).put("ms", ms))
+                        call.resolve(out)
                     }
                     .addOnFailureListener { e ->
                         file.delete()
@@ -295,6 +312,108 @@ class RackPlugin : Plugin() {
             out.put(JSObject().put("text", line.text).put("box", box(line.boundingBox)).put("elements", els))
         }
         return out
+    }
+
+    // ---- Meal photos (§6.6) ----
+
+    /**
+     * Takes a photo with the camera app and returns it shrunk to `longSide` pixels as JPEG, turned
+     * upright. Re-encoding drops the camera's metadata (place, time, phone), so none of it goes
+     * along. The full-size photo is deleted straight away.
+     */
+    @PluginMethod
+    fun takePhoto(call: PluginCall) {
+        val file = mealFile().also { it.parentFile?.mkdirs(); it.delete() }
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            .putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = ClipData.newRawUri("meal", uri)
+        try {
+            startActivityForResult(call, i, "mealPhotoTaken")
+        } catch (e: Exception) {
+            call.reject("No camera app answered")
+        }
+    }
+
+    private fun mealFile() = File(ctx.cacheDir, "meal/meal.jpg")
+
+    @ActivityCallback
+    private fun mealPhotoTaken(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val file = mealFile()
+        if (result.resultCode != Activity.RESULT_OK || !file.exists() || file.length() == 0L) {
+            file.delete()
+            return call.resolve(JSObject().put("cancelled", true))
+        }
+        Thread {
+            try {
+                call.resolve(shrunkJpeg(file, call.getInt("longSide", 1120)!!, call.getInt("quality", 80)!!))
+            } catch (e: Exception) {
+                call.reject("The photo couldn't be read: ${e.message}")
+            } finally {
+                file.delete()
+            }
+        }.start()
+    }
+
+    /** The photo at most `long` pixels on its long side, upright, as base64 JPEG. */
+    private fun shrunkJpeg(file: File, long: Int, quality: Int): JSObject {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= long) sample *= 2
+        val bmp = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: throw IllegalStateException("not an image")
+        val turn = when (ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        val k = minOf(1f, long.toFloat() / maxOf(bmp.width, bmp.height))
+        val m = Matrix().apply {
+            postScale(k, k)
+            postRotate(turn)
+        }
+        val out = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        val w = out.width
+        val h = out.height
+        val bytes = ByteArrayOutputStream().use {
+            out.compress(Bitmap.CompressFormat.JPEG, quality, it)
+            it.toByteArray()
+        }
+        if (out !== bmp) out.recycle()
+        bmp.recycle()
+        return JSObject().put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("width", w).put("height", h)
+    }
+
+    // ---- The AI helper's key (§6.6), see AiKey.kt ----
+
+    @PluginMethod
+    fun aiKeySave(call: PluginCall) = background(call) {
+        val key = call.getString("key")?.trim().orEmpty()
+        if (key.isEmpty()) throw IllegalArgumentException("No key")
+        AiKey.save(ctx, key)
+        JSObject().put("saved", true).put("hint", AiKey.hint(ctx))
+    }
+
+    @PluginMethod
+    fun aiKeyStatus(call: PluginCall) = background(call) {
+        val hint = AiKey.hint(ctx)
+        JSObject().put("saved", hint != null).put("hint", hint)
+    }
+
+    /** The key itself, for one request. Only called right before talking to the API. */
+    @PluginMethod
+    fun aiKeyRead(call: PluginCall) = background(call) {
+        JSObject().put("key", AiKey.read(ctx) ?: throw IllegalStateException("No key saved"))
+    }
+
+    @PluginMethod
+    fun aiKeyDelete(call: PluginCall) = background(call) {
+        AiKey.delete(ctx)
+        JSObject().put("saved", false)
     }
 
     // ---- Open Food Facts (§6.4) ----

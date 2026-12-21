@@ -33,11 +33,13 @@ import { onOpenRequest } from './lib/navBus';
 import { PhaseScreen, WelcomeScreen } from './screens/PhaseScreen';
 import { ReviewScreen, ReviewSettingsScreen } from './screens/ReviewScreen';
 import { GoalScreen, GoalsScreen } from './screens/GoalsScreen';
+import { AiSettingsScreen, CompareScreen } from './screens/AiScreens';
 import { startReminders } from './lib/reminders';
 import { startShortcuts } from './lib/shortcuts';
 import { ensurePhases } from './lib/phases';
 import { ensureGoals } from './lib/goals';
 import { updateLearned } from './lib/review';
+import { tidyPhotos } from './lib/photos';
 
 export type Tab = 'today' | 'train' | 'eat' | 'progress';
 export type Page =
@@ -70,7 +72,9 @@ export type Page =
   | 'review'
   | 'reviewSettings'
   | 'goals'
-  | 'goal';
+  | 'goal'
+  | 'aiSettings'
+  | 'aiCompare';
 
 type Params = Record<string, string>;
 interface Entry {
@@ -111,6 +115,8 @@ export function App() {
     // Stage 3: the Re-entry and eating mode from the settings become phases, once; then goals.
     // The learned burn is worked out once a week (§7); opening the app is enough to keep it fresh.
     void ensurePhases().then(() => ensureGoals()).then(() => updateLearned());
+    // §6.6 a photo estimate cut off when the app closed can be sent again; stray photos go.
+    void tidyPhotos().catch(() => undefined);
     const stops = [startAutoBackup(), startReminders()];
     return () => stops.forEach((s) => s());
   }, []);
@@ -226,6 +232,8 @@ export function App() {
   else if (page === 'reviewSettings') content = <ReviewSettingsScreen nav={nav} />;
   else if (page === 'goals') content = <GoalsScreen nav={nav} />;
   else if (page === 'goal') content = <GoalScreen nav={nav} id={p.id} kind={p.kind} />;
+  else if (page === 'aiSettings') content = <AiSettingsScreen nav={nav} />;
+  else if (page === 'aiCompare') content = <CompareScreen nav={nav} />;
   else if (tab === 'today') content = <TodayScreen nav={nav} />;
   else if (tab === 'train') content = <TrainScreen nav={nav} />;
   else if (tab === 'eat') content = <EatScreen nav={nav} />;

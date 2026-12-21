@@ -1,0 +1,150 @@
+import { listName } from '../engine/ai';
+import { mealNumbers, roughGuess, type Entry, type Fill, type MealItem, type PlateSize, type ProteinLevel } from '../engine/food';
+import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY, AI_STALE_SENDING_MIN } from '../engine/tuning';
+import { estimateMeal } from './ai';
+import { addDays, dayKey } from './day';
+import { db, newId } from './db';
+import { demo } from './demo';
+import { addEntry, deleteEntry, saveEntry } from './food';
+import { isNative, Rack } from './native';
+
+/**
+ * §6.6 meal photos: photo first, details later. The photo is shrunk on the phone before it's
+ * stored (1120 px on the long side, no location or other metadata), sent once to estimate the
+ * meal, and deleted afterwards unless I keep it in my diary. Photos are not in backups.
+ */
+
+export interface PhotoRow {
+  id: string;
+  day: string;
+  at: number;
+  /** Base64 JPEG. */
+  data: string;
+  width?: number;
+  height?: number;
+}
+
+export const getPhoto = async (id?: string) => (id ? ((await db.photos.get(id)) as unknown as PhotoRow | undefined) : undefined);
+export const photoUrl = (p: PhotoRow) => `data:image/jpeg;base64,${p.data}`;
+
+/** The camera app, then the photo shrunk and upright. Undefined if cancelled. */
+export async function takePhoto(): Promise<{ data: string; width?: number; height?: number } | undefined> {
+  if (isNative) {
+    const r = await Rack.takePhoto({ longSide: AI_PHOTO_LONG_SIDE, quality: AI_PHOTO_QUALITY });
+    return r.cancelled || !r.data ? undefined : { data: r.data, width: r.width, height: r.height };
+  }
+  if (demo) return demoPhoto();
+  return undefined;
+}
+
+/**
+ * §6.6 "Photo first, details later": the meal is in the diary as "Dinner, to fill in" straight
+ * away. Works offline and without a key; nothing counts until it's filled in.
+ */
+export async function photoFirst(day: string, meal: string, mealName: string, photo: { data: string; width?: number; height?: number }): Promise<Entry> {
+  const p: PhotoRow = { id: newId(), day, at: Date.now(), ...photo };
+  await db.photos.put(p as never);
+  return addEntry({ day, meal, kind: 'food', name: `${mealName}, to fill in`, fill: { photoId: p.id, state: 'waiting' } });
+}
+
+const entry = async (id: string) => (await db.foodLog.get(id)) as unknown as Entry | undefined;
+
+/**
+ * Sends the photo with the two optional hints. Runs on its own, not tied to a screen: the
+ * answer lands on the entry, so I can put the phone away and check the list later.
+ */
+export async function sendFill(id: string, hints: { plateG?: number; note?: string }): Promise<void> {
+  const e = await entry(id);
+  if (!e?.fill) return;
+  const photo = await getPhoto(e.fill.photoId);
+  if (!photo) return saveEntry({ ...e, fill: { ...e.fill, state: 'failed', failed: 'error' } });
+  const sentAt = Date.now();
+  const fill: Fill = { photoId: e.fill.photoId, state: 'sending', sentAt, ...(hints.plateG ? { plateG: hints.plateG } : {}), ...(hints.note?.trim() ? { note: hints.note.trim() } : {}) };
+  await saveEntry({ ...e, fill });
+  const r = await estimateMeal({ photo: photo.data, plateG: fill.plateG, note: fill.note });
+  // Filled in some other way meanwhile, or deleted: the answer isn't needed any more.
+  const now = await entry(id);
+  if (!now?.fill || now.fill.state !== 'sending' || now.fill.sentAt !== sentAt) return;
+  await saveEntry({ ...now, fill: r.ok ? { ...fill, state: 'ready', proposal: r.proposal } : { ...fill, state: 'failed', failed: r.why } });
+}
+
+/** The checked list into the diary. The photo is deleted unless I keep it. */
+export async function finishFill(e: Entry, o: { items: MealItem[]; name?: string; keepPhoto: boolean }): Promise<Entry> {
+  const photoId = e.fill?.photoId;
+  const { fill: _fill, ...rest } = e;
+  const done: Entry = { ...rest, name: o.name?.trim() || listName(o.items), items: o.items, ...mealNumbers(o.items), estimate: true, source: 'ai', ...(o.keepPhoto && photoId ? { photoId } : {}) };
+  await saveEntry(done);
+  if (photoId && !o.keepPhoto) await db.photos.delete(photoId);
+  return done;
+}
+
+/** The rough guess instead (§6.6 "fall back to the rough guess without drama"). */
+export async function roughFill(e: Entry, size: PlateSize, protein: ProteinLevel, keepPhoto = false): Promise<Entry> {
+  const photoId = e.fill?.photoId;
+  const { fill: _fill, items: _items, ...rest } = e;
+  const g = roughGuess(size, protein);
+  const label = { small: 'Small', normal: 'Normal', big: 'Big' }[size];
+  const done: Entry = { ...rest, name: `${label} plate, ${protein} protein`, ...g, estimate: true, source: 'rough', ...(keepPhoto && photoId ? { photoId } : {}) };
+  await saveEntry(done);
+  if (photoId && !keepPhoto) await db.photos.delete(photoId);
+  return done;
+}
+
+/** A photo kept in the diary, taken out again. */
+export async function removePhoto(e: Entry): Promise<void> {
+  const { photoId, ...rest } = e;
+  await saveEntry(rest);
+  if (photoId) await db.photos.delete(photoId);
+}
+
+/**
+ * At start: a request still "sending" from before was cut off when the app closed, so it can be
+ * sent again. And photos nothing points to any more (their entry was deleted) are removed.
+ */
+export async function tidyPhotos(now = Date.now(), today = dayKey(now)): Promise<void> {
+  const recent = (await db.foodLog.where('day').aboveOrEqual(addDays(today, -7)).toArray()) as unknown as Entry[];
+  for (const e of recent) {
+    if (e.fill?.state === 'sending' && now - (e.fill.sentAt ?? 0) > AI_STALE_SENDING_MIN * 60_000) await saveEntry({ ...e, fill: { ...e.fill, state: 'waiting' } });
+  }
+  const used = new Set<string>();
+  await db.foodLog.each((r) => {
+    const e = r as unknown as Entry;
+    if (e.fill?.photoId) used.add(e.fill.photoId);
+    if (e.photoId) used.add(e.photoId);
+  });
+  const orphans = (await db.photos.toCollection().primaryKeys()).filter((id) => !used.has(id));
+  // A photo taken a moment ago may not have its entry yet: leave the last minute alone.
+  const old = ((await db.photos.bulkGet(orphans)) as unknown as (PhotoRow | undefined)[]).filter((p) => p && now - p.at > 60_000).map((p) => p!.id);
+  if (old.length) await db.photos.bulkDelete(old);
+}
+
+/** For the screenshot tool: a plate drawn on a canvas. */
+function demoPhoto(): { data: string; width: number; height: number } {
+  const c = document.createElement('canvas');
+  c.width = 560;
+  c.height = 420;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#6b5440';
+  g.fillRect(0, 0, 560, 420);
+  g.fillStyle = '#f2efe8';
+  g.beginPath();
+  g.ellipse(280, 210, 200, 170, 0, 0, Math.PI * 2);
+  g.fill();
+  const blob = (x: number, y: number, r: number, color: string) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(x, y, r, r * 0.8, 0.4, 0, Math.PI * 2);
+    g.fill();
+  };
+  blob(220, 190, 80, '#fbfaf5');
+  blob(330, 170, 70, '#7a3b1e');
+  blob(330, 270, 45, '#c8452c');
+  blob(220, 285, 30, '#6f8f3a');
+  return { data: c.toDataURL('image/jpeg', 0.8).split(',')[1], width: 560, height: 420 };
+}
+
+/** The photo entry taken out, with its photo (a saved meal was logged in its place, or Delete). */
+export async function dropFill(e: Entry): Promise<void> {
+  await deleteEntry(e.id);
+  if (e.fill?.photoId) await db.photos.delete(e.fill.photoId);
+}

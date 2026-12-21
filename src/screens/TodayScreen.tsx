@@ -26,6 +26,9 @@ import { reachedGoal } from '../lib/goals';
 import { planFree, startSession } from '../lib/session';
 import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, ReviewBody } from '../components/SteerCards';
 import { ReachedBody } from './GoalsScreen';
+import { CameraBody, FillCardBody, FillSheet, fillWord, RangeBody } from '../components/AiSheets';
+import { dayRange } from '../engine/ai';
+import type { Entry } from '../engine/food';
 
 const SHORT_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -64,6 +67,7 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
   const reached = useLiveQuery(async () => (await reachedGoal(today)) ?? null, [today]);
   const [add, setAdd] = useState<string | null>(null);
   const [scan, setScan] = useState<string | null>(null);
+  const [fillId, setFillId] = useState<string | null>(null);
   // Right after the day turns, the overview can still be yesterday's for a moment.
   if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || reached === undefined) return <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
   if (!o) return null;
@@ -75,6 +79,17 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
 
   const paused = s.st.now?.paused;
   const tracking = tg.t?.tracking ?? 'full';
+  const mealOf = (id: string) => f.anchors.find((a) => a.id === id)?.name ?? 'Between meals';
+  // §6.6 photos taken and not filled in yet, today: one card each, after the next meal.
+  const fillCards: Card[] = f.entries
+    .filter((e) => e.fill)
+    .map((e: Entry) => ({ key: `fill-${e.id}`, label: mealOf(e.meal), right: fillWord(e.fill!), body: (first) => <FillCardBody e={e} first={first} onOpen={() => setFillId(e.id)} /> }));
+  const doneLine = (name: string, mine: Entry[]) => {
+    const food = mine.filter((e) => e.kind === 'food' && !e.fill);
+    if (food.length) return paused ? `${name}: ${food.map((e) => (e.name ?? 'ate').toLowerCase()).join(', ')}` : `${name}: ${food.map((e) => e.name ?? 'food').join(', ')} · ${numbers(totals(food))}`;
+    if (mine.some((e) => e.fill)) return undefined;
+    return `${name}: ${mine[0].kind === 'skipped' ? 'skipped' : 'don’t know'}`;
+  };
 
   // §6.7 after 5+ days without an entry: one question first, nothing else.
   if (s.gap && !o.active) {
@@ -85,8 +100,14 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
     if (paused.kind === 'ill') open.push({ key: 'ill', label: 'Ill', body: (first) => <IllBody nav={nav} first={first} /> });
     else {
       const logged = new Set(f.entries.map((e) => e.meal));
-      const next = paused.level === 'meals' ? nextMeal(f.anchors, hhmm(now), logged) : undefined;
-      if (next) open.push({ key: `ate-${next.id}`, label: next.name, right: next.time, body: (first) => <AteBody meal={next.id} name={next.name} first={first} /> });
+      const next = paused.level !== 'off' ? nextMeal(f.anchors, hhmm(now), logged) : undefined;
+      if (next && paused.level === 'camera') open.push({ key: `photo-${next.id}`, label: next.name, right: next.time, body: (first) => <CameraBody day={today} meal={next.id} name={next.name} first={first} onFill={setFillId} /> });
+      else if (next) open.push({ key: `ate-${next.id}`, label: next.name, right: next.time, body: (first) => <AteBody meal={next.id} name={next.name} first={first} /> });
+      if (paused.level === 'camera') {
+        open.push(...fillCards);
+        const r = dayRange(f.entries);
+        if (r) open.push({ key: 'range', label: 'Today, roughly', body: () => <RangeBody r={r} /> });
+      }
       if (!o.trainedToday)
         open.push({
           key: 'band',
@@ -102,7 +123,8 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
         });
       for (const a of f.anchors) {
         const mine = f.entries.filter((e) => e.meal === a.id && !e.planned);
-        if (mine.length) done.push(`${a.name}: ${mine.map((e) => (e.name ?? 'ate').toLowerCase()).join(', ')}`);
+        const line = mine.length ? doneLine(a.name, mine) : undefined;
+        if (line) done.push(line);
       }
     }
     if (o.trainedToday) done.push('Session done ✓');
@@ -203,6 +225,7 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
       // Before training: the session comes first.
       if (beforeTraining) open.push(sessionCard);
       if (next) open.push(mealCard(next.id));
+      if (tracking !== 'off') open.push(...fillCards);
       // §6.5 a real alert, right after the next meal.
       if (low && tracking === 'full') open.push({ key: 'low', label: 'Eating too little', body: (first) => <LowBody anchors={f.anchors} low={low} first={first} /> });
       // §2 at the planned end of a phase; §3 a goal reached; the first plan, once.
@@ -222,9 +245,8 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
     if (weighed) done.push(`Weighed in: ${fmtWeight(weighed.kg)} kg`);
     for (const a of f.anchors) {
       const mine = f.entries.filter((e) => e.meal === a.id && !e.planned);
-      if (!mine.length) continue;
-      const food = mine.filter((e) => e.kind === 'food');
-      done.push(food.length ? `${a.name}: ${food.map((e) => e.name ?? 'food').join(', ')} · ${numbers(totals(food))}` : `${a.name}: ${mine[0].kind === 'skipped' ? 'skipped' : 'don’t know'}`);
+      const line = mine.length ? doneLine(a.name, mine) : undefined;
+      if (line) done.push(line);
     }
     if (o.trainedToday) {
       const s = o.done.filter((d) => d.day === today).pop();
@@ -268,6 +290,7 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
         </Section>
       )}
       {add && <AddSheet day={today} meal={add} onClose={() => setAdd(null)} />}
+      {fillId && <FillSheet id={fillId} mealName={mealOf(f.entries.find((e) => e.id === fillId)?.meal ?? '')} onClose={() => setFillId(null)} />}
       {scan && <FoodFlow start="scan" target={{ kind: 'log', day: today, meal: scan, mealName: f.anchors.find((a) => a.id === scan)?.name ?? 'Meal' }} onClose={() => setScan(null)} />}
     </Screen>
   );

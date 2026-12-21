@@ -14,6 +14,7 @@
     "simulation": "SIMULATION_TABLE=docs/simulation.md vitest run src/engine/simulate.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.3",
     "@capacitor/haptics": "^8.0.2",

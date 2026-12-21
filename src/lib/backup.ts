@@ -4,8 +4,8 @@ import { BACKUP_TABLES, SCHEMA_VERSION } from './db';
 /**
  * A backup is every table, as JSON, in one file. The same format is used for the automatic
  * daily backups, "Send backup" and the full export. The AI key is never in it (it lives in
- * the phone's keystore, not in the database). The imported food database isn't in it either
- * (see LOCAL_ONLY in db.ts).
+ * the phone's keystore, not in the database). The imported food database and meal photos
+ * aren't in it either (see LOCAL_ONLY in db.ts).
  */
 export interface Backup {
   app: 'rack';

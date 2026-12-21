@@ -214,4 +214,14 @@ export async function cut(day: string) {
   return changePhase({ type: 'cut', plannedId: next?.id }, day);
 }
 
-export const vacation = (from: string, until: string) => startPause('vacation', { until, level: 'meals' }, from);
+export const vacation = (from: string, until: string, level: 'meals' | 'camera' = 'meals') => startPause('vacation', { until, level }, from);
+
+/** Stage 4: a weighed dinner (each part with its grams), for the comparison test. */
+export async function weighed(day: string, meal = 'dinner') {
+  const items = [
+    { name: 'Lachs, Atlantik, roh', grams: 160, kcal: 323, protein: 32.3 },
+    { name: 'Reis, poliert, gekocht', grams: 220, kcal: 286, protein: 5.9 },
+    { name: 'Butter', grams: 10, kcal: 74, protein: 0.1 },
+  ];
+  return addEntry({ day, meal, at: new Date(`${day}T19:05`).getTime(), kind: 'food', name: 'Salmon rice, weighed', items, kcal: 683, protein: 38.3, source: 'food' });
+}

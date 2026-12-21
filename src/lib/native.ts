@@ -99,7 +99,16 @@ export interface RackPlugin {
   scannerReady(): Promise<{ barcode: boolean; text: boolean }>;
   prepareScanner(): Promise<{ started: boolean }>;
   scanBarcode(): Promise<ScanResult>;
-  readLabel(): Promise<OcrResult>;
+  /** With `withPhoto`, a shrunk copy of the label photo comes back too, for the AI helper (§6.6). */
+  readLabel(o?: { withPhoto?: boolean; longSide?: number; quality?: number }): Promise<OcrResult & { photo?: string }>;
+
+  /** §6.6 a meal photo from the camera app, shrunk and upright, as base64 JPEG without metadata. */
+  takePhoto(o: { longSide: number; quality: number }): Promise<{ cancelled?: boolean; data?: string; width?: number; height?: number }>;
+  /** §6.6 the AI helper's key, encrypted with the Android Keystore (AiKey.kt). */
+  aiKeySave(o: { key: string }): Promise<{ saved: boolean; hint?: string }>;
+  aiKeyStatus(): Promise<{ saved: boolean; hint?: string }>;
+  aiKeyRead(): Promise<{ key: string }>;
+  aiKeyDelete(): Promise<{ saved: boolean }>;
 
   /** Meal reminders (§6.1): Android schedules them and keeps the answers until Rack opens. */
   setReminders(o: {

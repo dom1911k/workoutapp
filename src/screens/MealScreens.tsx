@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { ScanLine } from 'lucide-react';
+import { ScanLine, Sparkles } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ask } from '../components/Confirm';
 import { FoodFlow, per100Line, PrepTag, type FoodTarget } from '../components/FoodFlow';
 import { numbers, PotSheet } from '../components/FoodSheets';
+import { DescribeSheet } from '../components/AiSheets';
+import { useAi } from '../lib/ai';
 import { NumberField, Seg, TextField, TimeField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
@@ -182,6 +184,8 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
   const [draft, setDraft] = useDraft(draftKey(id, usual, template));
   const [restored] = useState(() => !!readDraft(draftKey(id, usual, template)));
   const [flow, setFlow] = useState<null | { start: 'search' | 'scan'; swap?: number }>(null);
+  const [describe, setDescribe] = useState(false);
+  const ai = useAi();
   const [editing, setEditing] = useState<number | null>(null);
   const [scale, setScale] = useState(false);
   const [potLog, setPotLog] = useState<SavedMeal | null>(null);
@@ -281,6 +285,11 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
             Type
           </Button>
         </div>
+        {ai?.ready && (
+          <Button kind="outline" className="w-full" onClick={() => setDescribe(true)}>
+            <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Describe it
+          </Button>
+        )}
         {scaleTotal !== undefined && <p className="font-mono text-[13px] text-ink-soft">Kitchen scale last showed {fmtNum(scaleTotal)} g</p>}
       </Section>
       {!usual && (
@@ -368,6 +377,16 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
         </Button>
       </div>
 
+      {describe && (
+        <DescribeSheet
+          mode="items"
+          onClose={() => setDescribe(false)}
+          onItems={(add) => {
+            const now = readDraft(draftKey(id, usual, template)) ?? cur;
+            setDraft({ ...now, items: [...now.items, ...add] });
+          }}
+        />
+      )}
       {flow && (
         <FoodFlow
           start={flow.start}

@@ -5,6 +5,10 @@ import { BLS_CREDIT } from '../engine/bls';
 import { mealNumbers, type MealItem, type SavedMeal } from '../engine/food';
 import { amountChoices, forAmount, itemFor, addedOnScale, type Food, type Per100 } from '../engine/foods';
 import { checkLabel, readLabel, type LabelReading } from '../engine/label';
+import type { LabelAnswer } from '../engine/ai';
+import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY } from '../engine/tuning';
+import { failureText, readLabelWithAi, useAi } from '../lib/ai';
+import { Asking } from './AiSheets';
 import { search, type Hit, type Prep } from '../engine/search';
 import { blsInfo, searchIndex, type Pick } from '../lib/catalog';
 import { newId } from '../lib/db';
@@ -50,9 +54,10 @@ type Step =
   | { s: 'scanning' }
   | { s: 'amount'; food: Food; pair?: Pair; prep?: Prep }
   | { s: 'label'; code: string; why: 'not-found' | 'no-numbers' | 'offline' | 'busy' | 'doubts'; name?: string; food?: Food }
-  | { s: 'form'; start: Partial<Food>; code?: string; reading?: LabelReading; correcting?: boolean };
+  | { s: 'aiLabel'; since: number }
+  | { s: 'form'; start: Partial<Food>; code?: string; reading?: LabelReading; ai?: LabelAnswer; correcting?: boolean };
 
-const TITLE: Record<Step['s'], string> = { search: 'Find a food', scanning: 'Scanning', amount: 'How much?', label: 'Read the label', form: 'Values per 100 g' };
+const TITLE: Record<Step['s'], string> = { search: 'Find a food', scanning: 'Scanning', amount: 'How much?', label: 'Read the label', aiLabel: 'Reading the label', form: 'Values per 100 g' };
 
 export function FoodFlow({ start, code: scanned, target, onClose, onFinished = onClose, onMeal }: {
   start: 'search' | 'scan';
@@ -67,6 +72,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
   onMeal?: (m: SavedMeal) => void;
 }) {
   const [step, setStep] = useState<Step>(start === 'scan' ? { s: 'scanning' } : { s: 'search' });
+  const ai = useAi();
 
   // Scanned items in the meal builder: once its grams are in, the camera is ready for the next.
   const [viaScan, setViaScan] = useState(false);
@@ -138,13 +144,23 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
       {step.s === 'label' && (
         <LabelPanel
           step={step}
+          aiReady={ai?.ready}
           onRead={async () => {
-            if (!isNative) return toast('Label reading works in the app on the phone.');
+            if (!isNative && !demo) return toast('Label reading works in the app on the phone.');
+            const start = { name: step.food?.name ?? step.name ?? '', brand: step.food?.brand, packG: step.food?.packG };
             try {
-              const r = await Rack.readLabel();
+              // With an AI key, a copy of the photo comes back too, for a label the phone can't read.
+              const r = isNative ? await Rack.readLabel(ai?.ready ? { withPhoto: true, longSide: AI_PHOTO_LONG_SIDE, quality: AI_PHOTO_QUALITY } : undefined) : { lines: [], photo: 'demo' };
               if (r.cancelled || !r.lines) return;
               const reading = readLabel(r.lines);
-              setStep({ s: 'form', start: { name: step.food?.name ?? step.name ?? '', brand: step.food?.brand, per100: reading.values, packG: step.food?.packG }, code: step.code, reading });
+              // §6.6 foreign labels: when on-device reading fails (a Japanese pack), the AI reads the photo.
+              if (!reading.plausible && r.photo && ai?.ready) {
+                setStep({ s: 'aiLabel', since: Date.now() });
+                const a = await readLabelWithAi(r.photo);
+                if (a.ok) return setStep({ s: 'form', start: { ...start, name: start.name || a.label.name, per100: a.label.per100, packG: start.packG ?? a.label.packG, unit: a.label.unit }, code: step.code, ai: a.label });
+                toast(`${failureText(a.why)} Here is what the phone read.`, 4000);
+              }
+              setStep({ s: 'form', start: { ...start, per100: reading.values }, code: step.code, reading });
             } catch (e) {
               toast((e as Error).message, 4000);
             }
@@ -154,6 +170,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
           onScanAgain={() => void scan()}
         />
       )}
+      {step.s === 'aiLabel' && <Asking model={ai?.model} since={step.since} />}
       {step.s === 'form' && (
         <FoodForm
           step={step}
@@ -418,14 +435,16 @@ const WHY: Record<string, string> = {
   doubts: 'The values from Open Food Facts look wrong:',
 };
 
-function LabelPanel({ step, onRead, onType, onUseAnyway, onScanAgain }: { step: Extract<Step, { s: 'label' }>; onRead: () => void; onType: () => void; onUseAnyway: () => void; onScanAgain: () => void }) {
+function LabelPanel({ step, aiReady, onRead, onType, onUseAnyway, onScanAgain }: { step: Extract<Step, { s: 'label' }>; aiReady?: boolean; onRead: () => void; onType: () => void; onUseAnyway: () => void; onScanAgain: () => void }) {
   return (
     <>
       <p className="text-[17px] leading-snug">
         {WHY[step.why]} {step.name && <b className="font-semibold">“{step.name}”</b>}
       </p>
       {step.why === 'doubts' && step.food?.doubts && <Box warn>{step.food.doubts.join(' ')}</Box>}
-      <p className="text-[15px] leading-snug text-ink-soft">Photograph the nutrition table and the phone reads it, offline. It’s saved under this barcode, so next time the scan just works.</p>
+      <p className="text-[15px] leading-snug text-ink-soft">
+        Photograph the nutrition table and the phone reads it, offline.{aiReady ? ' If it can’t (a Japanese pack, say), the AI helper reads the photo.' : ''} It’s saved under this barcode, so next time the scan just works.
+      </p>
       <Button big className="w-full" onClick={onRead}>
         Read the label
       </Button>
@@ -466,6 +485,11 @@ function FoodForm({ step, onSaved, onBack }: { step: Extract<Step, { s: 'form' }
           Read from the {step.reading.column} column. Check each number against the pack before saving.{step.reading.notes.length ? ` ${step.reading.notes.join(' ')}` : ''}
         </Box>
       )}
+      {step.ai && (
+        <Box>
+          Read by the AI helper{step.ai.notes.length ? `: ${step.ai.notes.join(' ')}` : '.'} Check each number against the pack before saving.
+        </Box>
+      )}
       <TextField label="Name" placeholder="Kimchi, Protein bar …" value={f.name} onChange={(name) => setF({ ...f, name })} />
       <Seg
         options={[
@@ -501,7 +525,7 @@ function FoodForm({ step, onSaved, onBack }: { step: Extract<Step, { s: 'form' }
             unit: f.unit,
             packG: f.packG,
             fixed: step.correcting || undefined,
-            fromLabel: step.reading ? true : existing?.fromLabel,
+            fromLabel: step.reading || step.ai ? true : existing?.fromLabel,
             doubts: undefined,
           };
           await saveFood(food);

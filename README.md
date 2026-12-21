@@ -15,8 +15,8 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 1a | Train | done |
 | 1b | First eating and weighing | done |
 | 2 | Eat | done |
-| 3 | Steer | this build |
-| 4 | AI helper | |
+| 3 | Steer | done |
+| 4 | AI helper | this build |
 | 5 | Look back | |
 
 ## Install on the phone
@@ -24,6 +24,9 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 1. Open the newest release on the phone: this repository → **Releases**.
 2. Tap `Rack-v….apk`, open the download and tap **Install**. Android asks once to allow installs
    from your browser.
+
+The AI helper is optional: **Settings → AI helper**, paste an API key from
+console.anthropic.com. The key stays on the phone, encrypted by Android.
 
 After that, updates come from inside the app: a quiet card on **Today** when a new version
 exists, or **Settings → App updates → Check**. Android asks once more, this time to allow Rack to

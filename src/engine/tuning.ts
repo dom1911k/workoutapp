@@ -450,3 +450,68 @@ export const REVIEW = {
 } as const;
 /** Not in the spec: a skipped review is offered again the next day, then waits a week. */
 export const REVIEW_OFFER_DAYS = 2;
+
+// ---- AI helper for food (§6.6, Stage 4) ----
+
+/** §6.6 the two models to choose from in settings. Sonnet is the default, Haiku about 20 times cheaper. */
+export const AI_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
+export const AI_DEFAULT_MODEL = 'claude-sonnet-5-5';
+/** Price in US dollars per million tokens, from Anthropic's price list (December 2026). Used for the cost in settings. */
+export const AI_PRICE_PER_M = {
+  'claude-sonnet-5-5': { input: 2, output: 10 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
+} as const;
+/** §6.6 my own monthly limit in US dollars. When it's reached, the AI buttons pause until next month. */
+export const AI_MONTH_LIMIT_USD = 2;
+/** §6.6 the longest wait for an answer. After it, the rough guess instead, without drama. */
+export const AI_TIMEOUT_S = 20;
+/** §6.6 photos are shrunk to this many pixels on the long side before sending (1120 = 40 of the model's 28-pixel tiles). */
+export const AI_PHOTO_LONG_SIDE = 1120;
+/** JPEG quality of the shrunk photo, 0–100. Not in the spec, my choice: small, still sharp enough for a plate. */
+export const AI_PHOTO_QUALITY = 80;
+/**
+ * §6.6 capped answer length, in tokens, including the model's thinking before it answers. A list of
+ * 15 foods takes about 900. At Sonnet's price the cap is at most 3 cents per answer. My choice.
+ */
+export const AI_MAX_TOKENS = 3000;
+/** At most this many foods in one answer; anything beyond is dropped. */
+export const AI_MAX_ITEMS = 20;
+/**
+ * How long the model thinks before answering. Not in the spec, my choice: "low" keeps answers well
+ * inside the 20 seconds. "medium" may estimate photos a little better but slower; the comparison
+ * test is the place to find out.
+ */
+export const AI_EFFORT = 'low' as const;
+/**
+ * Sonnet only: if Sonnet declines a request (very unlikely for food), Anthropic's servers retry it
+ * on the previous Sonnet by themselves. A beta feature; set to false to leave it out. Haiku has
+ * no such fallback.
+ */
+export const AI_SERVER_FALLBACK = true;
+/**
+ * §6.6 "only if nothing fits, use the AI's own number": a food from my foods or the database fits
+ * when its calories per 100 g are within ×1.6 of the AI's, or within 60 kcal. Beyond that the match
+ * is wrong (often raw against cooked) and the AI's own number is used, marked. My choice.
+ */
+export const AI_MATCH_FIT = { ratio: 1.6, kcal: 60 } as const;
+/** How many search results are tried per food before using the AI's own number. */
+export const AI_MATCH_TRIES = 6;
+/** §6.6 the − and + next to the grams: 5 g steps below 100 g, 10 g below 300 g, 25 g above. */
+export const AI_GRAM_STEPS = [
+  { below: 100, step: 5 },
+  { below: 300, step: 10 },
+  { below: Infinity, step: 25 },
+] as const;
+/** Sanity limits for an answer: grams per food, values per 100 g. Beyond them, that food is dropped. */
+export const AI_LIMITS = { gramsMax: 3000, kcalPer100Max: 900, macroPer100Max: 100 } as const;
+/** §6.6 how many saved meal names go along with a request ("This looks like your Korean beef"). */
+export const AI_SAVED_MEALS_SENT = 40;
+/** §6.7 vacation with camera: a day is shown as a range, photo estimates ± this share. My choice. */
+export const AI_RANGE_PCT = 0.25;
+/**
+ * §6.6 the comparison test: 10 weighed meals, both models. Haiku counts as "as good" when its
+ * average miss is at most 5 percentage points bigger than Sonnet's. My choice.
+ */
+export const AI_COMPARE = { meals: 10, sameWithinPct: 5 } as const;
+/** A request still marked "sending" this long after it started was cut off (the app was closed). */
+export const AI_STALE_SENDING_MIN = 2;

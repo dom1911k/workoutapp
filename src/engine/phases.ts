@@ -51,8 +51,8 @@ export interface Pause {
   until?: string;
   /** The first day back, once I said so. */
   end?: string;
-  /** Vacation level (§6.7): meals only, or nothing at all. The camera level comes with Stage 4. */
-  level: 'meals' | 'off';
+  /** Vacation level (§6.7): meals only, with camera (rough numbers from photos), or nothing at all. */
+  level: 'meals' | 'camera' | 'off';
   /** Filed afterwards, from "Were you away, ill, or just not logging?" */
   filed?: boolean;
   /** Reminders stay on during this pause (§6.7 "unless I switch one on"). */
