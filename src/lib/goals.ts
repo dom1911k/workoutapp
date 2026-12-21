@@ -126,7 +126,8 @@ export async function goalName(g: Goal): Promise<string> {
 }
 
 const fmt = (n?: number) => (n === undefined ? '–' : String(n).replace(/\.0$/, ''));
-const rate = (r?: [number, number]) => (r ? `${r[0] > 0 ? '+' : ''}${r[0]} to ${r[1] > 0 ? '+' : ''}${r[1]} % a week` : '');
+const sgn = (x: number) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`;
+const rate = (r?: [number, number]) => (r ? `${sgn(r[0])} to ${sgn(r[1])} % a week` : '');
 
 /** §3 the conflict check, in plain words, before a goal becomes active. */
 export async function checkGoal(g: Goal): Promise<Conflict[]> {

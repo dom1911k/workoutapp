@@ -37,6 +37,15 @@ describe('records (§5.5, §9)', () => {
     expect(recordsIn([{ kind: 'heavy', weight: 52.5, reps: 5, reserve: 2 }], [h('2027-01-04', 52.5, 5, 2)], [])).toBeUndefined();
     expect(recordsIn([{ kind: 'warmup', weight: 100, reps: 5 }], [h('2027-01-04', 52.5, 5, 2)], [])).toBeUndefined();
   });
+  it('counts each set the way the trend does: an easy "5+" set counts at the limit instead of being lost', () => {
+    // 80 × 9 with "5+" left: 9 + 5 is past the formula's 12, so it counts as 9 + 3 (80 × 1.4 = 112).
+    const b = bests([{ ...h('2027-01-04', 80, 9, 5), exerciseId: 'deadlift' }, { ...h('2027-01-11', 85, 6, 3), exerciseId: 'deadlift' }], []);
+    expect(b.sinceReturn).toMatchObject({ weight: 80, reps: 9 });
+    expect(b.sinceReturn?.max).toBeCloseTo(112);
+    // An unasked set borrows the answer of a later, at least as hard set, as in the trend.
+    const r = recordsIn([{ kind: 'heavy', weight: 60, reps: 6 }, { kind: 'heavy', weight: 60, reps: 6, reserve: 3 }], [h('2027-01-04', 60, 6, 1)], []);
+    expect(r?.kind).toBe('since-return');
+  });
   it('share of the old best', () => {
     expect(shareOfBest(82, { max: 100, weight: 90, reps: 5 })).toBe(82);
   });

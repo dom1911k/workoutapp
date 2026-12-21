@@ -132,4 +132,11 @@ describe('the summary for Claude (§11)', () => {
     expect(t).toContain('too few for a trend');
     expect(t).not.toMatch(/Goals:|Week by week|Lifts/);
   });
+
+  it('a week paused from start to end says so, without a row of zeros', () => {
+    const away = { monday: '2027-02-01', sessions: 0, weighIns: 0, completeDays: 0, activeDays: 0 };
+    const t = summaryText({ ...full, weeks: [away, ...full.weeks.slice(1)] });
+    expect(t).toContain('- Week of 1 Feb: paused all week\n');
+    expect(t).not.toContain('0 of 0');
+  });
 });

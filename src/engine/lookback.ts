@@ -192,11 +192,19 @@ export function summaryText(s: SummaryInput): string {
     out.push('', 'Week by week:');
     for (const w of s.weeks) {
       const days = w.soFar ?? 7;
-      const parts = [`${w.sessions} ${w.sessions === 1 ? 'session' : 'sessions'}`];
-      if (w.activeDays < days) parts.push(`${days - w.activeDays} ${days - w.activeDays === 1 ? 'day' : 'days'} paused`);
-      parts.push(`${w.completeDays} of ${w.activeDays} days complete`);
-      if (w.avgKcal !== undefined) parts.push(`${n0(w.avgKcal)} kcal, ${n0(w.avgProtein ?? 0)} g protein`);
-      parts.push(`${w.weighIns} weigh-ins`);
+      const sessions = `${w.sessions} ${w.sessions === 1 ? 'session' : 'sessions'}`;
+      const weighIns = `${w.weighIns} ${w.weighIns === 1 ? 'weigh-in' : 'weigh-ins'}`;
+      // A week paused from start to end has nothing to count: say so instead of a row of zeros.
+      const parts =
+        w.activeDays === 0
+          ? [w.soFar ? 'paused so far' : 'paused all week', ...(w.sessions ? [sessions] : []), ...(w.weighIns ? [weighIns] : [])]
+          : [sessions];
+      if (w.activeDays > 0) {
+        if (w.activeDays < days) parts.push(`${days - w.activeDays} ${days - w.activeDays === 1 ? 'day' : 'days'} paused`);
+        parts.push(`${w.completeDays} of ${w.activeDays} days complete`);
+        if (w.avgKcal !== undefined) parts.push(`${n0(w.avgKcal)} kcal, ${n0(w.avgProtein ?? 0)} g protein`);
+        parts.push(weighIns);
+      }
       if (w.trendPct !== undefined) parts.push(`trend ${signed(w.trendPct, (x) => x.toFixed(1))} %`);
       out.push(`- Week of ${shortDay(w.monday)}${w.soFar ? ` (so far, ${w.soFar} ${w.soFar === 1 ? 'day' : 'days'})` : ''}: ${parts.join(', ')}`);
     }

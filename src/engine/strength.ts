@@ -29,16 +29,20 @@ export const weightFor = (max: number, reps: number, reserve: number) => max / (
  */
 export function bestOf(sets: LoggedSet[]): number | undefined {
   let best: number | undefined;
-  sets.forEach((s, i) => {
-    if (s.kind === 'warmup' || s.reps > E1RM_MAX_REPS_PLUS_RESERVE) return;
+  for (const m of setMaxes(sets)) if (m !== undefined && (best === undefined || m > best)) best = m;
+  return best;
+}
+
+/** Each set's estimated max by the rules above (undefined for warm-ups and sets the formula can't use). Records use it too, so a best never disagrees with the trend. */
+export function setMaxes(sets: LoggedSet[]): (number | undefined)[] {
+  return sets.map((s, i) => {
+    if (s.kind === 'warmup' || s.reps > E1RM_MAX_REPS_PLUS_RESERVE) return undefined;
     let left = s.reserve;
     if (left === undefined)
       for (const l of sets.slice(i + 1))
         if (l.kind !== 'warmup' && l.reserve !== undefined && (l.weight ?? 0) >= (s.weight ?? 0) && l.reps >= s.reps) left = Math.min(left ?? Infinity, l.reserve);
-    const m = estimatedMax(s.weight, s.reps, Math.min(left ?? 0, E1RM_MAX_REPS_PLUS_RESERVE - s.reps));
-    if (m !== undefined && (best === undefined || m > best)) best = m;
+    return estimatedMax(s.weight, s.reps, Math.min(left ?? 0, E1RM_MAX_REPS_PLUS_RESERVE - s.reps));
   });
-  return best;
 }
 
 /**

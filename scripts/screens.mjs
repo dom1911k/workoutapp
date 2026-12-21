@@ -821,6 +821,36 @@ async function countTaps() {
   await press(/^Paste Claude’s answer$/);
   await press(/^Log it$/);
   await done('Describe it, in the Claude app', '–', async () => (await counts()).food > before.food, 'plus typing, and sending in Claude');
+
+  // Stage 5 (no budgets in §10.3; the real numbers for the record).
+  await open('21:00');
+  before = await counts();
+  await press('Progress');
+  await press('Add waist');
+  await page.locator('[role=dialog] input').first().fill('92.5');
+  await press(/^Save$/);
+  await done('Waist', '–', async () => (await counts()).measures > before.measures, 'plus typing the number');
+  await open('21:02');
+  before = await counts();
+  await press('Progress');
+  await press('Add photos');
+  await press(/^Front$/);
+  await press(/^Side$/);
+  await press(/^Done$/);
+  await done('Progress photos, front and side', '–', async () => (await counts()).measures >= before.measures + 2, 'the camera itself isn’t counted');
+  await open('21:04');
+  await page.evaluate(() => (window.rackDemoCopied = undefined));
+  await press('Progress');
+  await press(/Copy summary for Claude/);
+  await done('Copy summary for Claude', '–', async () => !!(await page.evaluate(() => window.rackDemoCopied)), 'then paste it in Claude');
+  await open('21:06');
+  before = await counts();
+  await press('Train');
+  await press(/^My best times/);
+  await press(/^Add a note$/);
+  await page.locator('[role=dialog] textarea').first().fill('Trained before work, ate at 12 and 19.');
+  await press(/^Save$/);
+  await done('A note on what worked', '–', async () => (await counts()).notes > before.notes, 'plus typing');
   await ctx.close();
 
   const md = [

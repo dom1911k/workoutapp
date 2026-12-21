@@ -14,3 +14,7 @@ Made by `npm run taps` (also part of `npm run screens`) with made-up data in the
 | Describe it (AI helper) | – | 5 | – | Eat → Add to Dinner → Describe → Make the list → Log it | plus typing the description |
 | Photo of a meal, in the Claude app | 6 + sending in Claude | 2 | yes | Ask in the Claude app → Paste Claude’s answer | from the photo taken to the list on screen (before it: Eat → Add to → Photo) |
 | Describe it, in the Claude app | – | 6 | – | Eat → Add to Between meals → Describe → Ask in the Claude app → Paste Claude’s answer → Log it | plus typing, and sending in Claude |
+| Waist | – | 3 | – | Progress → Add waist → Save | plus typing the number |
+| Progress photos, front and side | – | 5 | – | Progress → Add photos → Front → Side → Done | the camera itself isn’t counted |
+| Copy summary for Claude | – | 2 | – | Progress → Copy summary for Claude | then paste it in Claude |
+| A note on what worked | – | 4 | – | Train → My best timesBests, earlier records, what worked then → Add a note → Save | plus typing |

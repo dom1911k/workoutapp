@@ -237,6 +237,8 @@ export async function counts(day: string) {
     weighIns: await db.weighIns.where('day').equals(day).count(),
     sets: await db.sets.where('day').equals(day).count(),
     active: await db.sessions.where('status').equals('active').count(),
+    measures: await db.measurements.where('day').equals(day).count(),
+    notes: await db.notesThatWorked.count(),
   };
 }
 
