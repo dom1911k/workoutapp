@@ -17,4 +17,4 @@ Made by `npm run taps` (also part of `npm run screens`) with made-up data in the
 | Waist | – | 3 | – | Progress → Add waist → Save | plus typing the number |
 | Progress photos, front and side | – | 5 | – | Progress → Add photos → Front → Side → Done | the camera itself isn’t counted |
 | Copy summary for Claude | – | 2 | – | Progress → Copy summary for Claude | then paste it in Claude |
-| A note on what worked | – | 4 | – | Train → My best timesBests, earlier records, what worked then → Add a note → Save | plus typing |
+| A note on what worked | – | 4 | – | Train → My best times → Add a note → Save | plus typing |

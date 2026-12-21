@@ -847,6 +847,7 @@ async function countTaps() {
   before = await counts();
   await press('Train');
   await press(/^My best times/);
+  steps[steps.length - 1] = 'My best times'; // a row button: its title without the line below it
   await press(/^Add a note$/);
   await page.locator('[role=dialog] textarea').first().fill('Trained before work, ate at 12 and 19.');
   await press(/^Save$/);
