@@ -4,8 +4,8 @@ import { BACKUP_TABLES, SCHEMA_VERSION } from './db';
 /**
  * A backup is every table, as JSON, in one file. The same format is used for the automatic
  * daily backups, "Send backup" and the full export. The AI key is never in it (it lives in
- * the phone's keystore, not in the database). The imported food database and meal photos
- * aren't in it either (see LOCAL_ONLY in db.ts).
+ * the phone's keystore, not in the database). The imported food database isn't in it either
+ * (see LOCAL_ONLY in db.ts), and photos are in it only when I switch that on (§11).
  */
 export interface Backup {
   app: 'rack';
@@ -15,17 +15,22 @@ export interface Backup {
   schema: number;
   exportedAt: number;
   appVersion?: string;
-  /** Photos are only included when that's switched on (not before Stage 5). */
+  /** Photos are only included when that's switched on (Data → "Photos in backups"). */
   photos: boolean;
   tables: Record<string, unknown[]>;
 }
 
+/** §11 "Photos are only included if I switch that on". Off by default. */
+export const BACKUP_PHOTOS = 'backupPhotos';
+
 export async function exportAll(d: RackDB, appVersion?: string, now = Date.now()): Promise<Backup> {
   const tables: Record<string, unknown[]> = {};
-  await d.transaction('r', BACKUP_TABLES.map((t) => d.table(t)), async () => {
-    for (const t of BACKUP_TABLES) tables[t] = await d.table(t).toArray();
+  const photos = (await d.meta.get(BACKUP_PHOTOS))?.value === true;
+  const names = photos ? [...BACKUP_TABLES, 'photos'] : BACKUP_TABLES;
+  await d.transaction('r', names.map((t) => d.table(t)), async () => {
+    for (const t of names) tables[t] = await d.table(t).toArray();
   });
-  return { app: 'rack', format: 1, schema: SCHEMA_VERSION, exportedAt: now, appVersion, photos: false, tables };
+  return { app: 'rack', format: 1, schema: SCHEMA_VERSION, exportedAt: now, appVersion, photos, tables };
 }
 
 /** Parses and checks a backup file. Throws an error that says what to do next. */
@@ -55,11 +60,13 @@ export const rowCount = (b: Backup) => Object.values(b.tables).reduce((n, rows) 
 /**
  * Replaces everything with the backup's contents, in one go: if anything fails, nothing
  * changes. Tables the backup doesn't know (it's older) are emptied; tables this version
- * doesn't know (never happens with a parsed backup) are ignored.
+ * doesn't know (never happens with a parsed backup) are ignored. Photos are replaced only
+ * when the backup has them; otherwise the ones on this phone stay.
  */
 export async function importAll(d: RackDB, b: Backup): Promise<void> {
-  await d.transaction('rw', BACKUP_TABLES.map((t) => d.table(t)), async () => {
-    for (const t of BACKUP_TABLES) {
+  const names = b.photos && Array.isArray(b.tables.photos) ? [...BACKUP_TABLES, 'photos'] : BACKUP_TABLES;
+  await d.transaction('rw', names.map((t) => d.table(t)), async () => {
+    for (const t of names) {
       await d.table(t).clear();
       const rows = b.tables[t];
       if (rows?.length) await d.table(t).bulkAdd(rows);

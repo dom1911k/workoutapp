@@ -532,3 +532,16 @@ export const AI_STALE_SENDING_MIN = 2;
  * opens again on the next start within this time. A photo entry waits in the diary regardless.
  */
 export const CLAUDE_APP_WAIT_MIN = 120;
+
+/**
+ * §9 "at the right moment": one of my notes from when it went well, after a week with fewer than
+ * 2 sessions, or when I open the app after a longer gap (7 days, like the gap rules in §5.4).
+ * At most once a week.
+ */
+export const NOTE_MOMENT = { underSessions: 2, gapDays: 7, everyDays: 7 } as const;
+
+/** §7 optional measurements: waist every 2 weeks, front/side photos once a month. */
+export const MEASURE = { waistEveryDays: 14, photosEveryDays: 28 } as const;
+
+/** §11 "Copy summary for Claude": the last 4 weeks, paste-ready, under about 1,500 words. */
+export const SUMMARY = { weeks: 4, maxWords: 1500 } as const;

@@ -15,11 +15,10 @@ import { expectedWords, PHASE_NAMES, planned, timeline } from '../engine/phases'
 import { burnOf } from '../engine/targets';
 import type { Body } from '../engine/targets';
 import { LEARN } from '../engine/tuning';
-import { goalViews, type GoalView } from '../lib/goals';
+import { goalViews, progressWords, type GoalView } from '../lib/goals';
 import { steer, type Steer } from '../lib/phases';
 import { learnedBurn, type Learned } from '../lib/review';
 import { bodyNow } from '../lib/targets';
-import { progressWords } from './GoalsScreen';
 import { historyFor, pastRecords } from '../lib/training';
 import { dayName } from './HistoryScreen';
 import { RANGES, WeightChart, type Range } from './WeightScreen';

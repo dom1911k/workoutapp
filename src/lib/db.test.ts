@@ -79,6 +79,19 @@ describe('version 2 (Stage 2)', () => {
     expect(await a.table('catalog').get('bls')).toBeTruthy();
     expect(await a.table('photos').get('p1')).toBeTruthy();
   });
+
+  it('photos go into backups only when that is switched on, and come back with them', async () => {
+    const a = fresh();
+    await a.table('photos').put({ id: 'p1', day: '2026-12-16', at: 1, data: 'AAAA' });
+    await a.table('meta').put({ key: 'backupPhotos', value: true });
+    const backup = await exportAll(a);
+    expect(backup.photos).toBe(true);
+    expect(backup.tables.photos).toHaveLength(1);
+    const b = fresh();
+    await b.table('photos').put({ id: 'old', day: '2026-12-01', at: 1, data: 'BBBB' });
+    await importAll(b, parseBackup(JSON.stringify(backup)));
+    expect((await b.table('photos').toArray()).map((p) => p.id)).toEqual(['p1']);
+  });
 });
 
 describe('backup and import', () => {

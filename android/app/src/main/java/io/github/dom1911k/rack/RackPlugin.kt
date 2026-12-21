@@ -340,6 +340,41 @@ class RackPlugin : Plugin() {
 
     private fun mealFile() = File(ctx.cacheDir, "meal/meal.jpg")
 
+    /**
+     * §9 an optional photo for a note from when it went well: usually an old one, so from the
+     * gallery. Android's photo picker needs no permission and shows only what I pick to Rack.
+     * The picked photo is shrunk like a camera photo; the original stays where it is.
+     */
+    @PluginMethod
+    fun pickPhoto(call: PluginCall) {
+        val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES)
+        else Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        try {
+            startActivityForResult(call, i, "photoPicked")
+        } catch (e: Exception) {
+            call.reject("No photo picker answered")
+        }
+    }
+
+    @ActivityCallback
+    private fun photoPicked(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) return call.resolve(JSObject().put("cancelled", true))
+        val file = mealFile().also { it.parentFile?.mkdirs(); it.delete() }
+        Thread {
+            try {
+                ctx.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
+                    ?: throw Exception("it couldn't be opened")
+                call.resolve(shrunkJpeg(file, call.getInt("longSide", 1120)!!, call.getInt("quality", 80)!!))
+            } catch (e: Exception) {
+                call.reject("The photo couldn't be read: ${e.message}")
+            } finally {
+                file.delete()
+            }
+        }.start()
+    }
+
     @ActivityCallback
     private fun mealPhotoTaken(call: PluginCall?, result: ActivityResult) {
         if (call == null) return

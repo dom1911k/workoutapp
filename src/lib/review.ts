@@ -94,7 +94,7 @@ export const skipReview = () => setMeta('reviewSkipped', dayKey());
 
 // ---- The numbers ----
 
-interface Data {
+export interface Data {
   anchors: Anchor[];
   entries: Entry[];
   weigh: { day: string; kg: number }[];
@@ -102,7 +102,7 @@ interface Data {
   pauses: Pause[];
 }
 
-async function load(from: string, to: string): Promise<Data> {
+export async function load(from: string, to: string): Promise<Data> {
   const [anchors, entries, weigh, sessions, pauses] = await Promise.all([
     getAnchors(),
     db.foodLog.where('day').between(from, to, true, true).toArray() as unknown as Promise<Entry[]>,
@@ -139,7 +139,7 @@ function dayOf(d: Data, day: string) {
   };
 }
 
-function weekOf(d: Data, first: string, today: string): ReviewWeek {
+export function weekOf(d: Data, first: string, today: string): ReviewWeek {
   const days = Array.from({ length: 7 }, (_, k) => addDays(first, k)).filter((x) => x <= today);
   const all = days.map((x) => ({ day: x, ...dayOf(d, x) }));
   const active = all.filter((x) => !x.paused);

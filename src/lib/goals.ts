@@ -78,10 +78,14 @@ export async function goalData(goals: Goal[], today = dayKey()): Promise<Record<
   const onTime = mains.map((e) => Math.abs(hhmm(e.at) - mins(anchors.find((a) => a.id === e.meal)!.time)) <= REGULAR_MEAL_MIN);
   const regular = onTime.length ? Math.round((onTime.filter(Boolean).length / onTime.length) * 100) / 100 : undefined;
 
+  const waist = ((await db.measurements.where('kind').equals('waist').toArray()) as unknown as { day: string; cm: number }[])
+    .sort((a, b) => (a.day < b.day ? -1 : 1))
+    .map((m) => ({ day: m.day, value: m.cm }));
+
   const out: Record<string, GoalData> = {};
   const all = toHistory(sessions, (await db.sets.toArray()) as never);
   for (const g of goals) {
-    const d: GoalData = { today, sessions: perWeek, protein, regular, weight: weighIns };
+    const d: GoalData = { today, sessions: perWeek, protein, regular, weight: weighIns, waist };
     if (g.kind === 'lift' && g.exerciseId) {
       d.lift = all
         .filter((h) => h.exerciseId === g.exerciseId && !h.light)
@@ -117,6 +121,7 @@ export async function goalName(g: Goal): Promise<string> {
   if (g.kind === 'sessions') return `${g.target} sessions a week`;
   if (g.kind === 'protein') return `Protein ${g.target} g a day`;
   if (g.kind === 'regular') return `Meals on time ${Math.round((g.target ?? 0) * 100)} %`;
+  if (g.kind === 'waist') return `Waist ${fmt(g.target)} cm`;
   return g.name ?? 'My number';
 }
 
@@ -159,3 +164,29 @@ export async function answerReached(v: GoalView, a: ReachedAnswer, today = dayKe
   if (g.kind === 'weight') next.targetKg = undefined;
   return saveGoal(next);
 }
+
+const kg = (n?: number) => (n === undefined ? '–' : `${Math.round(n * 2) / 2}`.replace(/\.0$/, ''));
+const pctWeek = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)} % a week`;
+
+/** One line of progress: where I started, where I am, and when, never a single date (§3). */
+export function progressWords(g: Goal, p: Progress): string {
+  const hold = g.role === 'hold' && p.holding !== undefined ? (p.holding ? ' Holding.' : ' Slipping a little.') : '';
+  if (g.kind === 'lift') {
+    if (p.now === undefined) return 'No sessions with it yet.';
+    const from = p.start !== undefined && Math.abs(p.start - p.now) >= 0.5 ? `, from ${kg(p.start)}` : '';
+    return `Estimated max ${kg(p.now)} kg${from}. Goal ${kg(p.target)}.${hold}${p.when ? ` ${cap(p.when)}.` : ''}`;
+  }
+  if (g.kind === 'weight') {
+    const range = g.rate ? ` Aim: ${pctWeek(g.rate[0]).replace(' a week', '')} to ${pctWeek(g.rate[1])}.` : '';
+    const now = p.now === undefined ? 'Not enough weigh-ins for a pace yet.' : `Trend ${pctWeek(p.now)} lately.`;
+    const target = g.targetKg !== undefined && p.start !== undefined ? ` From ${p.start.toFixed(1)} to ${g.targetKg.toFixed(1)} kg${p.when ? `, ${p.when}` : ''}.` : '';
+    return `${now}${range}${target}${hold}`;
+  }
+  if (g.kind === 'sessions') return p.now === undefined ? `Goal ${g.target} a week. Counted from the first full week.` : `${p.now} a week lately. Goal ${g.target}.${hold}`;
+  if (g.kind === 'protein') return p.now === undefined ? `Goal ${g.target} g a day. Nothing logged yet.` : `About ${p.now} g a day lately. Goal ${g.target} g.${hold}`;
+  if (g.kind === 'regular') return p.now === undefined ? `Goal ${Math.round((g.target ?? 0) * 100)} % on time.` : `${Math.round(p.now * 100)} % of main meals on time lately. Goal ${Math.round((g.target ?? 0) * 100)} %.${hold}`;
+  if (g.kind === 'waist' && p.now === undefined) return `Goal ${g.target ?? '–'} cm. Measure your waist in Progress, every 2 weeks.`;
+  if (p.now === undefined) return `Goal ${g.target ?? '–'} ${g.unit ?? ''}. Add a number when you have one.`;
+  return `${p.now} ${g.unit ?? ''} now${p.start !== undefined && p.start !== p.now ? `, from ${p.start}` : ''}. Goal ${g.target} ${g.unit ?? ''}.${hold}`;
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

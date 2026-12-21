@@ -12,7 +12,8 @@ import { isNative, Rack } from './native';
 /**
  * §6.6 meal photos: photo first, details later. The photo is shrunk on the phone before it's
  * stored (1120 px on the long side, no location or other metadata), sent once to estimate the
- * meal, and deleted afterwards unless I keep it in my diary. Photos are not in backups.
+ * meal, and deleted afterwards unless I keep it in my diary. The same table holds progress photos
+ * (§7) and photos on my notes (§9). Photos are in backups only when that's switched on.
  */
 
 export interface PhotoRow {
@@ -28,10 +29,11 @@ export interface PhotoRow {
 export const getPhoto = async (id?: string) => (id ? ((await db.photos.get(id)) as unknown as PhotoRow | undefined) : undefined);
 export const photoUrl = (p: PhotoRow) => `data:image/jpeg;base64,${p.data}`;
 
-/** The camera app, then the photo shrunk and upright. Undefined if cancelled. */
-export async function takePhoto(): Promise<{ data: string; width?: number; height?: number } | undefined> {
+/** The camera app (or the gallery), then the photo shrunk and upright. Undefined if cancelled. */
+export async function takePhoto(from: 'camera' | 'gallery' = 'camera'): Promise<{ data: string; width?: number; height?: number } | undefined> {
   if (isNative) {
-    const r = await Rack.takePhoto({ longSide: AI_PHOTO_LONG_SIDE, quality: AI_PHOTO_QUALITY });
+    const o = { longSide: AI_PHOTO_LONG_SIDE, quality: AI_PHOTO_QUALITY };
+    const r = from === 'gallery' ? await Rack.pickPhoto(o) : await Rack.takePhoto(o);
     return r.cancelled || !r.data ? undefined : { data: r.data, width: r.width, height: r.height };
   }
   if (demo) return demoPhoto();
@@ -146,6 +148,8 @@ export async function tidyPhotos(now = Date.now(), today = dayKey(now)): Promise
     if (e.fill?.photoId) used.add(e.fill.photoId);
     if (e.photoId) used.add(e.photoId);
   });
+  // §7 progress photos and §9 photos on my notes are kept, of course.
+  for (const t of ['measurements', 'notesThatWorked'] as const) await db.table(t).each((r: { photoId?: string }) => void (r.photoId && used.add(r.photoId)));
   const orphans = (await db.photos.toCollection().primaryKeys()).filter((id) => !used.has(id));
   // A photo taken a moment ago may not have its entry yet: leave the last minute alone.
   const old = ((await db.photos.bulkGet(orphans)) as unknown as (PhotoRow | undefined)[]).filter((p) => p && now - p.at > 60_000).map((p) => p!.id);

@@ -11,7 +11,7 @@ import type { PhaseType } from './types';
  * one main Push goal and two others. Everything else is Parked: visible but quiet.
  */
 
-export type GoalKind = 'lift' | 'weight' | 'sessions' | 'protein' | 'regular' | 'custom';
+export type GoalKind = 'lift' | 'weight' | 'sessions' | 'protein' | 'regular' | 'waist' | 'custom';
 export type GoalRole = 'push' | 'hold' | 'parked';
 
 export interface Goal {
@@ -31,7 +31,7 @@ export interface Goal {
   /** Bodyweight trend: a range per week in % of bodyweight, and optionally a weight to reach. */
   rate?: [number, number];
   targetKg?: number;
-  /** Sessions a week, g protein a day, or the share of main meals at regular times (0–1). */
+  /** Sessions a week, g protein a day, the share of main meals at regular times (0–1), or waist in cm. */
   target?: number;
   /** Custom: a name, a unit, whether higher is better, and the numbers I enter. */
   name?: string;
@@ -51,6 +51,7 @@ export const KIND_NAMES: Record<GoalKind, string> = {
   sessions: 'Sessions a week',
   protein: 'Protein average',
   regular: 'Meals at regular times',
+  waist: 'Waist',
   custom: 'Your own number',
 };
 
@@ -183,6 +184,8 @@ export interface GoalData {
   protein?: number;
   /** Share of main meals at regular times over the last 2 weeks. */
   regular?: number;
+  /** Waist measurements in cm, oldest first (§7). */
+  waist?: { day: string; value: number }[];
 }
 
 const PART = (d: number) => (d <= 10 ? 'early' : d <= 20 ? 'mid' : 'late');
@@ -290,13 +293,14 @@ export function progress(g: Goal, d: GoalData): Progress {
     const now = g.kind === 'protein' ? d.protein : d.regular;
     return { ...base, now, target: g.target, holding: g.role === 'hold' ? now === undefined || now >= (g.target ?? 0) * 0.95 : undefined, reached: false };
   }
-  // Custom: the numbers I enter.
-  const vals = g.values ?? [];
+  // Custom: the numbers I enter. Waist: my measurements (§7), lower is better.
+  const vals = g.kind === 'waist' ? (d.waist ?? []) : (g.values ?? []);
+  const lower = g.kind === 'waist' || g.higher === false;
   const now = vals.length ? vals[vals.length - 1].value : undefined;
   const start = g.start ?? vals[0]?.value;
   const target = g.target;
   if (now === undefined || target === undefined) return { ...base, start, target };
-  const better = g.higher === false ? now <= target : now >= target;
+  const better = lower ? now <= target : now >= target;
   const share = start !== undefined && target !== start ? Math.max(0, Math.min(1, (now - start) / (target - start))) : undefined;
   return {
     ...base,
@@ -305,7 +309,7 @@ export function progress(g: Goal, d: GoalData): Progress {
     target,
     share,
     reached: g.role === 'push' && better,
-    holding: g.role === 'hold' ? start === undefined || (g.higher === false ? now <= start : now >= start) : undefined,
+    holding: g.role === 'hold' ? start === undefined || (lower ? now <= start : now >= start) : undefined,
     when: g.role === 'push' && !better ? eta(vals.map((v) => ({ day: v.day, v: v.value })), now, target, d.today, g.since) : undefined,
   };
 }

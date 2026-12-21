@@ -104,6 +104,8 @@ export interface RackPlugin {
 
   /** §6.6 a meal photo from the camera app, shrunk and upright, as base64 JPEG without metadata. */
   takePhoto(o: { longSide: number; quality: number }): Promise<{ cancelled?: boolean; data?: string; width?: number; height?: number }>;
+  /** §9 a photo from the gallery (Android's photo picker, no permission), shrunk the same way. */
+  pickPhoto(o: { longSide: number; quality: number }): Promise<{ cancelled?: boolean; data?: string; width?: number; height?: number }>;
   /** §6.6 the AI helper's key, encrypted with the Android Keystore (AiKey.kt). */
   aiKeySave(o: { key: string }): Promise<{ saved: boolean; hint?: string }>;
   aiKeyStatus(): Promise<{ saved: boolean; hint?: string }>;

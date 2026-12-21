@@ -4,12 +4,12 @@ import type { Nav } from '../App';
 import { NumberField, Seg, TextField } from '../components/inputs';
 import { toast } from '../components/Toast';
 import { Box, Button, Screen, Section, Skeleton } from '../components/ui';
-import { canSet, KIND_NAMES, type Conflict, type Goal, type GoalKind, type GoalRole, type Progress } from '../engine/goals';
+import { canSet, KIND_NAMES, type Conflict, type Goal, type GoalKind, type GoalRole } from '../engine/goals';
 import { PHASE_NAMES, weightBand } from '../engine/phases';
 import { SESSIONS_PER_WEEK } from '../engine/tuning';
 import { dayKey } from '../lib/day';
 import { newId } from '../lib/db';
-import { allGoals, answerReached, checkGoal, deleteGoal, goalViews, saveGoal, type GoalView } from '../lib/goals';
+import { allGoals, answerReached, checkGoal, deleteGoal, goalViews, progressWords, saveGoal, type GoalView } from '../lib/goals';
 import { steer } from '../lib/phases';
 import { targetsFor } from '../lib/targets';
 
@@ -20,30 +20,6 @@ const LIFTS = [
   { value: 'ohp', label: 'Press' },
 ];
 const ROLE_WORD: Record<GoalRole, string> = { push: 'Push', hold: 'Hold', parked: 'Parked' };
-const kg = (n?: number) => (n === undefined ? '–' : `${Math.round(n * 2) / 2}`.replace(/\.0$/, ''));
-const pctWeek = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)} % a week`;
-
-/** One line of progress: where I started, where I am, and when, never a single date (§3). */
-export function progressWords(g: Goal, p: Progress): string {
-  const hold = g.role === 'hold' && p.holding !== undefined ? (p.holding ? ' Holding.' : ' Slipping a little.') : '';
-  if (g.kind === 'lift') {
-    if (p.now === undefined) return 'No sessions with it yet.';
-    const from = p.start !== undefined && Math.abs(p.start - p.now) >= 0.5 ? `, from ${kg(p.start)}` : '';
-    return `Estimated max ${kg(p.now)} kg${from}. Goal ${kg(p.target)}.${hold}${p.when ? ` ${cap(p.when)}.` : ''}`;
-  }
-  if (g.kind === 'weight') {
-    const range = g.rate ? ` Aim: ${pctWeek(g.rate[0]).replace(' a week', '')} to ${pctWeek(g.rate[1])}.` : '';
-    const now = p.now === undefined ? 'Not enough weigh-ins for a pace yet.' : `Trend ${pctWeek(p.now)} lately.`;
-    const target = g.targetKg !== undefined && p.start !== undefined ? ` From ${p.start.toFixed(1)} to ${g.targetKg.toFixed(1)} kg${p.when ? `, ${p.when}` : ''}.` : '';
-    return `${now}${range}${target}${hold}`;
-  }
-  if (g.kind === 'sessions') return p.now === undefined ? `Goal ${g.target} a week. Counted from the first full week.` : `${p.now} a week lately. Goal ${g.target}.${hold}`;
-  if (g.kind === 'protein') return p.now === undefined ? `Goal ${g.target} g a day. Nothing logged yet.` : `About ${p.now} g a day lately. Goal ${g.target} g.${hold}`;
-  if (g.kind === 'regular') return p.now === undefined ? `Goal ${Math.round((g.target ?? 0) * 100)} % on time.` : `${Math.round(p.now * 100)} % of main meals on time lately. Goal ${Math.round((g.target ?? 0) * 100)} %.${hold}`;
-  if (p.now === undefined) return `Goal ${g.target ?? '–'} ${g.unit ?? ''}. Add a number when you have one.`;
-  return `${p.now} ${g.unit ?? ''} now${p.start !== undefined && p.start !== p.now ? `, from ${p.start}` : ''}. Goal ${g.target} ${g.unit ?? ''}.${hold}`;
-}
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** §3 goals: at most one main Push goal and two others; everything else parked, visible but quiet. */
 export function GoalsScreen({ nav }: { nav: Nav }) {
@@ -121,6 +97,7 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
       ...(kind === 'sessions' ? { target: SESSIONS_PER_WEEK } : {}),
       ...(kind === 'protein' ? { target: t?.protein ?? 150 } : {}),
       ...(kind === 'regular' ? { target: 0.8 } : {}),
+      ...(kind === 'waist' ? { unit: 'cm' } : {}),
       ...(kind === 'custom' ? { name: '', unit: '', higher: true } : {}),
     };
   };
@@ -139,7 +116,6 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
               </button>
             ))}
           </div>
-          <p className="text-[14px] text-ink-soft">Waist comes with measurements in a later version.</p>
         </Section>
       </Screen>
     );
@@ -187,6 +163,7 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
         )}
         {g.kind === 'sessions' && <NumberField label="Sessions" unit="a week" decimal={false} value={g.target} onChange={(target) => set({ target })} />}
         {g.kind === 'protein' && <NumberField label="Protein" unit="g a day" decimal={false} value={g.target} onChange={(target) => set({ target })} />}
+        {g.kind === 'waist' && <NumberField label="Waist" unit="cm" value={g.target} onChange={(target) => set({ target })} />}
         {g.kind === 'regular' && <NumberField label="On time" unit="% of main meals" decimal={false} value={g.target !== undefined ? Math.round(g.target * 100) : undefined} onChange={(n) => set({ target: n === undefined ? undefined : n / 100 })} />}
         {g.kind === 'custom' && (
           <>
