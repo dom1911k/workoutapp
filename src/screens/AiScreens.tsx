@@ -103,7 +103,7 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
           <>
             {!ai.key && (
               <p className="text-[16px] leading-snug">
-                Off until you add your own Anthropic API key. Make one at console.anthropic.com under API keys, copy it, and paste it here. Without a key, the AI buttons don’t appear; everything else works the same.
+                Off until you add your own Anthropic API key. Make one at platform.claude.com under API keys, copy it, and paste it here. Without a key, the AI buttons don’t appear; everything else works the same.
               </p>
             )}
             {keyForm}
@@ -126,7 +126,7 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
         </KV>
         {ai.paused && <Box warn>The limit is reached. The AI buttons are paused until {longDate(ai.backOn)}. Raise the limit below to use them now.</Box>}
         <NumberField label="Monthly limit" unit="US$" value={ai.limit} onChange={(n) => n !== undefined && void setAiLimit(n)} />
-        <p className="text-[14px] leading-snug text-ink-soft">The cost is worked out from what Anthropic reports for each answer and its price list. Anthropic’s console shows the real bill.</p>
+        <p className="text-[14px] leading-snug text-ink-soft">The cost is worked out from what Anthropic reports for each answer and its price list. platform.claude.com shows the real bill.</p>
       </Section>
 
       <Section label="What is sent">

@@ -94,11 +94,19 @@ describe('§8 weekly review suggestion: the first rule that applies', () => {
     expect(outsideBand('reentry', [wk({ trendPct: 2 }), wk({ trendPct: 2 }), wk({ trendPct: 2 })], 3)).toBeUndefined();
   });
 
-  it('9: the learned value says the target is 100+ off → move up to 150 kcal towards it', () => {
-    const s = suggest(base({ burn: { used: 2700, learned: 2950 } }));
+  it('9: two weekly checks in a row say the target is 100+ off → move by the smaller, up to 150 kcal', () => {
+    const s = suggest(base({ burn: { used: 2700, learned: 2950, before: 2900 } }));
     expect(s).toMatchObject({ rule: 9, kind: 'burn', kcal: 150, change: true });
-    expect(suggest(base({ burn: { used: 2700, learned: 2620 } })).rule).toBe(10); // 80 off: fine
-    expect(suggest(base({ burn: { used: 2700, learned: 2580 } }))).toMatchObject({ rule: 9, kcal: -120 });
+    expect(s.reason).toMatch(/Two weekly checks in a row/);
+    expect(suggest(base({ burn: { used: 2700, learned: 2950, before: 2820 } }))).toMatchObject({ rule: 9, kcal: 120 });
+    expect(suggest(base({ burn: { used: 2700, learned: 2620, before: 2580 } })).rule).toBe(10); // 80 off: fine
+    expect(suggest(base({ burn: { used: 2700, learned: 2580, before: 2560 } }))).toMatchObject({ rule: 9, kcal: -120 });
+  });
+
+  it('9: one check alone, or two that disagree, change nothing (changed 21 December 2026)', () => {
+    expect(suggest(base({ burn: { used: 2700, learned: 2950 } })).rule).toBe(10);
+    expect(suggest(base({ burn: { used: 2700, learned: 2950, before: 2750 } })).rule).toBe(10);
+    expect(suggest(base({ burn: { used: 2700, learned: 2950, before: 2550 } })).rule).toBe(10);
   });
 
   it('9: the trend outside the band 3 weeks with food logged well → move the target the right way', () => {

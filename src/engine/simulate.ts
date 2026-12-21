@@ -110,6 +110,10 @@ export interface SimRun {
   week12?: { learned?: number; real: number; start: number };
   violations: string[];
   suggestions: Suggestion[];
+  /** Every accepted calorie change: the week and kcal. */
+  kcalChanges: { week: number; kcal: number }[];
+  /** After a vacation or a stop: in which week back each lift reached its weight from before (§5.4). */
+  backIn?: { bench?: number; squat?: number };
 }
 
 interface Lift {
@@ -126,6 +130,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
   const gym = presetGym();
   const violations: string[] = [];
   const suggestions: Suggestion[] = [];
+  const kcalChanges: SimRun['kcalChanges'] = [];
   const day = (i: number) => addDays(SIM_START, i);
   const t0 = Date.parse('2027-01-01');
   let created = 0;
@@ -151,6 +156,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
   const pain: { day: string; lift: Lift['id'] }[] = [];
   let burnAdjust = 0;
   let learned: number | undefined;
+  let lastLearned = false;
   let size: 'full' | 'short' | 'minimum' = 'full';
   let threeDay = false;
   let lighten: { until: string; kg: number } | undefined;
@@ -311,7 +317,21 @@ export function simulate(user: SimUser, seed: number): SimRun {
     }
   }
 
-  return { user, seed, weeks, tooLittleDay, week12: learnedAt12, violations, suggestions };
+  // §5.4 the way back: the first week back in which the heavy set was at its weight from before.
+  let backIn: SimRun['backIn'];
+  const gone = user.vacation ?? user.away;
+  if (gone) {
+    backIn = {};
+    const back = day(gone.to + 1);
+    for (const l of lifts) {
+      const before = l.history.filter((h) => h.day < day(gone.from)).pop();
+      const was = before?.sets[0]?.weight ?? 0;
+      const at = l.history.find((h) => h.day >= back && (h.sets[0]?.weight ?? 0) >= was);
+      backIn[l.id] = at ? Math.floor(daysBetween(back, at.day) / 7) + 1 : undefined;
+    }
+  }
+
+  return { user, seed, weeks, tooLittleDay, week12: learnedAt12, violations, suggestions, backIn, kcalChanges };
 
   // ---- Helpers that use the run's state ----
 
@@ -363,7 +383,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       const reserve = s.ask ? Math.max(0, Math.min(5, Math.floor(can - reps))) : undefined;
       return { kind: s.kind, weight: s.weight, reps, reserve };
     });
-    l.history.push({ day: today, exerciseId: l.id, role: 'heavy', reps: p.reps, base: p.base, lighterOff: p.lighterOff, sets, reentry: n.phase.type === 'reentry' });
+    l.history.push({ day: today, exerciseId: l.id, role: 'heavy', reps: p.reps, base: p.base, lighterOff: p.lighterOff, sets, reentry: n.phase.type === 'reentry', back: p.back });
     if (user.painFrom !== undefined && i >= user.painFrom && l.id === 'bench' && r.chance(0.5)) pain.push({ day: today, lift: l.id });
   }
 
@@ -405,6 +425,9 @@ export function simulate(user: SimUser, seed: number): SimRun {
       current: learned ?? Math.round(burnOf(bodyNow(), 0) / 10) * 10,
       frozen: t.tracking !== 'full',
     });
+    // Rule 9 compares this check with the one a week before, when both could learn.
+    const before = res.updated && lastLearned ? learned : undefined;
+    lastLearned = res.updated;
     if (res.updated) learned = res.next;
     const tl = tooLittle(food.filter((f) => !f.paused).slice(-6), addDays(today, 1));
     const weeksIn = [3, 2, 1, 0].map((k) => weekData(addDays(monday, -7 * k)));
@@ -419,7 +442,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       threeDay,
       smallerSince,
       target: { kcal: t.kcal, floor: t.floor, protein: t.protein },
-      burn: { used: t.burn, learned },
+      burn: { used: t.burn, learned, before },
       kg: bodyNow().kg,
     });
     suggestions.push(s);
@@ -432,6 +455,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       const w = weeksIn[3];
       if (w.weighIns < REVIEW.minWeighIns || (t.tracking === 'full' && w.completeDays < REVIEW.minCompleteDays)) violations.push(`${today}: calories changed with too little data`);
     }
+    if (s.kcal) kcalChanges.push({ week: week!.week, kcal: s.kcal });
     if (s.kind === 'kcal') now.phase.kcalAdjust = (now.phase.kcalAdjust ?? 0) + s.kcal!;
     else if (s.kind === 'burn') burnAdjust += s.kcal!;
     else if (s.kind === 'accessories') {
@@ -538,6 +562,16 @@ function describe(u: SimUser, run: SimRun): string {
   return `${base[u.id]}${off !== undefined && u.id !== 'consistent' ? ` (Really burns about ${off > 0 ? '+' : ''}${off} kcal compared with the formula.)` : ''} First of ${10} runs shown.`;
 }
 
+/** Calorie changes taken back (the other way) within this many weeks. */
+export function reversals(r: SimRun, weeks = 3): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  const c = r.kcalChanges;
+  for (let a = 0; a < c.length; a++)
+    for (let b = a + 1; b < c.length; b++)
+      if (c[b].week - c[a].week <= weeks && Math.sign(c[b].kcal) !== Math.sign(c[a].kcal)) out.push({ from: c[a].week, to: c[b].week });
+  return out;
+}
+
 /** The §12 properties across all runs, as sentences with the numbers. */
 export function checks(all: SimRun[][]): string[] {
   const flat = all.flat();
@@ -556,5 +590,16 @@ export function checks(all: SimRun[][]): string[] {
   lines.push(
     `Consistent person, formula 300 kcal off: by week 12 the learned value was within 150 kcal of the truth in ${ok} of ${con.length} runs (must be at least 9). Off by: ${con.map((r) => (r.week12?.learned === undefined ? 'none' : Math.round(r.week12.learned - r.week12.real))).join(', ')} kcal.`,
   );
+  for (const id of ['consistent', 'exact']) {
+    const runs = all.find((x) => x[0].user.id === id)!;
+    const bad = runs.filter((r) => reversals(r).length);
+    lines.push(`${runs[0].user.name}: no calorie change was reversed within 3 weeks in ${runs.length - bad.length} of ${runs.length} runs (must be all)${bad.length ? `; reversed: ${bad.map((r) => reversals(r).map((x) => `week ${x.from} → ${x.to}`).join(', ')).join('; ')}` : ''}.`);
+  }
+  const wk = (n?: number) => (n === undefined ? 'not yet' : String(n));
+  const vac = all.find((x) => x[0].user.id === 'vacation')!;
+  const vacOk = vac.filter((r) => (r.backIn?.bench ?? 99) <= 2 && (r.backIn?.squat ?? 99) <= 2).length;
+  lines.push(`2-week vacation in a Cut: bench and squat were back at their weights from before the vacation by the 2nd week back in ${vacOk} of ${vac.length} runs (must be all). Week back, bench: ${vac.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${vac.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
+  const stop = all.find((x) => x[0].user.id === 'stops')!;
+  lines.push(`Stops for 5 weeks: week back in which the weight from before was reached, bench: ${stop.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${stop.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
   return lines;
 }

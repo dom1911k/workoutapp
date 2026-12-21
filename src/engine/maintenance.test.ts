@@ -41,13 +41,13 @@ describe('§7 learned "what you burn"', () => {
     expect(r.updated && r.days).toBe(28);
   });
 
-  it('never reaches back past day 8 of the phase, and needs 14 days left', () => {
-    const d = data(28, 2200, -0.5);
-    const r = learnMaintenance({ today, ...d, earliest: addDays(today, -10), current: 2500 });
+  it('never reaches back past day 8 of the phase, and needs all 28 days (changed 21 December 2026)', () => {
+    const d = data(40, 2200, -0.5);
+    const r = learnMaintenance({ today, ...d, earliest: addDays(today, -21), current: 2500 });
     expect(r.updated).toBe(false);
-    if (!r.updated) expect(r.reason).toMatch(/needs 14/);
-    const ok = learnMaintenance({ today, ...d, earliest: addDays(today, -14), current: 2500 });
-    expect(ok.updated && ok.days).toBe(14);
+    if (!r.updated) expect(r.reason).toMatch(/needs 28/);
+    const ok = learnMaintenance({ today, ...d, earliest: addDays(today, -28), current: 2500 });
+    expect(ok.updated && ok.days).toBe(28);
   });
 
   it('paused days never count', () => {

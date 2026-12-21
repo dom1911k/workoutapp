@@ -17,6 +17,7 @@ import {
 import { bestRecord, currentLevel, estimatedMax, firstGuess, weightFor, type Layoff } from './strength';
 import {
   ACCESSORY_SETS_MAINTAIN,
+  BACK,
   BIG_JUMP,
   CALIBRATION_JUMP,
   CALIBRATION_MAX_SETS,
@@ -44,7 +45,7 @@ import {
   WARMUP_SHARES,
   WIDEN_REPS,
 } from './tuning';
-import type { Exercise, ExerciseHistory, Gym, LoggedSet, PastRecord, PlannedSet, Role, TrainingPhase } from './types';
+import type { BackTo, Exercise, ExerciseHistory, Gym, LoggedSet, PastRecord, PlannedSet, Role, TrainingPhase } from './types';
 
 /**
  * §5.3, §5.4, §5.6: what to do with one exercise today. Every answer carries one sentence that
@@ -72,6 +73,8 @@ export interface Prescription {
   reason: string;
   /** Last time's sets, shown small under each set. */
   last?: LoggedSet[];
+  /** The way back after a break (§5.4): stored with the session, read next time. */
+  back?: BackTo;
 }
 
 export interface PrescribeInput {
@@ -402,6 +405,7 @@ export function prescribe(i: PrescribeInput): Prescription {
   let setsN = row.sets;
   // Sets taken away by a break; for a heavy set with lighter sets after it, they come off the lighter ones.
   let fewer = 0;
+  let back: BackTo | undefined;
   const level = currentLevel(history);
   const gap = gapDays(history, today);
 
@@ -504,17 +508,39 @@ export function prescribe(i: PrescribeInput): Prescription {
       if (w > lastW) prefill = undefined;
     }
 
+    // §5.4 the way back after a break (changed 21 December 2026): faster than normal progress,
+    // never above the weight from before, never after pain or a session below the range.
+    const prevBack = last.back;
+    const goal = prevBack ? backGoal(prevBack, row, loads) : undefined;
+    if (prevBack && goal !== undefined && w < goal && !i.painSinceLast && !belowRange(last) && same(last.base ?? last.reps, base)) {
+      const lastReserve = deciding(last).at(-1)?.reserve;
+      if (prevBack.kind === 'short' && prevBack.first && !lighterBelow(last) && (lastReserve ?? row.reserve[0]) >= row.reserve[0]) {
+        w = goal;
+      } else if (prevBack.kind === 'reentry' && (lastReserve ?? 0) >= BACK.climbMinReserve) {
+        w = Math.max(w, Math.min(stepUp(loads, lastW, BACK.climbSteps), goal));
+      }
+      if (w > lastW) {
+        reps = base;
+        prefill = undefined;
+        reason = w >= goal ? `Back to your weight from before the break: ${fmt(w)} kg.` : `${lastReserve} left, so two steps closer to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.`;
+      }
+    }
+    if (prevBack && goal !== undefined && w < goal) back = { ...prevBack, first: false };
+
     // Gaps (§5.4). The 28+ day row counts since the lift was last done with real weights. Not in
     // the spec, my fix: the 7–13 and 14–27 day rows count the longest stretch without any session
     // since then (a real break). Counted per lift, a lift that comes once a week (exactly 7 days)
     // would never go up, and one that comes every two weeks would lose 10 % every time.
     const off = i.breakDays ?? gap;
     const brk = off !== undefined && off >= GAP.sameFrom;
+    // The weight from before the break; a second break on the way back keeps the first one's.
+    const before = (): Omit<BackTo, 'kind'> => (prevBack && prevBack.kg > lastW ? prevBack : { kg: lastW, base: last.base ?? last.reps, level });
     if (gap !== undefined && gap >= GAP.reentryFrom) {
       w = Math.min(w, pickWorkedOut(gym, load, lastW * (1 - GAP.reentryOff), { from: [], max: lastW }));
       reps = base;
       prefill = undefined;
       reason = `Last time was ${gap} days ago. Starting about 20 % lighter: ${fmt(w)} kg.`;
+      back = { ...before(), kind: 'reentry', first: true };
     } else if (brk && off! >= GAP.lighterFrom) {
       w = Math.min(w, pickWorkedOut(gym, load, lastW * (1 - GAP.lighterOff), { from: [], max: lastW }));
       reps = base;
@@ -522,6 +548,7 @@ export function prescribe(i: PrescribeInput): Prescription {
       setsN = Math.max(1, setsN - 1);
       fewer = 1;
       reason = `After ${off} days off, starting a bit lighter: ${fmt(w)} kg, one set fewer.`;
+      back = { ...before(), kind: 'short', first: true };
     } else if (brk && off! <= GAP.sameUntil && w > lastW) {
       w = lastW;
       if (same(last.base ?? last.reps, base)) {
@@ -551,7 +578,16 @@ export function prescribe(i: PrescribeInput): Prescription {
   let work = plannedWork(gym, e, role, w, setsN, reps, lighterOff, prefill, warm.work, row.lighter, Math.max(0, (row.lighter?.sets ?? 0) - fewer));
   if (i.lighterWeek && lighterOff !== undefined) work = work.slice(0, Math.max(1, Math.ceil(work.length / 2)));
   if (load === 'barbell') work = withSleeves(gym, work, warm.work);
-  return out({ sets: [...warm.sets, ...work], reps, lighterOff, reason });
+  return out({ sets: [...warm.sets, ...work], reps, lighterOff, reason, back });
+}
+
+/** §5.4 the weight to climb back to today: the one from before the break at the same reps; at
+ *  other reps the same strength, never more than that weight. */
+function backGoal(b: BackTo, row: Row, loads: number[]): number {
+  if (same(b.base, row.reps) || b.level === undefined) return roundDown(loads, b.kg);
+  const mid = (row.reps[0] + row.reps[1]) / 2;
+  const res = (row.reserve[0] + row.reserve[1]) / 2;
+  return Math.min(b.kg, roundDown(loads, weightFor(b.level, mid, res)));
 }
 
 /** Rule 11: the middle of the range at the target reserve, rounded down, at most 5 % above the last 2 weeks' heaviest set. */

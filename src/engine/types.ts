@@ -170,6 +170,22 @@ export interface ExerciseHistory {
   light?: boolean;
   /** Part of a lighter week: progress is decided from the session before it. */
   lighterWeek?: boolean;
+  /** The way back after a break (§5.4): set while the lift is below its weight from before it. */
+  back?: BackTo;
+}
+
+/** §5.4 after a break (changed 21 December 2026): the weight to climb back to. */
+export interface BackTo {
+  /** The heavy set's weight before the break, kg. */
+  kg: number;
+  /** Its rep range. At other reps the goal is the same strength, never more than this weight. */
+  base: [number, number];
+  /** The estimated max before the break. */
+  level?: number;
+  /** 14–27 days off ('short') or 28 or more ('reentry'). */
+  kind: 'short' | 'reentry';
+  /** The lighter first session after the break. */
+  first?: boolean;
 }
 
 /** One set as the workout screen shows it before it's done. */

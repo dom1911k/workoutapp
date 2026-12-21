@@ -55,8 +55,9 @@ export interface ReviewInput {
   missingMeal?: { name: string; days: number };
   /** Targets now. */
   target?: { kcal: number; floor: number; protein: number };
-  /** What you burn: the value in use, and what the data says (§7), if it could be learned. */
-  burn?: { used: number; learned?: number };
+  /** What you burn: the value in use, what the data says (§7), and what it said at the weekly
+   *  check before, when both checks could learn (rule 9 needs two in a row). */
+  burn?: { used: number; learned?: number; before?: number };
   kg?: number;
 }
 
@@ -267,14 +268,18 @@ export function suggest(i: ReviewInput): Suggestion {
 
   // 9. Food logged well, and the trend was outside the band for 3 weeks, or the learned value puts the target off by 100+.
   if (i.phase.tracking === 'full' && i.target && i.burn) {
+    // Changed 21 December 2026: only when two weekly checks in a row point the same way by more
+    // than 100 kcal, and then by the smaller of the two. One noisy week moves nothing.
     const off = i.burn.learned !== undefined ? i.burn.learned - i.burn.used : 0;
+    const offBefore = i.burn.before !== undefined ? i.burn.before - i.burn.used : 0;
+    const twice = Math.abs(off) > REVIEW.offByKcal && Math.abs(offBefore) > REVIEW.offByKcal && Math.sign(off) === Math.sign(offBefore);
     let move = 0;
     let kind: SuggestionKind = 'kcal';
     let reason = '';
-    if (Math.abs(off) > REVIEW.offByKcal) {
-      move = Math.sign(off) * Math.min(REVIEW.maxMoveKcal, Math.abs(off));
+    if (twice) {
+      move = Math.sign(off) * Math.min(REVIEW.maxMoveKcal, Math.abs(off), Math.abs(offBefore));
       kind = 'burn';
-      reason = `Your weigh-ins and complete days say you burn about ${fmt(i.burn.learned!)} kcal a day, not ${fmt(i.burn.used)}.`;
+      reason = `Two weekly checks in a row say you burn about ${fmt(i.burn.learned!)} kcal a day (a week ago ${fmt(i.burn.before!)}), not ${fmt(i.burn.used)}.`;
     } else if (out && i.kg) {
       const band = weightBand(type)!;
       const avg = i.weeks.slice(-REVIEW.outsideWeeks).reduce((s, x) => s + x.trendPct!, 0) / REVIEW.outsideWeeks;

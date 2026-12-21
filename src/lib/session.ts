@@ -3,7 +3,7 @@ import { adjustAfterSet, afterCalibration, calibrationNext, oneSetFewer, prescri
 import { fill, sized, template, type FilledBlock } from '../engine/programme';
 import type { Readiness } from '../engine/queue';
 import { REST_S } from '../engine/tuning';
-import type { Exercise, ExerciseHistory, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot, TrainingPhase } from '../engine/types';
+import type { BackTo, Exercise, ExerciseHistory, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot, TrainingPhase } from '../engine/types';
 import { dayKey } from './day';
 import { db, newId, setMeta } from './db';
 import { addDays, daysBetween } from './day';
@@ -80,6 +80,8 @@ export interface PlanItem {
   base: [number, number];
   reserve: [number, number];
   lighterOff?: number;
+  /** The way back after a break (§5.4), copied into the history when it's done. */
+  back?: BackTo;
   workSets: number;
   sets: PlannedSet[];
   reason: string;
@@ -185,6 +187,7 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
     base: p.base,
     reserve: p.reserve,
     lighterOff: p.lighterOff,
+    back: p.back,
     workSets: p.workSets,
     sets: p.sets,
     reason: p.reason,
@@ -250,6 +253,7 @@ const asPrescription = (i: PlanItem): Prescription => ({
   base: i.base,
   reserve: i.reserve,
   lighterOff: i.lighterOff,
+  back: i.back,
   workSets: i.workSets,
   reason: i.reason,
   last: i.last,

@@ -205,6 +205,7 @@ export function toHistory(sessions: SessionRow[], sets: SetRow[]): ExerciseHisto
         reps: item.reps,
         base: item.base,
         lighterOff: item.lighterOff,
+        back: item.back,
         sets: mine.map((r): LoggedSet => ({ kind: r.kind, weight: r.weight, band: r.band, reps: r.reps, reserve: r.reserve })),
         pain: item.pain,
         reentry: s.phase.startsWith('Re-entry'),

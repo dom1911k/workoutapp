@@ -31,6 +31,8 @@ export interface Learned {
   /** The day it was last worked out. */
   at?: string;
   result?: LearnResult;
+  /** The value at the weekly check before, when both checks could learn (§8 rule 9 needs two in a row). */
+  before?: number;
 }
 export const learnedBurn = () => getMeta<Learned | null>('learned', null);
 
@@ -185,7 +187,7 @@ export async function updateLearned(today = dayKey()): Promise<Learned> {
     current: old.value ?? round10(burnOf(body, 0)),
     frozen: (st.now?.tracking ?? 'full') !== 'full',
   });
-  const next: Learned = { value: res.updated ? res.next : old.value, at: today, result: res };
+  const next: Learned = { value: res.updated ? res.next : old.value, at: today, result: res, before: res.updated && old.result?.updated ? old.value : undefined };
   await setMeta('learned', next);
   return next;
 }
@@ -256,7 +258,7 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
     smallerSince: (await getMeta<string | null>('smallerSince', null)) ?? undefined,
     missingMeal: top ? { name: d.anchors.find((a) => a.id === top[0])?.name ?? 'a meal', days: top[1] } : undefined,
     target: t ? { kcal: t.kcal, floor: t.floor, protein: t.protein } : undefined,
-    burn: t ? { used: t.burn, learned: learned.value } : undefined,
+    burn: t ? { used: t.burn, learned: learned.value, before: learned.before } : undefined,
     kg: body?.kg,
   };
   // §11 the review mentions it once after 60 days without a copy outside this phone (or since the start).

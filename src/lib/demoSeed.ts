@@ -225,3 +225,15 @@ export async function weighed(day: string, meal = 'dinner') {
   ];
   return addEntry({ day, meal, at: new Date(`${day}T19:05`).getTime(), kind: 'food', name: 'Salmon rice, weighed', items, kcal: 683, protein: 38.3, source: 'food' });
 }
+
+/** For the tap counts (scripts/screens.mjs): what's stored for a day, to check an action really happened. */
+export async function counts(day: string) {
+  const food = (await db.foodLog.where('day').equals(day).toArray()) as unknown as { meal: string; name?: string; planned?: boolean }[];
+  return {
+    food: food.filter((e) => !e.planned).length,
+    meals: food.map((e) => `${e.meal}: ${e.name ?? ''}`),
+    weighIns: await db.weighIns.where('day').equals(day).count(),
+    sets: await db.sets.where('day').equals(day).count(),
+    active: await db.sessions.where('status').equals('active').count(),
+  };
+}

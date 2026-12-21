@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { simulateAll, simulationMarkdown } from './simulate';
+import { reversals, simulateAll, simulationMarkdown } from './simulate';
 
 describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
   const all = simulateAll(10);
@@ -27,6 +27,17 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
 
   it('the one who eats 500 kcal too little gets it within 14 days in at least 9 of 10 runs', () => {
     expect(byId('too-little').filter((r) => r.tooLittleDay !== undefined && r.tooLittleDay < 14).length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('after a 2-week vacation, bench and squat are back at their weights from before by the 2nd week back (§5.4)', () => {
+    for (const r of byId('vacation')) {
+      expect(r.backIn?.bench).toBeLessThanOrEqual(2);
+      expect(r.backIn?.squat).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('no calorie change is reversed within 3 weeks for the consistent person and the one on target (§8 rule 9, changed 21 December 2026)', () => {
+    for (const id of ['consistent', 'exact']) for (const r of byId(id)) expect(reversals(r)).toEqual([]);
   });
 
   it('consistent person: a start 300 kcal off ends within 150 kcal of the truth by week 12 in at least 9 of 10 runs', () => {

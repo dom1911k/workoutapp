@@ -294,6 +294,87 @@ describe('gaps (§5.4)', () => {
   });
 });
 
+describe('the way back after a break (§5.4, changed 21 December 2026)', () => {
+  const before = session('2027-01-01', { reps: [4, 6], base: [4, 6], kind: 'heavy', lighterOff: 0.1, sets: [[60, 6, 2], [55, 8, 3], [55, 8, 2]] });
+  /** Today's plan, done as planned (or with fewer reps on the heavy set) and logged. */
+  const done = (p: ReturnType<typeof prescribe>, day: string, o: { heavyReps?: number; reserve?: number } = {}): ExerciseHistory => ({
+    day,
+    exerciseId: 'bench',
+    role: 'heavy',
+    reps: p.reps,
+    base: p.base,
+    lighterOff: p.lighterOff,
+    back: p.back,
+    sets: work(p).map((s, k) => ({ kind: s.kind, weight: s.weight, reps: k === 0 && o.heavyReps !== undefined ? o.heavyReps : s.reps, reserve: s.ask ? (o.reserve ?? 2) : undefined })),
+  });
+
+  it('14–27 days: the lighter first session remembers the weight from before', () => {
+    const p = prescribe(input({ exercise: ex('bench'), history: [before], today: '2027-01-17', breakDays: 16 }));
+    expect(work(p)[0].weight).toBeLessThan(60);
+    expect(p.back).toMatchObject({ kg: 60, kind: 'short', first: true });
+  });
+
+  it('14–27 days: every planned rep with the target reserve → straight back to the weight from before', () => {
+    const light = prescribe(input({ exercise: ex('bench'), history: [before], today: '2027-01-17', breakDays: 16 }));
+    const p = prescribe(input({ exercise: ex('bench'), history: [before, done(light, '2027-01-17')], today: '2027-01-21', breakDays: 4 }));
+    expect(work(p)[0].weight).toBe(60);
+    expect(p.reason).toBe('Back to your weight from before the break: 60 kg.');
+    expect(p.back).toBeUndefined();
+    // Back to the normal number of sets too.
+    expect(work(p)).toHaveLength(3);
+  });
+
+  it('14–27 days: a lighter first session that missed reps → the usual rules, still on the way back', () => {
+    const light = prescribe(input({ exercise: ex('bench'), history: [before], today: '2027-01-17', breakDays: 16 }));
+    const p = prescribe(input({ exercise: ex('bench'), history: [before, done(light, '2027-01-17', { heavyReps: 3 })], today: '2027-01-21', breakDays: 4 }));
+    expect(work(p)[0].weight).toBe(work(light)[0].weight);
+    expect(p.back).toMatchObject({ kg: 60, first: false });
+  });
+
+  it('no step back up while pain is logged', () => {
+    const light = prescribe(input({ exercise: ex('bench'), history: [before], today: '2027-01-17', breakDays: 16 }));
+    const p = prescribe(input({ exercise: ex('bench'), history: [before, done(light, '2027-01-17')], today: '2027-01-21', breakDays: 4, painSinceLast: true }));
+    expect(work(p)[0].weight).toBe(work(light)[0].weight);
+  });
+
+  it('28+ days: up to two steps a session with 3 or more left, never above the weight from before', () => {
+    const start = prescribe(input({ exercise: ex('bench'), history: [before], today: '2027-02-05' }));
+    expect(start.back).toMatchObject({ kg: 60, kind: 'reentry' });
+    const w0 = work(start)[0].weight!;
+    const h1 = done(start, '2027-02-05', { reserve: 3 });
+    const p1 = prescribe(input({ exercise: ex('bench'), history: [before, h1], today: '2027-02-08', breakDays: 3 }));
+    expect(work(p1)[0].weight).toBe(Math.min(w0 + 5, 60));
+    expect(p1.reason).toMatch(/two steps closer to your weight from before the break \(60 kg\)|Back to your weight from before the break/);
+    // Close to it: only up to the weight from before.
+    const near = { ...h1, sets: h1.sets.map((s, k) => (k === 0 ? { ...s, weight: 57.5 } : s)) };
+    const p2 = prescribe(input({ exercise: ex('bench'), history: [before, near], today: '2027-02-08', breakDays: 3 }));
+    expect(work(p2)[0].weight).toBe(60);
+    expect(p2.back).toBeUndefined();
+  });
+
+  it('28+ days: fewer than 3 left → the usual rules', () => {
+    const start = prescribe(input({ exercise: ex('bench'), history: [before], today: '2027-02-05' }));
+    const p = prescribe(input({ exercise: ex('bench'), history: [before, done(start, '2027-02-05', { reserve: 2 })], today: '2027-02-08', breakDays: 3 }));
+    expect(work(p)[0].weight).toBe(work(start)[0].weight);
+    expect(p.back?.kind).toBe('reentry');
+  });
+
+  it('Re-entry reps: the goal is the same strength at those reps, never the heavier weight from before', () => {
+    const start = prescribe(input({ exercise: ex('bench'), phase: RE(2), history: [before], today: '2027-02-05' }));
+    expect(start.reps).toEqual([8, 10]);
+    let h = done(start, '2027-02-05', { reserve: 5 });
+    let w = work(start)[0].weight!;
+    for (const d of ['2027-02-08', '2027-02-11', '2027-02-14', '2027-02-17']) {
+      const p = prescribe(input({ exercise: ex('bench'), phase: RE(2), history: [before, h], today: d, breakDays: 3 }));
+      w = work(p)[0].weight!;
+      h = done(p, d, { reserve: 5 });
+    }
+    // 60 × 6 with 2 left ≈ 52 kg for 9 reps with 3 left: the climb stops there, below 60.
+    expect(w).toBeLessThan(60);
+    expect(w).toBeGreaterThanOrEqual(47.5);
+  });
+});
+
 describe('pain and readiness (§5.6)', () => {
   it('pain since last time: no progress', () => {
     const p = prescribe(input({ exercise: ex('bench'), painSinceLast: true, history: [session('2027-01-17', { reps: [4, 6], kind: 'heavy', lighterOff: 0.1, sets: [[52.5, 6, 3]] })] }));

@@ -172,6 +172,11 @@ Rules, checked per exercise after every session:
 
 The message is always neutral: "Last session was 16 days ago. Starting a bit lighter this week."
 
+**The way back** (changed 21 December 2026; strength comes back much faster than it was built):
+- **14–27 days off:** after the lighter first session of a lift, if every set reached the planned reps with at least the target reserve, go straight back to the weight from before the break. Otherwise climb back with the usual rules.
+- **28+ days off:** while a lift is below its weight from before the break, allow up to two steps per session as long as the last set had 3 or more in reserve. Never above the weight from before the break this way (at other reps: the same strength, never a heavier weight). Normal rules take over from there.
+- No step back up while pain is logged or after a session below the range, and the cap in rule 11 stays. The reason says what's happening: "Back to your weight from before the break: 42.5 kg."
+
 ### 5.5 Going for a record
 
 - Any set can be a record, and the app notices by itself: all-time bests, and **bests since my return**.
@@ -340,7 +345,7 @@ Abroad I can't weigh or look up most things, and I don't want to spend a holiday
 - **The trend is what counts.** Show the smoothed trend big and today's number small. Smoothing: move towards the new weight by 1 − e^(−days since last weigh-in / 10). Draw the phase's expected band behind the trend line, so I can see whether I'm inside it.
 - If a single day jumps by more than 1 kg, explain once that it's mostly water and food.
 - **Real maintenance calories, learned from my data**, recalculated once a week: average calories on complete days, minus the weight change per day in kg × 7700.
-  - Use at most the last 28 days. The window never reaches back past day 8 of the current phase, or day 8 after a pause, because water shifts distort the first week. At least 14 days must remain.
+  - Use the last 28 days. The window never reaches back past day 8 of the current phase, or day 8 after a pause, because water shifts distort the first week. All 28 days must be usable (changed 21 December 2026 from "at least 14": with 14 days the scale's daily noise alone moves the estimate by about ±300 kcal).
   - Get the weight change from a **straight line fitted through the raw weigh-ins**, not from the smoothed trend. The smoothed trend still carries the water shift for weeks and would give a wrong answer.
   - At least two thirds of those days must be complete, and half must have a weigh-in. Otherwise keep the old value and say what's missing.
   - Move halfway towards the new value, by at most 150 kcal per week.
@@ -370,7 +375,7 @@ The suggestion comes from the **first rule that applies**:
 | 6 | Cut: losing faster than 0.75% a week for 2 weeks | +100 to 150 kcal |
 | 7 | Cut: two or more main lifts falling for 2 weeks | Fewer accessory sets; if weight is also falling fast, +100 kcal |
 | 8 | Tracking is Light or Off, and the weight trend was outside the band for 3 weeks | 2 weeks of Full tracking |
-| 9 | Food logged well, and either the weight trend was outside the band for 3 weeks, or the learned maintenance puts my target off by more than 100 kcal | Move the target by up to 150 kcal in the right direction, never below the floor |
+| 9 | Food logged well, and either the weight trend was outside the band for 3 weeks, or the learned maintenance puts my target off by more than 100 kcal at two weekly checks in a row, the same way (changed 21 December 2026) | Move the target by up to 150 kcal in the right direction (for the learned value: by the smaller of the two differences), never below the floor |
 | 10 | Regular, on trend, lifts rising | Nothing to change, say so clearly |
 
 - **Only one change per week.** During a pause there is no review. Keep a log of every suggestion, my answer and the numbers behind it.
@@ -519,6 +524,8 @@ Leave out everything about app blocking, quests and the trip.
   - nobody is pushed harder for having missed sessions
   - the one who eats on target never gets the "too little" alert, and the one who eats 500 kcal too little gets it within 14 days in at least 9 of 10 runs
   - for the consistent user, a starting estimate that is 300 kcal wrong ends up within 150 kcal of the truth by week 12 in at least 9 of 10 random runs, with realistic daily weight noise (about 0.6 kg) and a 1 kg water shift at each phase change
+  - for the consistent user and the one who eats exactly on target, no calorie change is reversed within 3 weeks (added 21 December 2026)
+  - after the 2-week vacation, bench and squat are back at their weights from before it by the second week back (added 21 December 2026)
 - Show me the simulation as a readable table per user, week by week, so I can judge whether it feels sensible.
 
 ---

@@ -119,6 +119,13 @@ export const PLATE_CHANGE_WITHIN_KG = 2.5;
 
 /** §5.4 after a gap, per main lift. */
 export const GAP = { sameFrom: 7, sameUntil: 13, lighterFrom: 14, lighterOff: 0.1, reentryFrom: 28, reentryOff: 0.2 } as const;
+/**
+ * §5.4 the way back after a break (changed 21 December 2026). 14–27 days off: if the lighter
+ * first session made every planned rep with the target reserve, straight back to the weight from
+ * before. 28+ days: while below it, up to this many steps a session when the last set had this
+ * many or more in reserve, never above the weight from before.
+ */
+export const BACK = { climbSteps: 2, climbMinReserve: 3 } as const;
 /** Not in the spec, my mapping for "Re-entry (1–3 weeks depending on the gap)". */
 export const REENTRY_WEEKS_BY_GAP_DAYS = [
   { from: 28, weeks: 1 },
@@ -408,10 +415,13 @@ export const VACATION_SESSION_MIN = [10, 20] as const;
 /**
  * §7 learned "what you burn", recalculated once a week: average calories on complete days minus
  * the weight change per day × 7700. At most 28 days, never before day 8 of the phase or after a
- * pause, at least 14 days left. Two thirds of the days complete, half with a weigh-in. Then move
- * halfway towards the new value, by at most 150 kcal a week.
+ * pause. Two thirds of the days complete, half with a weigh-in. Then move halfway towards the new
+ * value, by at most 150 kcal a week.
+ * minDays changed 21 December 2026 from the spec's 14 to all 28: with 14 days the scale's daily
+ * noise alone moves the estimate by about ±300 kcal, and the review turned that into calorie
+ * changes it took back a few weeks later (see docs/simulation.md).
  */
-export const LEARN = { windowDays: 28, skipDays: 7, minDays: 14, completeShare: 2 / 3, weighInShare: 0.5, step: 0.5, maxMove: 150 } as const;
+export const LEARN = { windowDays: 28, skipDays: 7, minDays: 28, completeShare: 2 / 3, weighInShare: 0.5, step: 0.5, maxMove: 150 } as const;
 
 /** §8 the weekly review: Sunday by default (0 = Monday … 6 = Sunday), on Today from midday. */
 export const REVIEW_DAY = 6;

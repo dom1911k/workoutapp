@@ -17,7 +17,7 @@ await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
 const scale = Number(process.env.SCALE ?? 2);
-/** ONLY=4 takes just the Stage 4 screens (faster while working on them). */
+/** ONLY=4 takes just the Stage 4 screens (faster while working on them); ONLY=taps only counts taps. */
 const ONLY = process.env.ONLY;
 
 /** Pixel 9 in Germany: the clock and the time zone are set per screenshot, so Today shows a fixed time of day. */
@@ -392,7 +392,7 @@ try {
   }
 
   // ---- Stage 4: the AI helper (demo answers, no network) ----
-  for (const scheme of ['light', 'dark']) {
+  for (const scheme of ONLY && ONLY !== '4' ? [] : ['light', 'dark']) {
     const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
     await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
     const page = await ctx.newPage();
@@ -485,6 +485,9 @@ try {
     await ctx.close();
   }
 
+  // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
+  if (!ONLY || ONLY === 'taps') await countTaps();
+
   // The mock-ups: each phone on its own.
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 1100 }, deviceScaleFactor: scale });
   const page = await ctx.newPage();
@@ -514,5 +517,121 @@ try {
 } finally {
   await browser.close();
   await server.close();
+}
+
+/**
+ * §10.3: each everyday action done in the app the way I'd do it, counting every tap from the
+ * moment the app is open, and checking in the database that it really happened. Typing and the
+ * camera itself aren't taps. Written to docs/taps.md with the budget next to each number.
+ */
+async function countTaps() {
+  const ctx = await browser.newContext({ ...CTX, deviceScaleFactor: 1, colorScheme: 'light' });
+  await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+  const page = await ctx.newPage();
+  page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+  await seed(page);
+  const day = '2026-12-17';
+  const rows = [];
+  let steps = [];
+  const press = async (name, role = 'button') => {
+    const el = page.getByRole(role, { name, exact: typeof name === 'string' }).first();
+    // What the button says (its first line), or its label for icon buttons.
+    const text = ((await el.getAttribute('aria-label')) || (await el.evaluate((b) => (b.firstElementChild?.tagName === 'SPAN' ? b.firstElementChild.textContent : b.textContent) ?? ''))).replace(/\s+/g, ' ').trim();
+    await el.click();
+    steps.push(text.replace(/(pot · )?\d[\d,]* kcal.*$/, '').trim() || String(name));
+    await page.waitForTimeout(350);
+  };
+  const open = async (time) => {
+    await page.clock.setFixedTime(at(day, time));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    // One-time cards that aren't part of any action (the plan after Re-entry).
+    if (await page.getByRole('button', { name: 'Looks good' }).count()) await page.getByRole('button', { name: 'Looks good' }).click();
+    await page.waitForTimeout(300);
+    steps = [];
+  };
+  const counts = () => page.evaluate((d) => window.rackDemo.counts(d), day);
+  const done = async (action, budget, check, note = '') => {
+    const ok = await check();
+    rows.push({ action, budget, taps: steps.length, steps: [...steps], ok, note });
+    console.log(`taps: ${action}: ${steps.length} (budget ${budget})${ok ? '' : ' — DID NOT HAPPEN'}`);
+    steps = [];
+  };
+
+  // Morning: weigh-in (one nudge down) and the usual breakfast.
+  await open('07:40');
+  let before = await counts();
+  await press('Less weight');
+  await press(/^Save .* kg$/);
+  await done('Weigh-in', 3, async () => (await counts()).weighIns > before.weighIns, 'pre-filled with the last one, nudged once');
+  before = await counts();
+  await press('Ate it');
+  await done('Usual breakfast', 1, async () => (await counts()).food > before.food);
+
+  // Lunch: a saved meal.
+  await open('12:40');
+  before = await counts();
+  await press('Add lunch');
+  await press(/^Korean beef and rice/);
+  await done('Saved meal', 3, async () => (await counts()).food > before.food);
+
+  // A scanned pack I've had before: last time's amount logs it.
+  await open('12:45');
+  before = await counts();
+  await press('Scan');
+  await press(/^Last time/);
+  await done('Scanned pack I’ve had before', '3 + scan', async () => (await counts()).food > before.food, 'the scan itself isn’t counted');
+
+  // Before training: start today's workout, then one set as planned.
+  await open('17:35');
+  before = await counts();
+  await press(/^Start Upper B$/);
+  await press(/^Start Upper B$/);
+  await done('Start today’s workout', 2, async () => (await counts()).active > before.active);
+  steps = [];
+  before = await counts();
+  await press(/^Done/);
+  await done('Set done as planned', 1, async () => (await counts()).sets > before.sets, 'counted from the workout screen');
+  await page.getByRole('button', { name: 'Finish here' }).click().catch(() => undefined);
+  await page.waitForTimeout(300);
+  if (await page.getByRole('button', { name: 'Close' }).count()) await page.getByRole('button', { name: 'Close' }).first().click();
+
+  // Evening: a rough guess for dinner.
+  await open('19:50');
+  before = await counts();
+  await press('Add dinner');
+  await press('Rough guess', 'radio');
+  await press(/~650/);
+  await done('Rough guess', 4, async () => (await counts()).food > before.food);
+
+  // The AI helper (no budget in §10.3; the real numbers for the record). Demo answers, no network.
+  await open('20:30');
+  before = await counts();
+  await press('Eat');
+  await press(/^Add to /);
+  await press(/^Describe$/);
+  await page.locator('[role=dialog] textarea').fill('200 g rice, 150 g salmon, some cucumber');
+  await press(/^Make the list$/);
+  await page.waitForTimeout(800);
+  await press(/^Log it$/);
+  await done('Describe it (AI helper)', '–', async () => (await counts()).food > before.food, 'plus typing the description');
+  await ctx.close();
+
+  const md = [
+    '# Tap budgets (§10.3), counted',
+    '',
+    'Made by `npm run taps` (also part of `npm run screens`) with made-up data in the browser at Pixel 9 size. Each action is done the way I’d do it, counting every tap from the moment the app is open, and the database is checked afterwards to make sure it really happened. Typing and the camera itself aren’t taps.',
+    '',
+    '| Action | Budget | Counted | Within? | Taps | Note |',
+    '|---|---|---|---|---|---|',
+    ...rows.map((r) => {
+      const within = !r.ok ? 'not done' : typeof r.budget === 'number' ? (r.taps <= r.budget ? 'yes' : '**OVER**') : r.budget === '–' ? '–' : r.taps <= Number(String(r.budget).split(' ')[0]) ? 'yes' : '**OVER**';
+      return `| ${r.action} | ${r.budget} | ${r.taps} | ${within} | ${r.steps.join(' → ')} | ${r.note} |`;
+    }),
+    '',
+  ].join('\n');
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(`${root}docs/taps.md`, md);
+  console.log(`Tap counts in ${root}docs/taps.md`);
 }
 console.log(`Screenshots in ${out}`);
