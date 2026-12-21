@@ -109,6 +109,11 @@ export interface RackPlugin {
   aiKeyStatus(): Promise<{ saved: boolean; hint?: string }>;
   aiKeyRead(): Promise<{ key: string }>;
   aiKeyDelete(): Promise<{ saved: boolean }>;
+  /** Part B: the request onto the clipboard, then the share straight to the Claude app (or the share menu). */
+  shareToClaude(o: { text: string; photo?: string }): Promise<{ app: 'claude' | 'chooser'; installed: boolean }>;
+  claudeInstalled(): Promise<{ installed: boolean }>;
+  clipboardText(): Promise<{ text?: string }>;
+  claudeCleanup(): Promise<void>;
 
   /** Meal reminders (§6.1): Android schedules them and keeps the answers until Rack opens. */
   setReminders(o: {

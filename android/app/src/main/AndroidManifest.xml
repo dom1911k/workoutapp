@@ -78,11 +78,12 @@
         </provider>
     </application>
 
-    <!-- The label photo is taken with the phone's camera app. -->
+    <!-- The label photo is taken with the phone's camera app; "Ask in the Claude app" opens Claude. -->
     <queries>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
+        <package android:name="com.anthropic.claude" />
     </queries>
 
     <!-- Permissions -->

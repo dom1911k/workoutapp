@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
+  answerExample,
+  chatRequest,
   compareSummary,
   costUsd,
   dayRange,
@@ -20,6 +22,9 @@ import {
   proposalFrom,
   readLabelAnswer,
   readMealAnswer,
+  readPastedLabel,
+  readPastedMeal,
+  isRequestText,
   savedMealNamed,
   type AiItem,
   type Candidate,
@@ -242,5 +247,65 @@ describe('a name for the list', () => {
     expect(listName([{ name: 'Reis, poliert, gekocht' }, { name: 'Lachs (Atlantik) roh' }])).toBe('Reis, Lachs');
     expect(listName([{ name: 'Reis' }, { name: 'Lachs' }, { name: 'Butter' }, { name: 'Gurke' }, { name: 'Reis, roh' }])).toBe('Reis, Lachs, Butter +1');
     expect(listName([])).toBe('Meal');
+  });
+});
+
+describe('Ask in the Claude app (Part B)', () => {
+  it('the request ends with the fixed format as an example, and the example passes the same checks', () => {
+    const text = chatRequest('meal', mealRequest({ text: '200 g rice', savedMeals: ['Korean beef'] }));
+    expect(text).toContain('What I ate: 200 g rice');
+    expect(text).toContain('My saved meals: Korean beef.');
+    expect(text.trimEnd().endsWith('```')).toBe(true);
+    expect(text).toMatch(/one JSON block only/);
+    expect(text).not.toMatch(/"type":|additionalProperties/);
+    const meal = JSON.parse(answerExample('meal'));
+    expect(readMealAnswer(meal)?.items).toHaveLength(2);
+    // Exactly the schema's fields, so the example can't drift from it.
+    expect(Object.keys(meal).sort()).toEqual(Object.keys(MEAL_SCHEMA.properties).sort());
+    expect(Object.keys(meal.items[0]).sort()).toEqual(Object.keys(MEAL_SCHEMA.properties.items.items.properties).sort());
+    const label = JSON.parse(answerExample('label'));
+    expect(readLabelAnswer(label)?.per100.kcal).toBe(382);
+    expect(Object.keys(label).sort()).toEqual(Object.keys(LABEL_SCHEMA.properties).sort());
+    expect(chatRequest('label', 'The nutrition label is on the photo.')).toMatch(/^Read the nutrition table/);
+  });
+
+  const item = '{"name": "cooked rice", "name_de": "Reis", "prep": "cooked", "grams": 210, "amount_given": false, "kcal_100g": 130, "protein_100g": 2.7, "carbs_100g": 28, "fat_100g": 0.3}';
+  const answer = `{"items": [${item}], "saved_meal": ""}`;
+
+  it('finds the answer however it was copied', () => {
+    const ways = [
+      answer,
+      'Here is the estimate:\n\n```json\n' + answer + '\n```\n\nLet me know if the portion looks off.',
+      '```\n' + answer + '\n```',
+      'Sure! ' + answer + ' Hope that helps.',
+      answer.replace(/"/g, (_, i: number) => (i % 2 ? '\u201C' : '\u201D')),
+      answer.replace('0.3}', '0.3,}'),
+      '\u200B' + answer.replace(/ /g, '\u00A0'),
+    ];
+    for (const w of ways) expect(readPastedMeal(w)?.items[0], w).toMatchObject({ name: 'cooked rice', grams: 210, prep: 'cooked' });
+  });
+
+  it('skips a block that isn\'t the answer and takes the one that is', () => {
+    const text = 'For reference, {"note": "not this"} and then:\n```json\n' + answer + '\n```';
+    expect(readPastedMeal(text)?.items).toHaveLength(1);
+  });
+
+  it('nothing usable: undefined, so the app says so and offers the rough guess', () => {
+    for (const w of ['', 'I can\'t see a meal in this photo.', '{"items": []}', '{"items": [{"name": "rice", "grams": -5}]}', '[1, 2]', '{not json}'])
+      expect(readPastedMeal(w), w).toBeUndefined();
+  });
+
+  it('the request pasted back by mistake is recognised, not read as an answer', () => {
+    const request = chatRequest('meal', mealRequest({ text: 'rice', savedMeals: [] }));
+    expect(isRequestText(request)).toBe(true);
+    expect(isRequestText(answer)).toBe(false);
+    expect(isRequestText('Here you go:\n```json\n' + answer + '\n```')).toBe(false);
+  });
+
+  it('reads a pasted label answer, and an unreadable one is undefined', () => {
+    const label = '```json\n{"readable": true, "name": "Senbei", "unit": "g", "kcal": 380, "protein": 7, "carbs": 84, "fat": 2, "pack_g": 0, "basis": "per 100 g", "note": ""}\n```';
+    expect(readPastedLabel(label)?.per100).toEqual({ kcal: 380, protein: 7, carbs: 84, fat: 2 });
+    expect(readPastedLabel(label.replace('true', 'false'))).toBeUndefined();
+    expect(readPastedLabel(answer)).toBeUndefined();
   });
 });

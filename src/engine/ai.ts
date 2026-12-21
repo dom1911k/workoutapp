@@ -410,3 +410,120 @@ export function listName(items: Pick<MealItem, 'name'>[], max = 3): string {
   if (!words.length) return 'Meal';
   return words.length > max ? `${words.slice(0, max).join(', ')} +${words.length - max}` : words.join(', ');
 }
+
+// ---- Ask in the Claude app (no key: the request goes by hand through my Claude subscription) ----
+
+const MEAL_EXAMPLE = {
+  items: [
+    { name: 'cooked rice', name_de: 'Reis', prep: 'cooked', grams: 200, amount_given: false, kcal_100g: 130, protein_100g: 2.7, carbs_100g: 28, fat_100g: 0.3 },
+    { name: 'salmon fillet', name_de: 'Lachs', prep: 'cooked', grams: 150, amount_given: true, kcal_100g: 206, protein_100g: 22, carbs_100g: 0, fat_100g: 13 },
+  ],
+  saved_meal: '',
+};
+
+const LABEL_EXAMPLE = { readable: true, name: 'Rice crackers', unit: 'g', kcal: 382, protein: 6.8, carbs: 84.1, fat: 1.9, pack_g: 120, basis: 'per pack of 120 g, converted', note: '' };
+
+/** The fixed answer written out as an example, one food per line, so it's readable in the chat. */
+export function answerExample(kind: 'meal' | 'label'): string {
+  if (kind === 'label') return JSON.stringify(LABEL_EXAMPLE);
+  return `{"items": [\n${MEAL_EXAMPLE.items.map((i) => `  ${JSON.stringify(i)}`).join(',\n')}\n], "saved_meal": ""}`;
+}
+
+const REQUEST_MARK = 'Reply with one JSON block only, no other text, in exactly this format (the values are only an example):';
+
+/**
+ * The request itself, pasted back by mistake (the answer wasn't copied in Claude). Its example
+ * would otherwise pass as an answer.
+ */
+export const isRequestText = (pasted: string) => pasted.includes(REQUEST_MARK.slice(0, 40));
+
+/**
+ * The same request the API gets, as one message to paste into Claude: the instructions, my part
+ * (description or "photo", hints, saved meals), and last, one JSON block in the fixed format.
+ */
+export function chatRequest(kind: 'meal' | 'label', request: string): string {
+  return [
+    kind === 'meal' ? MEAL_SYSTEM : LABEL_SYSTEM,
+    '',
+    request,
+    '',
+    REQUEST_MARK,
+    '```json',
+    answerExample(kind),
+    '```',
+  ].join('\n');
+}
+
+const QUOTES: [RegExp, string][] = [
+  [/[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB]/g, '"'],
+  [/[\u2018\u2019\u201A\u201B\u2032]/g, "'"],
+];
+
+/** Every {…} at the top level of a text, in order: braces inside strings don't count. */
+function objectsIn(t: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = depth > 0;
+    else if (c === '{') {
+      if (depth++ === 0) start = i;
+    } else if (c === '}' && depth > 0 && --depth === 0) out.push(t.slice(start, i + 1));
+  }
+  return out;
+}
+
+function parse(s: string): unknown {
+  for (const v of [s, s.replace(/,\s*([}\]])/g, '$1')]) {
+    try {
+      return JSON.parse(v.trim());
+    } catch {
+      // next
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The JSON objects in what was pasted, most likely first: a ```json block, then any {…} in the
+ * text, then the whole text. Copying from a chat adds things: text around it, curly quotes,
+ * invisible spaces, a comma before a closing bracket. Each is tried as written, then with
+ * straight quotes.
+ */
+export function jsonIn(pasted: string): object[] {
+  const t = pasted.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').replace(/[\u00A0\u202F]/g, ' ');
+  const straight = QUOTES.reduce((s, [re, to]) => s.replace(re, to), t);
+  const tries: string[] = [];
+  for (const text of [t, straight]) {
+    for (const m of text.matchAll(/```[a-zA-Z]*\s*([\s\S]*?)```/g)) tries.push(m[1]);
+    tries.push(...objectsIn(text), text);
+  }
+  const out: object[] = [];
+  const seen = new Set<string>();
+  for (const s of tries) {
+    const key = s.trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const v = parse(key);
+    if (v && typeof v === 'object' && !Array.isArray(v)) out.push(v);
+  }
+  return out;
+}
+
+/** Claude's pasted meal answer, through the same checks as one from the API. */
+export const readPastedMeal = (pasted: string): MealAnswer | undefined => firstOf(jsonIn(pasted), readMealAnswer);
+/** Claude's pasted label answer, through the same checks as one from the API. */
+export const readPastedLabel = (pasted: string): LabelAnswer | undefined => firstOf(jsonIn(pasted), readLabelAnswer);
+
+function firstOf<T>(xs: object[], read: (x: unknown) => T | undefined): T | undefined {
+  for (const x of xs) {
+    const r = read(x);
+    if (r) return r;
+  }
+  return undefined;
+}

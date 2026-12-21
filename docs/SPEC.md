@@ -294,9 +294,13 @@ I cook for two or three and eat a share, so this has to be good:
 - **No false precision:** show calories rounded to 10, protein to 1 g, bodyweight to 0.1 kg.
 - Don't add "earned" calories for workouts; training is already in the estimate.
 
-### 6.6 AI helper for food (optional, off until I add a key)
+### 6.6 AI helper for food (optional)
 
-Uses the Claude API with **my own API key**. The whole app must work without it; with no key, its buttons don't appear.
+Two ways, the same request and the same checks (changed 21 December 2026; before, only the API with my key):
+- **Ask in the Claude app** (the main way, no key): uses my Claude subscription by hand. Rack builds the same request it would send to the API (the instructions, the description or hints, my saved meal names, and a last line asking for one JSON block in the fixed format, written out as an example), copies it to the clipboard and opens Android's share with the photo, aimed at the Claude app if it's installed. I send it in Claude, copy the answer and switch back. A big **"Paste Claude's answer"** button on the same screen waits, even if Android closed Rack in between. Rack finds the JSON in what I pasted (a json block, text around it, curly quotes) and checks it like an API answer; the list is the same, everything marked estimate. No usable JSON: "That doesn't look like Claude's answer. Copy the whole reply and paste again", plus the rough guess. No cost tracking for this way, and it doesn't count towards the monthly limit. A photo waiting in the diary can be estimated this way later.
+- **The Claude API with my own API key** (optional extra, paid separately: a Claude plan includes no API credit). Rack asks directly, without switching apps.
+
+The whole app must work without either. With no key, "Ask in the Claude app" is the only AI option.
 
 **What it does**
 - **Describe it:** I type or dictate "200 g cooked rice, 150 g salmon, 10 g butter, some cucumber" and get a finished list. Cheapest and most accurate, because I give the amounts. Also the quickest way to build a new saved meal.
@@ -437,6 +441,7 @@ Count from the moment the app is open. Test these, tell me the real number at ea
 | Rough guess | 4 taps |
 | Scanned pack I've had before | 3 taps plus the scan |
 | Start today's workout | 2 taps |
+| Photo of a meal, in the Claude app: from the photo taken to the list on screen | 6 taps plus sending in Claude |
 
 Speed on my phone: ready within 2 seconds, camera within 1 second, every tap reacts immediately.
 

@@ -17,12 +17,19 @@ await server.listen();
 const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch();
 const scale = Number(process.env.SCALE ?? 2);
-/** ONLY=4 takes just the Stage 4 screens (faster while working on them); ONLY=taps only counts taps. */
+/** ONLY=4 or ONLY=B takes just those screens (faster while working on them); ONLY=taps only counts taps. */
 const ONLY = process.env.ONLY;
 
 /** Pixel 9 in Germany: the clock and the time zone are set per screenshot, so Today shows a fixed time of day. */
 const CTX = { viewport: { width: 412, height: 915 }, deviceScaleFactor: scale, timezoneId: 'Europe/Berlin', locale: 'en-GB' };
 const at = (day, time) => new Date(`${day}T${time}:00+01:00`);
+
+// Part B: what Claude's answer looks like when copied from the Claude app (text around a ```json block).
+const fence = (o) => `Here’s my estimate. Portions are judged from the plate.\n\n\`\`\`json\n${JSON.stringify(o, null, 2)}\n\`\`\`\n\nCheck the rice: big portions are easy to underestimate.`;
+const item = (name, name_de, prep, grams, given, k, p, c, f) => ({ name, name_de, prep, grams, amount_given: given, kcal_100g: k, protein_100g: p, carbs_100g: c, fat_100g: f });
+const CLAUDE_DESCRIBED = fence({ items: [item('cooked rice', 'Reis', 'cooked', 200, true, 130, 2.7, 28, 0.3), item('salmon fillet', 'Lachs', 'cooked', 150, true, 206, 22, 0, 13), item('cucumber', 'Gurke', 'raw', 80, false, 12, 0.6, 1.8, 0.2)], saved_meal: '' });
+const CLAUDE_PHOTO = fence({ items: [item('beef bulgogi', 'Rindfleisch', 'cooked', 160, false, 215, 24, 6, 10), item('cooked rice', 'Reis', 'cooked', 220, false, 130, 2.7, 28, 0.3), item('kimchi', 'Kimchi', 'none', 60, false, 23, 1.6, 3.2, 0.5), item('sesame oil', 'Sesamöl', 'none', 8, false, 884, 0, 0, 100)], saved_meal: 'Korean beef and rice' });
+const CLAUDE_LABEL = fence({ readable: true, name: 'Rice crackers, soy sauce', unit: 'g', kcal: 382, protein: 6.8, carbs: 84.1, fat: 1.9, pack_g: 120, basis: 'per pack of 120 g, converted', note: 'The pack weight is from the front of the pack.' });
 const order = [];
 
 async function shots(page, name, scheme, max = 4) {
@@ -485,6 +492,85 @@ try {
     await ctx.close();
   }
 
+  // ---- Part B: Ask in the Claude app, without a key (the answer is pasted back) ----
+  for (const scheme of ONLY && ONLY !== 'B' ? [] : ['light', 'dark']) {
+    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+    await ctx.addInitScript(() => (localStorage.setItem('rack.demo', '1'), localStorage.setItem('rack.demoKey', '0')));
+    const page = await ctx.newPage();
+    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+    await seed(page);
+    await page.evaluate(() => window.rackDemo.weighed('2026-12-16'));
+    await page.clock.setFixedTime(at('2026-12-17', '19:40'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
+    const clip = (text) => page.evaluate((t) => (window.rackDemoClip = t), text);
+    // Describe it, no key: "Ask in the Claude app" is the one way.
+    await tap(page, /^Eat$/);
+    await page.getByRole('button', { name: /^Add to/ }).click();
+    await shots(page, 'claude-add', scheme, 1);
+    await tap(page, /^Describe$/);
+    await page.locator('[role=dialog] textarea').fill('200 g cooked rice, 150 g salmon, some cucumber');
+    await shots(page, 'claude-describe', scheme, 1);
+    await tap(page, /^Ask in the Claude app$/);
+    await shots(page, 'claude-wait', scheme, 1);
+    // The request pasted back by mistake, then something that isn't the answer, then the answer.
+    await clip(await page.evaluate(() => window.rackDemoSent?.text ?? ''));
+    await tap(page, /^Paste Claude’s answer$/);
+    await shots(page, 'claude-still-request', scheme, 1);
+    await clip('Sorry, I can’t see a photo in this chat.');
+    await tap(page, /^Paste Claude’s answer$/);
+    await shots(page, 'claude-not-answer', scheme, 1);
+    await clip(CLAUDE_DESCRIBED);
+    await tap(page, /^Paste Claude’s answer$/);
+    await page.waitForTimeout(500);
+    await shots(page, 'claude-describe-list', scheme, 1);
+    await tap(page, /^Log it$/);
+    await page.waitForTimeout(4500);
+    // A meal photo: the hints, then Claude.
+    await page.getByRole('button', { name: /^Add to/ }).click();
+    await tap(page, /^Photo$/);
+    await page.waitForTimeout(500);
+    await shots(page, 'claude-photo', scheme, 1);
+    await tap(page, /^Ask in the Claude app$/);
+    await clip(CLAUDE_PHOTO);
+    await tap(page, /^Paste Claude’s answer$/);
+    await page.waitForTimeout(500);
+    await shots(page, 'claude-photo-list', scheme, 1);
+    await closeSheets(page);
+    // A photo sent to Claude and left: Today shows it waiting.
+    await page.getByRole('button', { name: /^Add to/ }).click();
+    await page.locator('[role=dialog]').getByRole('radio', { name: 'Between', exact: true }).click();
+    await tap(page, /^Photo$/);
+    await page.waitForTimeout(400);
+    await tap(page, /^Ask in the Claude app$/);
+    await closeSheets(page);
+    await tap(page, /^Today$/);
+    await shots(page, 'claude-today-waiting', scheme, 2);
+    // A label the phone can't read: Claude reads the photo.
+    await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
+    await tap(page, /^Eat$/);
+    await page.getByRole('button', { name: 'Scan a pack' }).click();
+    await page.waitForTimeout(500);
+    await tap(page, /^Read the label$/);
+    await page.waitForTimeout(600);
+    await shots(page, 'claude-label', scheme, 1);
+    await tap(page, /^Ask in the Claude app$/);
+    await clip(CLAUDE_LABEL);
+    await tap(page, /^Paste Claude’s answer$/);
+    await page.waitForTimeout(400);
+    await shots(page, 'claude-label-form', scheme, 1);
+    await closeSheets(page);
+    // Settings → AI helper: the Claude app first, the key optional.
+    await tap(page, /^Settings$/);
+    await tap(page, /^AI helper/);
+    await shots(page, 'claude-settings', scheme, 2);
+    await ctx.close();
+  }
+
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 
@@ -615,12 +701,36 @@ async function countTaps() {
   await page.waitForTimeout(800);
   await press(/^Log it$/);
   await done('Describe it (AI helper)', '–', async () => (await counts()).food > before.food, 'plus typing the description');
+
+  // Part B: the same without a key, through the Claude app. The answer is put on the clipboard as
+  // if copied in Claude; sending in Claude and switching back aren't taps in Rack.
+  await page.evaluate(() => localStorage.setItem('rack.demoKey', '0'));
+  await open('20:40');
+  await page.evaluate((t) => (window.rackDemoClip = t), CLAUDE_PHOTO);
+  await press('Eat');
+  await press(/^Add to /);
+  await press(/^Photo$/);
+  steps = [];
+  await press(/^Ask in the Claude app$/);
+  await press(/^Paste Claude’s answer$/);
+  await done('Photo of a meal, in the Claude app', '6 + sending in Claude', async () => (await page.getByRole('button', { name: 'Log it' }).count()) > 0, 'from the photo taken to the list on screen (before it: Eat → Add to → Photo)');
+  await open('20:50');
+  await page.evaluate((t) => (window.rackDemoClip = t), CLAUDE_DESCRIBED);
+  before = await counts();
+  await press('Eat');
+  await press(/^Add to /);
+  await press(/^Describe$/);
+  await page.locator('[role=dialog] textarea').fill('200 g rice, 150 g salmon, some cucumber');
+  await press(/^Ask in the Claude app$/);
+  await press(/^Paste Claude’s answer$/);
+  await press(/^Log it$/);
+  await done('Describe it, in the Claude app', '–', async () => (await counts()).food > before.food, 'plus typing, and sending in Claude');
   await ctx.close();
 
   const md = [
     '# Tap budgets (§10.3), counted',
     '',
-    'Made by `npm run taps` (also part of `npm run screens`) with made-up data in the browser at Pixel 9 size. Each action is done the way I’d do it, counting every tap from the moment the app is open, and the database is checked afterwards to make sure it really happened. Typing and the camera itself aren’t taps.',
+    'Made by `npm run taps` (also part of `npm run screens`) with made-up data in the browser at Pixel 9 size. Each action is done the way I’d do it, counting every tap from the moment the app is open, and the database is checked afterwards to make sure it really happened. Typing and the camera itself aren’t taps. For the Claude app, sending in Claude and switching back aren’t counted either (the budget says so).',
     '',
     '| Action | Budget | Counted | Within? | Taps | Note |',
     '|---|---|---|---|---|---|',

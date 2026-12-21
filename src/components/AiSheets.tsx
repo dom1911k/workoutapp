@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Camera, Minus, Plus, Sparkles, X } from 'lucide-react';
-import { AI_MODEL_NAMES, gramStep, listName, type AiModel, type DayRange } from '../engine/ai';
+import { Camera, ClipboardPaste, Minus, Plus, Send, Sparkles, X } from 'lucide-react';
+import { AI_MODEL_NAMES, gramStep, isRequestText, listName, type AiModel, type DayRange } from '../engine/ai';
 import { mealNumbers, type AiFailure, type Entry, type Fill, type MealItem, type Proposal, type SavedMeal } from '../engine/food';
 import { regram } from '../engine/foods';
 import { AI_TIMEOUT_S } from '../engine/tuning';
 import { estimateMeal, failureText, useAi } from '../lib/ai';
+import { forgetAsk, mealMessage, pastedMeal, readClipboard, rememberAsk, sendToClaude, type Sent } from '../lib/claudeApp';
 import { db } from '../lib/db';
 import { addEntry, deleteEntry, logSaved, saveEntry, savedMeals } from '../lib/food';
-import { dropFill, finishFill, getPhoto, photoFirst, photoUrl, roughFill, sendFill, takePhoto } from '../lib/photos';
+import { askFillInClaude, dropFill, finishFill, getPhoto, pasteFill, photoFirst, photoUrl, roughFill, sendFill, takePhoto } from '../lib/photos';
 import { lightTap } from '../lib/haptics';
 import { fmtNum, parseNum } from '../lib/num';
 import { useLiveQuery } from '../lib/live';
@@ -177,24 +178,99 @@ export function Failed({ why, onRetry, onRough }: { why: AiFailure; onRetry?: ()
   );
 }
 
+/** "Ask in the Claude app" (Part B): the way without a key, through my Claude subscription. */
+export function ClaudeButton({ main, onClick, big, disabled }: { main: boolean; onClick: () => void; big?: boolean; disabled?: boolean }) {
+  return (
+    <Button kind={main ? 'primary' : 'outline'} big={big} disabled={disabled} className="w-full" onClick={onClick}>
+      <Send size={18} strokeWidth={1.8} aria-hidden /> Ask in the Claude app
+    </Button>
+  );
+}
+
+function sentText(sent?: Sent): string {
+  const back = 'Send it, copy Claude’s whole answer, and come back here.';
+  if (!sent) return `Waiting for Claude’s answer. In Claude, copy the whole answer, then come back here.`;
+  if (sent.app === 'claude') return `The request is in Claude, and on the clipboard in case the message box is empty (long-press it, Paste). ${back}`;
+  if (sent.app === 'chooser')
+    return sent.installed === false
+      ? `The Claude app isn’t on this phone, so Android asked where to send it. The request is on the clipboard: paste it into Claude wherever you use it. ${back}`
+      : `The request is on the clipboard: in Claude, long-press the message box and Paste. ${back}`;
+  return `The request is on the clipboard: paste it into Claude (claude.ai). ${back}`;
+}
+
+/**
+ * Part B: waiting for Claude's answer. The big button reads the clipboard; if Rack can't, a box
+ * to paste into by hand. Something that isn't Claude's answer says so, with the rough guess
+ * right there. Waits as long as it takes: the request is remembered if Android closes Rack.
+ */
+export function ClaudeWait({ sent, onPaste, onAgain, onRough, roughLabel = 'Rough guess instead' }: { sent?: Sent; onPaste: (text: string) => Promise<boolean>; onAgain: () => void; onRough?: () => void; roughLabel?: string }) {
+  const [bad, setBad] = useState<null | 'answer' | 'request'>(null);
+  const [manual, setManual] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const use = async (text: string) => {
+    if (isRequestText(text)) return setBad('request');
+    setBusy(true);
+    const ok = await onPaste(text);
+    setBusy(false);
+    if (ok) lightTap();
+    else setBad('answer');
+  };
+  const paste = async () => {
+    const text = await readClipboard();
+    // Nothing on the clipboard Rack may read: paste by hand into the box.
+    if (!text?.trim()) return setManual((m) => m ?? '');
+    await use(text);
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-[15.5px] leading-snug">{sentText(sent)}</p>
+      {bad === 'answer' && <Box warn>That doesn’t look like Claude’s answer. Copy the whole reply and paste again.</Box>}
+      {bad === 'request' && <Box warn>That’s still the request. In Claude, copy the answer, then paste again.</Box>}
+      <Button big className="w-full" disabled={busy} onClick={() => void paste()}>
+        <ClipboardPaste size={20} strokeWidth={1.8} aria-hidden /> Paste Claude’s answer
+      </Button>
+      {manual !== null && (
+        <div className="space-y-2">
+          <p className="text-[14px] leading-snug text-ink-soft">Rack couldn’t read the clipboard. Long-press the box and Paste.</p>
+          <TextField multiline label="Claude’s answer" value={manual} onChange={setManual} />
+          <Button kind="solid" className="w-full" disabled={!manual.trim() || busy} onClick={() => void use(manual)}>
+            Use this
+          </Button>
+        </div>
+      )}
+      <div className="flex gap-2">
+        {onRough && (
+          <Button kind="outline" className="flex-1" onClick={onRough}>
+            {roughLabel}
+          </Button>
+        )}
+        <Button kind="quiet" className="flex-1" onClick={onAgain}>
+          Send again
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 const DRAFT = 'rack.describeDraft';
 const EXAMPLE = '200 g cooked rice, 150 g salmon, 10 g butter, some cucumber';
 
-type DescribeStep = { s: 'write' } | { s: 'asking'; since: number } | { s: 'failed'; why: AiFailure } | { s: 'check'; p: Proposal };
+type DescribeStep = { s: 'write' } | { s: 'asking'; since: number } | { s: 'failed'; why: AiFailure } | { s: 'claude'; sent?: Sent } | { s: 'check'; p: Proposal };
 
 /**
  * §6.6 "Describe it": what I ate in my own words becomes a list to check. Into the diary
  * (`log`) or into the meal builder (`items`), where it's the quickest way to a saved meal.
  */
 export function DescribeSheet(
-  props: { onClose: () => void } & (
+  props: { onClose: () => void; waiting?: boolean } & (
     | { mode: 'log'; day: string; meal: string; mealName: string; planned?: boolean; onRough: () => void; onMeal: (m: SavedMeal) => void; onDone: () => void }
     | { mode: 'items'; onItems: (items: MealItem[]) => void }
   ),
 ) {
   const ai = useAi();
   const [text, setText] = useState(() => localStorage.getItem(DRAFT) ?? '');
-  const [step, setStep] = useState<DescribeStep>({ s: 'write' });
+  // Opened again after Android closed Rack while the request was in the Claude app.
+  const [step, setStep] = useState<DescribeStep>(props.waiting ? { s: 'claude' } : { s: 'write' });
   const [items, setItems] = useState<MealItem[]>([]);
   const [name, setName] = useState('');
   const write = (t: string) => {
@@ -206,11 +282,28 @@ export function DescribeSheet(
     setStep({ s: 'asking', since: Date.now() });
     const r = await estimateMeal({ text });
     if (!r.ok) return setStep({ s: 'failed', why: r.why });
-    setItems(r.proposal.items);
-    setName(r.proposal.name ?? listName(r.proposal.items));
-    setStep({ s: 'check', p: r.proposal });
+    show(r.proposal);
   };
+  const show = (p: Proposal) => {
+    setItems(p.items);
+    setName(p.name ?? listName(p.items));
+    setStep({ s: 'check', p });
+  };
+  const askClaude = async () => {
+    const sent = await sendToClaude(await mealMessage({ text }));
+    if (props.mode === 'log') rememberAsk({ kind: 'describe', at: Date.now(), day: props.day, meal: props.meal, planned: props.planned });
+    setStep({ s: 'claude', sent });
+  };
+  const pasted = async (answer: string) => {
+    const p = await pastedMeal(answer, false);
+    if (!p) return false;
+    forgetAsk();
+    show(p);
+    return true;
+  };
+  const close = () => (forgetAsk(), props.onClose());
   const finish = async () => {
+    forgetAsk();
     localStorage.removeItem(DRAFT);
     if (step.s !== 'check') return;
     if (props.mode === 'items') {
@@ -223,21 +316,25 @@ export function DescribeSheet(
     toast(`${props.planned ? 'Planned' : 'Logged'}: ${numbers({ ...n, estimate: step.p.estimate })}.`, { undo: () => void deleteEntry(e.id) });
     props.onDone();
   };
-  const rough = props.mode === 'log' ? props.onRough : undefined;
+  const rough = props.mode === 'log' ? () => (forgetAsk(), props.onRough()) : undefined;
   const title = props.mode === 'log' ? `Describe ${props.mealName.toLowerCase()}` : 'Describe it';
 
   return (
-    <Sheet title={title} onClose={props.onClose}>
+    <Sheet title={title} onClose={close}>
       {step.s === 'write' && (
         <div className="space-y-3">
           <TextField multiline label="What did you eat?" placeholder={EXAMPLE} value={text} onChange={write} />
           <p className="text-[14px] leading-snug text-ink-soft">Grams where you know them, words where you don’t. You check the list before anything is saved.</p>
-          <Button className="w-full" disabled={!text.trim() || !ai?.ready} onClick={() => void go()}>
-            <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Make the list
-          </Button>
-          {ai?.paused && <Failed why="limit" onRough={rough} />}
+          {ai?.ready && (
+            <Button className="w-full" disabled={!text.trim()} onClick={() => void go()}>
+              <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Make the list
+            </Button>
+          )}
+          <ClaudeButton main={!ai?.ready} disabled={!text.trim()} onClick={() => void askClaude()} />
+          {ai?.paused && <p className="text-[14px] leading-snug text-ink-soft">{failureText('limit', ai.backOn)} Asking in the Claude app still works.</p>}
         </div>
       )}
+      {step.s === 'claude' && <ClaudeWait sent={step.sent} onPaste={pasted} onAgain={() => void askClaude()} onRough={rough} />}
       {step.s === 'asking' && (
         <>
           <Asking model={ai?.model} since={step.since} />
@@ -270,6 +367,7 @@ export function DescribeSheet(
 
 /** Where a photo entry is: "photo, to fill in", "estimating …", "list ready to check". */
 export function fillWord(f: Fill): string {
+  if (f.state === 'waiting' && f.asked) return 'waiting for Claude’s answer';
   return { waiting: 'photo', sending: 'estimating …', ready: 'list ready to check', failed: 'no estimate yet' }[f.state];
 }
 
@@ -284,7 +382,7 @@ export function PhotoView({ id, small }: { id?: string; small?: boolean }) {
 /**
  * §6.6 a photographed meal: the two optional hints, the estimate, and the list to check. The
  * request runs on its own (sendFill), so this sheet can be closed while it runs; the answer
- * waits on the entry. Without a key, the rough guess fills it in.
+ * waits on the entry. Without a key, the Claude app (Part B) or the rough guess fills it in.
  */
 export function FillSheet({ id, mealName, onClose }: { id: string; mealName: string; onClose: () => void }) {
   const e = useLiveQuery(async () => ((await db.foodLog.get(id)) as unknown as Entry | undefined) ?? null, [id]);
@@ -295,6 +393,8 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
   const [name, setName] = useState<string>();
   const [keep, setKeep] = useState(false);
   const [rough, setRough] = useState(false);
+  const [sent, setSent] = useState<Sent>();
+  const close = () => (forgetAsk(), onClose());
   if (e === undefined || !ai) return null;
   if (!e?.fill) {
     // Filled in or deleted (from here or elsewhere).
@@ -303,10 +403,11 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
   const fill = e.fill;
   const list = items ?? fill.proposal?.items ?? [];
   const send = () => void sendFill(e.id, { plateG: plateG ?? fill.plateG, note: note || fill.note });
+  const askClaude = async () => setSent(await askFillInClaude(e.id, mealName, { plateG: plateG ?? fill.plateG, note: note || fill.note }));
   const closeWith = (text: string, undo?: () => void) => {
     lightTap();
     toast(text, undo ? { undo } : undefined);
-    onClose();
+    close();
   };
   const roughGrid = (
     <div className="space-y-1.5">
@@ -322,27 +423,30 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
   );
 
   return (
-    <Sheet title={`${mealName}, to fill in`} onClose={onClose}>
+    <Sheet title={`${mealName}, to fill in`} onClose={close}>
       <PhotoView id={fill.photoId} small={fill.state === 'ready'} />
-      {fill.state === 'waiting' && (
+      {fill.state === 'waiting' && fill.asked && (
+        <>
+          <ClaudeWait sent={sent} onPaste={(t) => pasteFill(e.id, t)} onAgain={() => void askClaude()} onRough={() => setRough(true)} />
+          {rough && roughGrid}
+        </>
+      )}
+      {fill.state === 'waiting' && !fill.asked && (
         <div className="space-y-3">
-          {ai.ready ? (
-            <>
-              <div className="flex gap-4">
-                <NumberField stack className="w-36" label="Plate weight" unit="g" decimal={false} placeholder="optional" value={plateG ?? fill.plateG} onChange={setPlateG} />
-                <div className="min-w-0 flex-1">
-                  <TextField label="Note" placeholder="optional: fried, half eaten…" value={note} onChange={setNote} />
-                </div>
-              </div>
-              <Button className="w-full" onClick={send}>
-                <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Estimate
-              </Button>
-            </>
-          ) : (
-            <Box>{ai.key ? failureText('limit', ai.backOn) : 'Saved in your diary. With an AI key (Settings → AI helper) the photo becomes a list to check; for now, a rough guess fills it in.'}</Box>
+          <div className="flex gap-4">
+            <NumberField stack className="w-36" label="Plate weight" unit="g" decimal={false} placeholder="optional" value={plateG ?? fill.plateG} onChange={setPlateG} />
+            <div className="min-w-0 flex-1">
+              <TextField label="Note" placeholder="optional: fried, half eaten…" value={note} onChange={setNote} />
+            </div>
+          </div>
+          {ai.ready && (
+            <Button className="w-full" onClick={send}>
+              <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Estimate
+            </Button>
           )}
-          {(rough || !ai.ready) && roughGrid}
-          {ai.ready && !rough && (
+          <ClaudeButton main={!ai.ready} onClick={() => void askClaude()} />
+          {ai.paused && <p className="text-[14px] leading-snug text-ink-soft">{failureText('limit', ai.backOn)} Asking in the Claude app still works.</p>}
+          {rough ? roughGrid : (
             <Button kind="quiet" className="w-full" onClick={() => setRough(true)}>
               Rough guess instead
             </Button>
@@ -362,6 +466,7 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
       {fill.state === 'failed' && (
         <>
           <Failed why={fill.failed ?? 'error'} onRetry={ai.ready ? send : undefined} />
+          <ClaudeButton main={false} onClick={() => void askClaude()} />
           {roughGrid}
         </>
       )}
@@ -410,7 +515,9 @@ export function FillCardBody({ e, first, onOpen }: { e: Entry; first: boolean; o
   const ready = e.fill?.state === 'ready';
   return (
     <div className="space-y-2">
-      <p className="text-[16px] leading-snug">{ready ? 'The list from your photo is ready to check.' : e.fill?.state === 'sending' ? 'Estimating from your photo …' : 'A photo, not filled in yet.'}</p>
+      <p className="text-[16px] leading-snug">
+        {ready ? 'The list from your photo is ready to check.' : e.fill?.state === 'sending' ? 'Estimating from your photo …' : e.fill?.asked ? 'Sent to the Claude app, waiting for its answer.' : 'A photo, not filled in yet.'}
+      </p>
       <Button big={first} kind={first ? 'primary' : 'solid'} className="w-full" onClick={onOpen}>
         {ready ? 'Check the list' : 'Fill in'}
       </Button>

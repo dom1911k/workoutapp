@@ -89,6 +89,8 @@ export interface Fill {
   proposal?: Proposal;
   /** Why there's no list: shown in plain words, with the rough guess right below. */
   failed?: AiFailure;
+  /** Part B: when it was sent to the Claude app; the paste button waits for the answer. */
+  asked?: number;
 }
 
 /** Why the AI helper gave no list (§6.6: fall back to the rough guess without drama). */

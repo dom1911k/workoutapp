@@ -2,6 +2,7 @@ import { listName } from '../engine/ai';
 import { mealNumbers, roughGuess, type Entry, type Fill, type MealItem, type PlateSize, type ProteinLevel } from '../engine/food';
 import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY, AI_STALE_SENDING_MIN } from '../engine/tuning';
 import { estimateMeal } from './ai';
+import { claudeCleanup, forgetAsk, mealMessage, pastedMeal, rememberAsk, sendToClaude, type Sent } from './claudeApp';
 import { addDays, dayKey } from './day';
 import { db, newId } from './db';
 import { demo } from './demo';
@@ -68,6 +69,37 @@ export async function sendFill(id: string, hints: { plateG?: number; note?: stri
   await saveEntry({ ...now, fill: r.ok ? { ...fill, state: 'ready', proposal: r.proposal } : { ...fill, state: 'failed', failed: r.why } });
 }
 
+/**
+ * Part B: the photo and the request to the Claude app. The entry remembers it was sent, so the
+ * paste button is there when I come back, even if Android closed Rack in between.
+ */
+export async function askFillInClaude(id: string, mealName: string, hints: { plateG?: number; note?: string }): Promise<Sent | undefined> {
+  const e = await entry(id);
+  if (!e?.fill) return undefined;
+  const photo = await getPhoto(e.fill.photoId);
+  if (!photo) return undefined;
+  const plateG = hints.plateG || undefined;
+  const note = hints.note?.trim() || undefined;
+  const text = await mealMessage({ photo: true, plateG, note });
+  const sent = await sendToClaude(text, photo.data);
+  const { failed: _failed, ...fill } = e.fill;
+  await saveEntry({ ...e, fill: { ...fill, state: 'waiting', asked: Date.now(), ...(plateG ? { plateG } : {}), ...(note ? { note } : {}) } });
+  rememberAsk({ kind: 'fill', at: Date.now(), id, mealName });
+  return sent;
+}
+
+/** Claude's pasted answer onto the entry, as the list to check. False if it isn't usable. */
+export async function pasteFill(id: string, pasted: string): Promise<boolean> {
+  const proposal = await pastedMeal(pasted, true);
+  const e = await entry(id);
+  if (!proposal || !e?.fill) return false;
+  const { asked: _asked, failed: _failed, ...fill } = e.fill;
+  await saveEntry({ ...e, fill: { ...fill, state: 'ready', proposal } });
+  forgetAsk();
+  void claudeCleanup();
+  return true;
+}
+
 /** The checked list into the diary. The photo is deleted unless I keep it. */
 export async function finishFill(e: Entry, o: { items: MealItem[]; name?: string; keepPhoto: boolean }): Promise<Entry> {
   const photoId = e.fill?.photoId;
@@ -102,6 +134,8 @@ export async function removePhoto(e: Entry): Promise<void> {
  * sent again. And photos nothing points to any more (their entry was deleted) are removed.
  */
 export async function tidyPhotos(now = Date.now(), today = dayKey(now)): Promise<void> {
+  // The copy shared with the Claude app (Part B) isn't needed after a restart.
+  void claudeCleanup();
   const recent = (await db.foodLog.where('day').aboveOrEqual(addDays(today, -7)).toArray()) as unknown as Entry[];
   for (const e of recent) {
     if (e.fill?.state === 'sending' && now - (e.fill.sentAt ?? 0) > AI_STALE_SENDING_MIN * 60_000) await saveEntry({ ...e, fill: { ...e.fill, state: 'waiting' } });

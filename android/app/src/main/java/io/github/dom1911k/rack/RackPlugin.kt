@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -416,6 +418,67 @@ class RackPlugin : Plugin() {
         JSObject().put("saved", false)
     }
 
+    // ---- Ask in the Claude app (no key: the request goes by hand through my Claude subscription) ----
+
+    private fun claudeOnPhone(): Boolean = try {
+        ctx.packageManager.getPackageInfo(CLAUDE_APP, 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    @PluginMethod
+    fun claudeInstalled(call: PluginCall) = call.resolve(JSObject().put("installed", claudeOnPhone()))
+
+    /**
+     * The request on the clipboard first (it stays there whatever happens next), then Android's
+     * share with the photo and the text together: straight into the Claude app if it's installed
+     * and takes it, otherwise the share menu. The photo is a copy in Rack's private cache; the
+     * next share or the next start deletes it.
+     */
+    @PluginMethod
+    fun shareToClaude(call: PluginCall) = background(call) {
+        val text = call.getString("text") ?: throw IllegalArgumentException("No text")
+        val photo = call.getString("photo")
+        val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clip.setPrimaryClip(ClipData.newPlainText("Request for Claude", text))
+        val dir = File(ctx.cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text)
+        if (photo != null) {
+            val file = File(dir, "meal-${System.currentTimeMillis()}.jpg").apply { writeBytes(Base64.decode(photo, Base64.DEFAULT)) }
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+            send.setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri("Meal photo", uri)
+        } else send.setType("text/plain")
+        val direct = Intent(send).setPackage(CLAUDE_APP)
+        val claude = direct.resolveActivity(ctx.packageManager) != null
+        val go = if (claude) direct else Intent.createChooser(send, "Ask Claude")
+        activity.runOnUiThread { activity.startActivity(go) }
+        JSObject().put("app", if (claude) "claude" else "chooser").put("installed", claude || claudeOnPhone())
+    }
+
+    /** What's on the clipboard, as text: Claude's answer, copied. Android only allows this while Rack is in front. */
+    @PluginMethod
+    fun clipboardText(call: PluginCall) {
+        activity.runOnUiThread {
+            try {
+                val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val item = clip.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+                val text = item?.coerceToText(ctx)?.toString()
+                call.resolve(JSObject().apply { if (text != null) put("text", text) })
+            } catch (e: Exception) {
+                call.resolve(JSObject())
+            }
+        }
+    }
+
+    /** The shared photo copy, gone. */
+    @PluginMethod
+    fun claudeCleanup(call: PluginCall) = background(call) {
+        File(ctx.cacheDir, "share").listFiles()?.forEach { it.delete() }
+        JSObject()
+    }
+
     // ---- Open Food Facts (§6.4) ----
 
     /**
@@ -456,6 +519,9 @@ class RackPlugin : Plugin() {
     }
 
     companion object {
+        /** The Claude app's package on Google Play. */
+        private const val CLAUDE_APP = "com.anthropic.claude"
+
         private var instance: WeakReference<RackPlugin>? = null
 
         /** Tells the app the timer changed (started, +30 s, skipped, rang), if it's running. */

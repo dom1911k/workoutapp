@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Camera } from 'lucide-react';
 import type { Nav } from '../App';
 import { Asking } from '../components/AiSheets';
@@ -14,15 +14,21 @@ import { entriesOn } from '../lib/food';
 import { useLiveQuery } from '../lib/live';
 import { fmtNum } from '../lib/num';
 import { takePhoto } from '../lib/photos';
+import { claudeInstalled } from '../lib/claudeApp';
 import { demo } from '../lib/demo';
 import { isNative } from '../lib/native';
 import { ask as confirm } from '../components/Confirm';
 
 const longDate = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
-/** §6.6 Settings → AI helper: the key, the model, this month's requests and cost, the limit. */
+/**
+ * §6.6 Settings → AI helper. The Claude app first (Part B: my Claude plan, no key, nothing to
+ * pay here); my own API key as the optional extra, with the model, this month's cost and the limit.
+ */
 export function AiSettingsScreen({ nav }: { nav: Nav }) {
   const ai = useAi();
+  const [installed, setInstalled] = useState<boolean>();
+  useEffect(() => void claudeInstalled().then(setInstalled), []);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -47,7 +53,7 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
   };
 
   const remove = async () => {
-    if (!(await confirm({ title: 'Remove the key?', text: 'The AI buttons disappear until you add a key again. Your diary stays as it is.', action: 'Remove', danger: true }))) return;
+    if (!(await confirm({ title: 'Remove the key?', text: 'Rack goes back to asking in the Claude app only. Your diary stays as it is.', action: 'Remove', danger: true }))) return;
     await removeKey();
     toast('Key removed.');
   };
@@ -83,13 +89,24 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
   );
 
   return (
-    <Screen title="AI helper" meta="Settings" onBack={nav.back} subtitle="Optional. Turns a description or a photo of a meal into a list to check, and reads labels the phone can’t.">
-      <Section label="Key" right={ai.key ? ai.hint : undefined}>
+    <Screen title="AI helper" meta="Settings" onBack={nav.back} subtitle="Turns a description or a photo of a meal into a list to check, and reads labels the phone can’t.">
+      <Section label="Claude app">
+        <p className="text-[16px] leading-snug">
+          The main way, with your Claude plan: no key, nothing to pay here. Wherever there’s an AI button, “Ask in the Claude app” copies the request and opens Claude with the photo. Send it there, copy Claude’s whole answer, come back and tap “Paste Claude’s answer”.
+        </p>
+        {isNative ? (
+          installed !== undefined && <Box warn={!installed}>{installed ? 'The Claude app is on this phone.' : 'The Claude app isn’t on this phone yet. Install it from Google Play and sign in.'}</Box>
+        ) : (
+          <p className="text-[15px] leading-snug text-ink-soft">In a browser, Rack copies the request; paste it into Claude at claude.ai.</p>
+        )}
+      </Section>
+
+      <Section label="Your own API key (optional)" right={ai.key ? ai.hint : undefined}>
         {!canKeep ? (
           <p className="text-[16px] leading-snug">The key can only be kept on the phone, in Android’s keystore. Open Rack on the phone to add it.</p>
         ) : ai.key && !replacing ? (
           <>
-            <p className="text-[16px] leading-snug">Saved on this phone, encrypted by Android. It never leaves the phone except to Anthropic, and is never in a backup or export.</p>
+            <p className="text-[16px] leading-snug">Saved on this phone, encrypted by Android. It never leaves the phone except to Anthropic, and is never in a backup or export. Rack asks Claude directly with it; “Ask in the Claude app” is still there.</p>
             <div className="flex gap-2">
               <Button kind="outline" className="flex-1" onClick={() => setReplacing(true)}>
                 Replace
@@ -102,8 +119,8 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
         ) : (
           <>
             {!ai.key && (
-              <p className="text-[16px] leading-snug">
-                Off until you add your own Anthropic API key. Make one at platform.claude.com under API keys, copy it, and paste it here. Without a key, the AI buttons don’t appear; everything else works the same.
+              <p className="text-[15.5px] leading-snug">
+                Paid separately: a Claude plan includes no API credit. With a key, Rack asks Claude directly without switching apps, for about 1 cent a meal. Make one at platform.claude.com under API keys, copy it, and paste it here.
               </p>
             )}
             {keyForm}
@@ -111,27 +128,31 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
         )}
       </Section>
 
-      <Section label="Model">
-        <Seg<AiModel> big options={AI_MODELS.map((m) => ({ value: m, label: AI_MODEL_NAMES[m] }))} value={ai.model} onChange={(m) => void setAiModel(m)} />
-        <p className="text-[15px] leading-snug text-ink-soft">
-          {ai.model === 'claude-sonnet-5-5' ? 'Sonnet: the better guesser, about 1 cent per meal.' : 'Haiku: about 20 times cheaper than Sonnet; less sure with photos.'} The comparison test shows which one is closer for your meals.
-        </p>
-      </Section>
-      <RowButton title="Comparison test" detail="10 weighed meals, both models, which one was closer" onClick={() => nav.open('aiCompare')} />
+      {ai.key && (
+        <>
+          <Section label="Model">
+            <Seg<AiModel> big options={AI_MODELS.map((m) => ({ value: m, label: AI_MODEL_NAMES[m] }))} value={ai.model} onChange={(m) => void setAiModel(m)} />
+            <p className="text-[15px] leading-snug text-ink-soft">
+              {ai.model === 'claude-sonnet-5-5' ? 'Sonnet: the better guesser, about 1 cent per meal.' : 'Haiku: about 20 times cheaper than Sonnet; less sure with photos.'} The comparison test shows which one is closer for your meals.
+            </p>
+          </Section>
+          <RowButton title="Comparison test" detail="10 weighed meals, both models, which one was closer" onClick={() => nav.open('aiCompare')} />
 
-      <Section label="This month">
-        <KV k="Requests">{ai.month.requests}</KV>
-        <KV k="Cost">
-          <span className="font-mono">{fmtUsd(ai.month.usd)}</span> <span className="text-ink-soft">estimated, of your {fmtUsd(ai.limit)} limit</span>
-        </KV>
-        {ai.paused && <Box warn>The limit is reached. The AI buttons are paused until {longDate(ai.backOn)}. Raise the limit below to use them now.</Box>}
-        <NumberField label="Monthly limit" unit="US$" value={ai.limit} onChange={(n) => n !== undefined && void setAiLimit(n)} />
-        <p className="text-[14px] leading-snug text-ink-soft">The cost is worked out from what Anthropic reports for each answer and its price list. platform.claude.com shows the real bill.</p>
-      </Section>
+          <Section label="This month, with the key">
+            <KV k="Requests">{ai.month.requests}</KV>
+            <KV k="Cost">
+              <span className="font-mono">{fmtUsd(ai.month.usd)}</span> <span className="text-ink-soft">estimated, of your {fmtUsd(ai.limit)} limit</span>
+            </KV>
+            {ai.paused && <Box warn>The limit is reached. Requests with the key are paused until {longDate(ai.backOn)}; asking in the Claude app still works. Raise the limit below to use the key now.</Box>}
+            <NumberField label="Monthly limit" unit="US$" value={ai.limit} onChange={(n) => n !== undefined && void setAiLimit(n)} />
+            <p className="text-[14px] leading-snug text-ink-soft">The cost is worked out from what Anthropic reports for each answer and its price list. platform.claude.com shows the real bill. Requests in the Claude app aren’t counted here.</p>
+          </Section>
+        </>
+      )}
 
       <Section label="What is sent">
         <p className="text-[15px] leading-relaxed">
-          To Anthropic, with each request: the description or the photo, the two optional hints, and the names of your saved meals. Nothing else: no weight, no diary, no name. Each request stands alone, with no history. Photos are shrunk first and deleted after the estimate, unless you keep one in your diary.
+          To Claude, with each request: the description or the photo, the two optional hints, and the names of your saved meals. Nothing else: no weight, no diary, no name. Photos are shrunk first; Rack’s copy is deleted once the meal is logged, unless you keep it in your diary. With the key, each request stands alone with no history. In the Claude app, each request is a chat in your Claude history like any other; delete it there if you like.
         </p>
       </Section>
 

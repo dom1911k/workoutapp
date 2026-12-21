@@ -285,7 +285,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
             Type
           </Button>
         </div>
-        {ai?.ready && (
+        {ai && (
           <Button kind="outline" className="w-full" onClick={() => setDescribe(true)}>
             <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Describe it
           </Button>

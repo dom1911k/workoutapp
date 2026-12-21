@@ -9,10 +9,10 @@ import { lightTap } from '../lib/haptics';
 import { addDays, dayKey } from '../lib/day';
 import { FoodFlow } from './FoodFlow';
 import { DescribeSheet, FillSheet, PhotoView } from './AiSheets';
-import { useAi } from '../lib/ai';
 import { isNative } from '../lib/native';
 import { demo } from '../lib/demo';
 import { photoFirst, removePhoto, takePhoto } from '../lib/photos';
+import type { ClaudeAsk } from '../lib/claudeApp';
 import { newId } from '../lib/db';
 import { ask } from './Confirm';
 import { NumberField, Seg, TextField } from './inputs';
@@ -68,15 +68,21 @@ const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
  * yesterday"), a rough guess in one tap, or plain numbers. A meal later today is planned
  * (confirmed with one tap after eating), unless I say it's eaten.
  */
-export function AddSheet({ day, meal: start, onClose, scan }: { day: string; meal: string; onClose: () => void; scan?: boolean }) {
+export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
+  day: string;
+  meal: string;
+  onClose: () => void;
+  scan?: boolean;
+  /** Part B: opened again after Android closed Rack while a request was in the Claude app. */
+  waiting?: Extract<ClaudeAsk, { kind: 'describe' | 'label' }>;
+}) {
   const f = useFoodDay(day);
   const [meal, setMeal] = useState(start);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [flow, setFlow] = useState<'search' | 'scan' | 'describe' | null>(scan ? 'scan' : null);
-  const ai = useAi();
+  const [flow, setFlow] = useState<'search' | 'scan' | 'describe' | 'label' | null>(waiting ? (waiting.kind === 'describe' ? 'describe' : 'label') : scan ? 'scan' : null);
   const [fillId, setFillId] = useState<string | null>(null);
   const [potFor, setPotFor] = useState<SavedMeal | null>(null);
-  const [planned, setPlanned] = useState<boolean | null>(null);
+  const [planned, setPlanned] = useState<boolean | null>(waiting?.planned ?? null);
   const [n, setN] = useState<{ name: string; kcal?: number; protein?: number }>({ name: '' });
   const same = useLiveQuery(async () => {
     const out: { label: string; entries: Entry[] }[] = [];
@@ -131,6 +137,7 @@ export function AddSheet({ day, meal: start, onClose, scan }: { day: string; mea
         meal={meal}
         mealName={name}
         planned={plan}
+        waiting={waiting?.kind === 'describe'}
         onClose={() => setFlow(null)}
         onRough={() => (setFlow(null), setPanel('rough'))}
         onMeal={(m) => (setFlow(null), void logMeal(m))}
@@ -138,7 +145,16 @@ export function AddSheet({ day, meal: start, onClose, scan }: { day: string; mea
       />
     );
   if (flow)
-    return <FoodFlow start={flow} target={{ kind: 'log', day, meal, mealName: name, planned: plan }} onClose={() => setFlow(null)} onFinished={onClose} onMeal={(m) => (setFlow(null), void logMeal(m))} />;
+    return (
+      <FoodFlow
+        start={flow === 'label' ? 'search' : flow}
+        waitingLabel={flow === 'label' && waiting?.kind === 'label' ? { code: waiting.code, start: waiting.start } : undefined}
+        target={{ kind: 'log', day, meal, mealName: name, planned: plan }}
+        onClose={() => setFlow(null)}
+        onFinished={onClose}
+        onMeal={(m) => (setFlow(null), void logMeal(m))}
+      />
+    );
   if (potFor) return <PotSheet m={potFor} onClose={() => setPotFor(null)} onLog={async (share) => {
     const e = await logSaved(potFor, meal, day, { share, planned: plan });
     done(`${e.name} ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
@@ -178,13 +194,11 @@ export function AddSheet({ day, meal: start, onClose, scan }: { day: string; mea
         <Button kind="outline" onClick={() => setFlow('search')}>
           <Search size={18} strokeWidth={1.8} /> Search
         </Button>
-        {ai?.ready && (
-          <Button kind="outline" onClick={() => setFlow('describe')}>
-            <Sparkles size={18} strokeWidth={1.8} /> Describe
-          </Button>
-        )}
+        <Button kind="outline" className={(isNative || demo) && !plan ? '' : 'col-span-2'} onClick={() => setFlow('describe')}>
+          <Sparkles size={18} strokeWidth={1.8} /> Describe
+        </Button>
         {(isNative || demo) && !plan && (
-          <Button kind="outline" className={ai?.ready ? '' : 'col-span-2'} onClick={() => void photo()}>
+          <Button kind="outline" onClick={() => void photo()}>
             <Camera size={18} strokeWidth={1.8} /> Photo
           </Button>
         )}

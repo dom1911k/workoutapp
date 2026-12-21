@@ -156,13 +156,13 @@ export async function monthUsage(day = dayKey()): Promise<{ requests: number; us
 }
 
 export interface AiState {
-  /** A key is saved: without one, the AI buttons don't appear (§6.6). */
+  /** A key is saved. Without one, the AI buttons ask in the Claude app (Part B). */
   key: boolean;
   hint?: string;
   model: AiModel;
   limit: number;
   month: { requests: number; usd: number };
-  /** My monthly limit is reached: the AI buttons pause. */
+  /** My monthly limit is reached: requests with the key pause (the Claude app still works). */
   paused: boolean;
   /** "2027-01-01": when they're back. */
   backOn: string;
@@ -288,7 +288,7 @@ export function failureText(why: AiFailure, backOn?: string): string {
     case 'credit':
       return 'The Anthropic account is out of credit. Top it up in the Anthropic console.';
     case 'limit':
-      return `This month’s AI limit is reached${backOn ? `. The AI buttons are back on ${fmtDay(backOn)}` : ''}.`;
+      return `This month’s limit for your key is reached${backOn ? `. Requests with the key are back on ${fmtDay(backOn)}` : ''}.`;
     case 'busy':
       return 'Anthropic is busy right now. Try again in a minute.';
     case 'cut-off':

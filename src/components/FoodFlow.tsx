@@ -8,7 +8,8 @@ import { checkLabel, readLabel, type LabelReading } from '../engine/label';
 import type { LabelAnswer } from '../engine/ai';
 import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY } from '../engine/tuning';
 import { failureText, readLabelWithAi, useAi } from '../lib/ai';
-import { Asking } from './AiSheets';
+import { Asking, ClaudeButton, ClaudeWait } from './AiSheets';
+import { forgetAsk, labelMessage, pastedLabel, rememberAsk, sendToClaude, type Sent } from '../lib/claudeApp';
 import { search, type Hit, type Prep } from '../engine/search';
 import { blsInfo, searchIndex, type Pick } from '../lib/catalog';
 import { newId } from '../lib/db';
@@ -55,12 +56,17 @@ type Step =
   | { s: 'amount'; food: Food; pair?: Pair; prep?: Prep }
   | { s: 'label'; code: string; why: 'not-found' | 'no-numbers' | 'offline' | 'busy' | 'doubts'; name?: string; food?: Food }
   | { s: 'aiLabel'; since: number }
-  | { s: 'form'; start: Partial<Food>; code?: string; reading?: LabelReading; ai?: LabelAnswer; correcting?: boolean };
+  /** The phone couldn't read the table: Claude can (Part B), or I type it. */
+  | { s: 'unread'; code?: string; start: Partial<Food>; reading: LabelReading; photo: string; failed?: string }
+  | { s: 'claudeLabel'; code?: string; start: Partial<Food>; reading?: LabelReading; photo?: string; sent?: Sent }
+  | { s: 'form'; start: Partial<Food>; code?: string; reading?: LabelReading; ai?: LabelAnswer; byClaudeApp?: boolean; correcting?: boolean };
 
-const TITLE: Record<Step['s'], string> = { search: 'Find a food', scanning: 'Scanning', amount: 'How much?', label: 'Read the label', aiLabel: 'Reading the label', form: 'Values per 100 g' };
+const TITLE: Record<Step['s'], string> = { search: 'Find a food', scanning: 'Scanning', amount: 'How much?', label: 'Read the label', aiLabel: 'Reading the label', unread: 'Read the label', claudeLabel: 'Ask Claude', form: 'Values per 100 g' };
 
-export function FoodFlow({ start, code: scanned, target, onClose, onFinished = onClose, onMeal }: {
+export function FoodFlow({ start, code: scanned, target, onClose, onFinished = onClose, onMeal, waitingLabel }: {
   start: 'search' | 'scan';
+  /** Opened again after Android closed Rack while a label was in the Claude app (Part B). */
+  waitingLabel?: { code?: string; start: Partial<Food> };
   /** A barcode scanned already (the app icon's Scan). */
   code?: string;
   target: FoodTarget;
@@ -71,8 +77,16 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
   /** A saved meal picked from the search. */
   onMeal?: (m: SavedMeal) => void;
 }) {
-  const [step, setStep] = useState<Step>(start === 'scan' ? { s: 'scanning' } : { s: 'search' });
+  const [step, setStep] = useState<Step>(waitingLabel ? { s: 'claudeLabel', ...waitingLabel } : start === 'scan' ? { s: 'scanning' } : { s: 'search' });
   const ai = useAi();
+
+  // Part B: the label photo to the Claude app; the answer comes back by paste.
+  const askClaude = async (o: { code?: string; start: Partial<Food>; reading?: LabelReading; photo?: string }) => {
+    const sent = await sendToClaude(labelMessage(), o.photo);
+    if (target.kind === 'log') rememberAsk({ kind: 'label', at: Date.now(), day: target.day, meal: target.meal, planned: target.planned, code: o.code, start: o.start });
+    setStep({ s: 'claudeLabel', ...o, sent });
+  };
+  const close = () => (forgetAsk(), onClose());
 
   // Scanned items in the meal builder: once its grams are in, the camera is ready for the next.
   const [viaScan, setViaScan] = useState(false);
@@ -125,7 +139,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
   };
 
   return (
-    <Sheet title={step.s === 'amount' ? step.food.name : TITLE[step.s]} onClose={onClose}>
+    <Sheet title={step.s === 'amount' ? step.food.name : TITLE[step.s]} onClose={close}>
       {step.s === 'search' && <SearchPanel onPick={pick} onScan={() => void scan()} onNew={(name) => setStep({ s: 'form', start: { name } })} target={target} onClose={onClose} meals={!!onMeal} />}
       {step.s === 'scanning' && <p className="py-6 text-center font-mono text-[14px] text-ink-soft">Looking it up …</p>}
       {step.s === 'amount' && (
@@ -149,17 +163,20 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
             if (!isNative && !demo) return toast('Label reading works in the app on the phone.');
             const start = { name: step.food?.name ?? step.name ?? '', brand: step.food?.brand, packG: step.food?.packG };
             try {
-              // With an AI key, a copy of the photo comes back too, for a label the phone can't read.
-              const r = isNative ? await Rack.readLabel(ai?.ready ? { withPhoto: true, longSide: AI_PHOTO_LONG_SIDE, quality: AI_PHOTO_QUALITY } : undefined) : { lines: [], photo: 'demo' };
+              // A copy of the photo comes back too, for a label the phone can't read.
+              const r = isNative ? await Rack.readLabel({ withPhoto: true, longSide: AI_PHOTO_LONG_SIDE, quality: AI_PHOTO_QUALITY }) : { lines: [], photo: 'demo' };
               if (r.cancelled || !r.lines) return;
               const reading = readLabel(r.lines);
               // §6.6 foreign labels: when on-device reading fails (a Japanese pack), the AI reads the photo.
+              let failed: string | undefined;
               if (!reading.plausible && r.photo && ai?.ready) {
                 setStep({ s: 'aiLabel', since: Date.now() });
                 const a = await readLabelWithAi(r.photo);
-                if (a.ok) return setStep({ s: 'form', start: { ...start, name: start.name || a.label.name, per100: a.label.per100, packG: start.packG ?? a.label.packG, unit: a.label.unit }, code: step.code, ai: a.label });
-                toast(`${failureText(a.why)} Here is what the phone read.`, 4000);
+                if (a.ok) return setStep({ s: 'form', start: withLabel(start, a.label), code: step.code, ai: a.label });
+                failed = failureText(a.why);
               }
+              // Part B: without a key (or if the request failed), Claude in the Claude app can read it.
+              if (!reading.plausible && r.photo) return setStep({ s: 'unread', code: step.code, start, reading, photo: r.photo, failed });
               setStep({ s: 'form', start: { ...start, per100: reading.values }, code: step.code, reading });
             } catch (e) {
               toast((e as Error).message, 4000);
@@ -171,6 +188,33 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
         />
       )}
       {step.s === 'aiLabel' && <Asking model={ai?.model} since={step.since} />}
+      {step.s === 'unread' && (
+        <div className="space-y-3">
+          {step.failed && <Box warn>{step.failed}</Box>}
+          <p className="text-[16px] leading-snug">
+            The phone couldn’t read all of this label{step.reading.values.kcal !== undefined ? ` (it found ${fmtNum(step.reading.values.kcal)} kcal)` : ''}. Claude can read the photo, in any language.
+          </p>
+          <ClaudeButton main big onClick={() => void askClaude({ code: step.code, start: step.start, reading: step.reading, photo: step.photo })} />
+          <Button kind="outline" className="w-full" onClick={() => setStep({ s: 'form', start: { ...step.start, per100: step.reading.values }, code: step.code, reading: step.reading })}>
+            Type the values
+          </Button>
+        </div>
+      )}
+      {step.s === 'claudeLabel' && (
+        <ClaudeWait
+          sent={step.sent}
+          roughLabel="Type the values"
+          onRough={() => (forgetAsk(), setStep({ s: 'form', start: { ...step.start, per100: { ...step.start.per100, ...step.reading?.values } }, code: step.code, reading: step.reading }))}
+          onAgain={() => void askClaude(step)}
+          onPaste={async (text) => {
+            const label = pastedLabel(text);
+            if (!label) return false;
+            forgetAsk();
+            setStep({ s: 'form', start: withLabel(step.start, label), code: step.code, ai: label, byClaudeApp: true });
+            return true;
+          }}
+        />
+      )}
       {step.s === 'form' && (
         <FoodForm
           step={step}
@@ -435,6 +479,9 @@ const WHY: Record<string, string> = {
   doubts: 'The values from Open Food Facts look wrong:',
 };
 
+/** The values Claude read, over what was there (the scanned name and pack size win). */
+const withLabel = (start: Partial<Food>, l: LabelAnswer): Partial<Food> => ({ ...start, name: start.name || l.name, per100: l.per100, packG: start.packG ?? l.packG, unit: l.unit });
+
 function LabelPanel({ step, aiReady, onRead, onType, onUseAnyway, onScanAgain }: { step: Extract<Step, { s: 'label' }>; aiReady?: boolean; onRead: () => void; onType: () => void; onUseAnyway: () => void; onScanAgain: () => void }) {
   return (
     <>
@@ -443,7 +490,7 @@ function LabelPanel({ step, aiReady, onRead, onType, onUseAnyway, onScanAgain }:
       </p>
       {step.why === 'doubts' && step.food?.doubts && <Box warn>{step.food.doubts.join(' ')}</Box>}
       <p className="text-[15px] leading-snug text-ink-soft">
-        Photograph the nutrition table and the phone reads it, offline.{aiReady ? ' If it can’t (a Japanese pack, say), the AI helper reads the photo.' : ''} It’s saved under this barcode, so next time the scan just works.
+        Photograph the nutrition table and the phone reads it, offline. If it can’t (a Japanese pack, say), {aiReady ? 'the AI helper' : 'Claude'} reads the photo. It’s saved under this barcode, so next time the scan just works.
       </p>
       <Button big className="w-full" onClick={onRead}>
         Read the label
@@ -487,7 +534,7 @@ function FoodForm({ step, onSaved, onBack }: { step: Extract<Step, { s: 'form' }
       )}
       {step.ai && (
         <Box>
-          Read by the AI helper{step.ai.notes.length ? `: ${step.ai.notes.join(' ')}` : '.'} Check each number against the pack before saving.
+          Read by {step.byClaudeApp ? 'Claude' : 'the AI helper'}{step.ai.notes.length ? `: ${step.ai.notes.join(' ')}` : '.'} Check each number against the pack before saving.
         </Box>
       )}
       <TextField label="Name" placeholder="Kimchi, Protein bar …" value={f.name} onChange={(name) => setF({ ...f, name })} />

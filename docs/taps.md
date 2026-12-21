@@ -1,6 +1,6 @@
 # Tap budgets (§10.3), counted
 
-Made by `npm run taps` (also part of `npm run screens`) with made-up data in the browser at Pixel 9 size. Each action is done the way I’d do it, counting every tap from the moment the app is open, and the database is checked afterwards to make sure it really happened. Typing and the camera itself aren’t taps.
+Made by `npm run taps` (also part of `npm run screens`) with made-up data in the browser at Pixel 9 size. Each action is done the way I’d do it, counting every tap from the moment the app is open, and the database is checked afterwards to make sure it really happened. Typing and the camera itself aren’t taps. For the Claude app, sending in Claude and switching back aren’t counted either (the budget says so).
 
 | Action | Budget | Counted | Within? | Taps | Note |
 |---|---|---|---|---|---|
@@ -12,3 +12,5 @@ Made by `npm run taps` (also part of `npm run screens`) with made-up data in the
 | Set done as planned | 1 | 1 | yes | Done as planned | counted from the workout screen |
 | Rough guess | 4 | 3 | yes | Add dinner → Rough guess → ~650 |  |
 | Describe it (AI helper) | – | 5 | – | Eat → Add to Dinner → Describe → Make the list → Log it | plus typing the description |
+| Photo of a meal, in the Claude app | 6 + sending in Claude | 2 | yes | Ask in the Claude app → Paste Claude’s answer | from the photo taken to the list on screen (before it: Eat → Add to → Photo) |
+| Describe it, in the Claude app | – | 6 | – | Eat → Add to Between meals → Describe → Ask in the Claude app → Paste Claude’s answer → Log it | plus typing, and sending in Claude |

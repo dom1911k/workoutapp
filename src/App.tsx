@@ -40,6 +40,9 @@ import { ensurePhases } from './lib/phases';
 import { ensureGoals } from './lib/goals';
 import { updateLearned } from './lib/review';
 import { tidyPhotos } from './lib/photos';
+import { forgetAsk, waitingAsk } from './lib/claudeApp';
+import { AddSheet } from './components/FoodSheets';
+import { FillSheet } from './components/AiSheets';
 
 export type Tab = 'today' | 'train' | 'eat' | 'progress';
 export type Page =
@@ -100,6 +103,18 @@ const TABS: { id: Tab; label: string }[] = [
 
 // Where each screen was scrolled to, so coming back from a page lands in the same spot.
 const scrolls = new Map<string, number>();
+
+/**
+ * Part B: if Android closed Rack while a request was in the Claude app, its screen with the
+ * paste button opens again at the next start (within CLAUDE_APP_WAIT_MIN).
+ */
+function ClaudeResume() {
+  const [a, setA] = useState(() => waitingAsk());
+  if (!a) return null;
+  const done = () => (forgetAsk(), setA(undefined));
+  if (a.kind === 'fill') return <FillSheet id={a.id} mealName={a.mealName} onClose={done} />;
+  return <AddSheet day={a.day} meal={a.meal} waiting={a} onClose={done} />;
+}
 
 export function App() {
   const [tab, setTab] = useState<Tab>('today');
@@ -253,6 +268,7 @@ export function App() {
           {content}
         </ErrorBoundary>
       </main>
+      <ClaudeResume />
       <Toasts />
       <ConfirmHost />
       {page !== 'workout' && <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-bg">

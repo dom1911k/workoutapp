@@ -525,3 +525,10 @@ export const AI_RANGE_PCT = 0.25;
 export const AI_COMPARE = { meals: 10, sameWithinPct: 5 } as const;
 /** A request still marked "sending" this long after it started was cut off (the app was closed). */
 export const AI_STALE_SENDING_MIN = 2;
+
+/**
+ * Part B "Ask in the Claude app" (added 21 December 2026): a request sent to the Claude app waits
+ * for its answer this long. If Android closed Rack meanwhile, the screen with the paste button
+ * opens again on the next start within this time. A photo entry waits in the diary regardless.
+ */
+export const CLAUDE_APP_WAIT_MIN = 120;

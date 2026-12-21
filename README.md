@@ -16,7 +16,7 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 1b | First eating and weighing | done |
 | 2 | Eat | done |
 | 3 | Steer | done |
-| 4 | AI helper | this build |
+| 4 | AI helper (plus “Ask in the Claude app”) | this build |
 | 5 | Look back | |
 
 ## Install on the phone
@@ -25,8 +25,10 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 2. Tap `Rack-v….apk`, open the download and tap **Install**. Android asks once to allow installs
    from your browser.
 
-The AI helper is optional: **Settings → AI helper**, paste an API key from
-platform.claude.com. The key stays on the phone, encrypted by Android.
+The AI helper works through the Claude app (install it and sign in): each AI button has
+**Ask in the Claude app**, and the answer comes back with **Paste Claude’s answer**. An API key
+from platform.claude.com is an optional extra (**Settings → AI helper**), paid separately; it
+stays on the phone, encrypted by Android.
 
 After that, updates come from inside the app: a quiet card on **Today** when a new version
 exists, or **Settings → App updates → Check**. Android asks once more, this time to allow Rack to
