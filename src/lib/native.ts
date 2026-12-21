@@ -115,6 +115,8 @@ export interface RackPlugin {
   shareToClaude(o: { text: string; photo?: string }): Promise<{ app: 'claude' | 'chooser'; installed: boolean }>;
   claudeInstalled(): Promise<{ installed: boolean }>;
   clipboardText(): Promise<{ text?: string }>;
+  /** §11 the summary for Claude onto the clipboard. */
+  copyText(o: { text: string; label?: string }): Promise<{ copied: boolean }>;
   claudeCleanup(): Promise<void>;
 
   /** Meal reminders (§6.1): Android schedules them and keeps the answers until Rack opens. */

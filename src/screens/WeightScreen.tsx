@@ -25,6 +25,10 @@ export const RANGES: { value: Range; label: string }[] = [
   { value: 0, label: 'All' },
 ];
 
+/** The first day a chart shows. */
+export const rangeFrom = (range: Range, phaseStart: string | undefined, today: string) =>
+  range === 'phase' ? (phaseStart ?? addDays(today, -90)) : range ? addDays(today, -range) : '0000';
+
 /** The weight chart with its range chips, and the current phase's expected band behind it (§7). */
 export function WeightChart({ range }: { range: Range }) {
   const w = useWeight();
@@ -33,7 +37,7 @@ export function WeightChart({ range }: { range: Range }) {
   const today = dayKey();
   const phase = st.now?.phase;
   const phaseFrom = phase?.start;
-  const from = range === 'phase' ? (phaseFrom ?? addDays(today, -90)) : range ? addDays(today, -range) : '0000';
+  const from = rangeFrom(range, phaseFrom, today);
   const pts = w.pts.filter((p) => p.day >= from);
   if (pts.length < 2)
     return <p className="text-[15px] text-ink-soft">{range === 'phase' ? 'Too few weigh-ins in this phase for a line yet. 3 M shows more.' : 'No weigh-ins in this range.'}</p>;

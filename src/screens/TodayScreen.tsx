@@ -29,6 +29,8 @@ import { ReachedBody } from './GoalsScreen';
 import { CameraBody, FillCardBody, FillSheet, fillWord, RangeBody } from '../components/AiSheets';
 import { dayRange } from '../engine/ai';
 import type { Entry } from '../engine/food';
+import { closeNoteCard, noteCardNow } from '../lib/lookback';
+import { NoteBody, noteTitle } from './LookBackScreens';
 
 const SHORT_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -65,11 +67,12 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
   const low = useTooLittle(f?.anchors);
   const s = useLiveQuery(() => todaySteer(fixed ?? Date.now()), [today, fixed]);
   const reached = useLiveQuery(async () => (await reachedGoal(today)) ?? null, [today]);
+  const note = useLiveQuery(async () => (await noteCardNow(today)) ?? null, [today]);
   const [add, setAdd] = useState<string | null>(null);
   const [scan, setScan] = useState<string | null>(null);
   const [fillId, setFillId] = useState<string | null>(null);
   // Right after the day turns, the overview can still be yesterday's for a moment.
-  if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || reached === undefined) return <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
+  if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || reached === undefined || note === undefined) return <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
   if (!o) return null;
 
   const hour = new Date(now).getHours() + (afterMidnight(now) ? 24 : 0);
@@ -275,6 +278,15 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
           {c.body(i === 0)}
         </Section>
       ))}
+      {note && (
+        // §9: one of my own notes, as I wrote it. Not one of the 3 cards, and no comment from the app.
+        <Section label="Your note" right={noteTitle(note, today)}>
+          <NoteBody n={note} />
+          <Button kind="quiet" className="w-full" onClick={() => void closeNoteCard()}>
+            Close
+          </Button>
+        </Section>
+      )}
       {done.length > 0 && (
         <Section label="Done">
           <ul className="space-y-1">

@@ -17,7 +17,7 @@ import { isNative, Rack } from './native';
 
 export type Sent = { app: 'claude' | 'chooser' | 'copied'; installed?: boolean };
 
-type DemoWindow = { rackDemoSent?: { text: string; photo?: boolean }; rackDemoClip?: string };
+type DemoWindow = { rackDemoSent?: { text: string; photo?: boolean }; rackDemoClip?: string; rackDemoCopied?: string };
 const demoWin = () => window as unknown as DemoWindow;
 
 /** The request onto the clipboard and into the Claude app (on the phone), or only the clipboard. */
@@ -31,6 +31,18 @@ export async function sendToClaude(text: string, photo?: string): Promise<Sent> 
     // The browser said no: the request is shown on screen to copy by hand.
   }
   return { app: 'copied' };
+}
+
+/** §11 text onto the clipboard, to paste into a chat. False if that didn't work. */
+export async function copyText(text: string, label = 'Rack'): Promise<boolean> {
+  try {
+    if (isNative) return (await Rack.copyText({ text, label })).copied;
+    if (demo) return (demoWin().rackDemoCopied = text), true;
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** What's on the clipboard; undefined if it's empty or Rack isn't allowed to read it. */

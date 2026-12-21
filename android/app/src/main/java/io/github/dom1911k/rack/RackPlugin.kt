@@ -492,6 +492,15 @@ class RackPlugin : Plugin() {
         JSObject().put("app", if (claude) "claude" else "chooser").put("installed", claude || claudeOnPhone())
     }
 
+    /** §11 "Copy summary for Claude": the text onto the clipboard, nothing else. */
+    @PluginMethod
+    fun copyText(call: PluginCall) = background(call) {
+        val text = call.getString("text") ?: throw IllegalArgumentException("No text")
+        val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clip.setPrimaryClip(ClipData.newPlainText(call.getString("label") ?: "Rack", text))
+        JSObject().put("copied", true)
+    }
+
     /** What's on the clipboard, as text: Claude's answer, copied. Android only allows this while Rack is in front. */
     @PluginMethod
     fun clipboardText(call: PluginCall) {

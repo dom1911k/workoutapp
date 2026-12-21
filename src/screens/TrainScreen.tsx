@@ -114,7 +114,7 @@ export function TrainScreen({ nav }: { nav: Nav }) {
         />
         <RowButton title="History" detail={o.done.length ? `${o.done.length} session${o.done.length > 1 ? 's' : ''}, log or correct past ones` : 'Log a session you did without the app'} onClick={() => nav.open('history')} />
         <RowButton title="Exercises" detail="What you like, set-up notes, your own" onClick={() => nav.open('exercises')} />
-        <RowButton title="Earlier records" detail="Your best times from before" onClick={() => nav.open('records')} />
+        <RowButton title="My best times" detail="Bests, earlier records, what worked then" onClick={() => nav.open('best')} />
         <RowButton title="Programme and days" detail={`${o.programme.name}, ${o.settings.days.length || 'no'} preferred days`} onClick={() => nav.open('trainingSettings')} />
       </div>
     </Screen>

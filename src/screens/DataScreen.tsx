@@ -5,8 +5,11 @@ import { ask } from '../components/Confirm';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, Screen, Section } from '../components/ui';
 import { backupNow, outsideCopyText, whenText } from '../lib/autoBackup';
-import { backupFileName, exportAll, importAll, parseBackup, rowCount } from '../lib/backup';
-import { db, TABLES } from '../lib/db';
+import { BACKUP_PHOTOS, backupFileName, exportAll, importAll, parseBackup, rowCount } from '../lib/backup';
+import { Seg } from '../components/inputs';
+import { useLiveQuery } from '../lib/live';
+import { photoSize } from '../lib/lookback';
+import { db, getMeta, setMeta, TABLES } from '../lib/db';
 import { dayKey } from '../lib/day';
 import { isNative, Rack, type BackupInfo } from '../lib/native';
 import { currentVersion } from '../lib/update';
@@ -170,6 +173,34 @@ export function DataScreen({ nav }: { nav: Nav }) {
           <FileUp size={18} strokeWidth={1.8} /> Choose a backup file…
         </Button>
       </Section>
+      <PhotosInBackups />
     </Screen>
+  );
+}
+
+/**
+ * §11 "Photos are only included if I switch that on": progress photos, photos on my notes and
+ * meal photos kept in the diary. Off by default; every backup gets bigger by their size.
+ */
+function PhotosInBackups() {
+  const d = useLiveQuery(async () => ({ on: await getMeta<boolean>(BACKUP_PHOTOS, false), size: await photoSize() }), []);
+  if (!d) return null;
+  return (
+    <Section n="04" label="Photos in backups">
+      <p className="text-[16px] leading-relaxed text-ink-soft">
+        Progress photos, photos on your notes and meal photos you kept. Off: they exist only in Rack on this phone, and are lost with it.
+      </p>
+      <Seg
+        options={[
+          { value: 0, label: 'Off' },
+          { value: 1, label: 'In backups' },
+        ]}
+        value={d.on ? 1 : 0}
+        onChange={(v) => void setMeta(BACKUP_PHOTOS, v === 1)}
+      />
+      <p className="text-[14.5px] text-ink-soft">
+        {d.size.count ? `${d.size.count} ${d.size.count === 1 ? 'photo' : 'photos'} now, about ${d.size.mb < 0.1 ? 0.1 : d.size.mb} MB in each backup when on.` : 'No photos in Rack yet.'}
+      </p>
+    </Section>
   );
 }

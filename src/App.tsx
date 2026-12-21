@@ -34,6 +34,8 @@ import { PhaseScreen, WelcomeScreen } from './screens/PhaseScreen';
 import { ReviewScreen, ReviewSettingsScreen } from './screens/ReviewScreen';
 import { GoalScreen, GoalsScreen } from './screens/GoalsScreen';
 import { AiSettingsScreen, CompareScreen } from './screens/AiScreens';
+import { BestScreen, MeasureScreen } from './screens/LookBackScreens';
+import { noteMoment } from './lib/lookback';
 import { startReminders } from './lib/reminders';
 import { startShortcuts } from './lib/shortcuts';
 import { ensurePhases } from './lib/phases';
@@ -77,7 +79,9 @@ export type Page =
   | 'goals'
   | 'goal'
   | 'aiSettings'
-  | 'aiCompare';
+  | 'aiCompare'
+  | 'best'
+  | 'measurements';
 
 type Params = Record<string, string>;
 interface Entry {
@@ -130,9 +134,13 @@ export function App() {
     // Stage 3: the Re-entry and eating mode from the settings become phases, once; then goals.
     // The learned burn is worked out once a week (§7); opening the app is enough to keep it fresh.
     void ensurePhases().then(() => ensureGoals()).then(() => updateLearned());
+    // §9 after a quiet week or a longer gap, one of my notes from when it went well, on Today.
+    void noteMoment().catch(() => undefined);
     // §6.6 a photo estimate cut off when the app closed can be sent again; stray photos go.
     void tidyPhotos().catch(() => undefined);
-    const stops = [startAutoBackup(), startReminders()];
+    // Brought back from the background on another day: the note check runs then too.
+    const resumed = CapApp.addListener('appStateChange', ({ isActive }) => void (isActive && noteMoment().catch(() => undefined)));
+    const stops = [startAutoBackup(), startReminders(), () => void resumed.then((h) => h.remove())];
     return () => stops.forEach((s) => s());
   }, []);
 
@@ -249,6 +257,8 @@ export function App() {
   else if (page === 'goal') content = <GoalScreen nav={nav} id={p.id} kind={p.kind} />;
   else if (page === 'aiSettings') content = <AiSettingsScreen nav={nav} />;
   else if (page === 'aiCompare') content = <CompareScreen nav={nav} />;
+  else if (page === 'best') content = <BestScreen nav={nav} />;
+  else if (page === 'measurements') content = <MeasureScreen nav={nav} />;
   else if (tab === 'today') content = <TodayScreen nav={nav} />;
   else if (tab === 'train') content = <TrainScreen nav={nav} />;
   else if (tab === 'eat') content = <EatScreen nav={nav} />;
