@@ -18,7 +18,9 @@ export interface Best {
   old?: PastRecord;
 }
 
-const better = (a: Best | undefined, b: Best) => !a || b.max > a.max + 0.01;
+// On a tie the set with more reps actually done wins: less of it is estimated. The same set then
+// shows everywhere, whatever order the history comes in.
+const better = (a: Best | undefined, b: Best) => !a || b.max > a.max + 0.01 || (b.max > a.max - 0.01 && b.reps > a.reps);
 
 function bestIn(history: ExerciseHistory[]): Best | undefined {
   let best: Best | undefined;

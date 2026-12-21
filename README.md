@@ -16,8 +16,8 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 1b | First eating and weighing | done |
 | 2 | Eat | done |
 | 3 | Steer | done |
-| 4 | AI helper (plus “Ask in the Claude app”) | this build |
-| 5 | Look back | |
+| 4 | AI helper (plus “Ask in the Claude app”) | done |
+| 5 | Look back | this build |
 
 ## Install on the phone
 

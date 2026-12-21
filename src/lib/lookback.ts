@@ -2,6 +2,7 @@ import { mondayOf, nextIn, noteToShow, summaryText, type SummaryInput } from '..
 import { expectedWords, pauseOn, PHASE_NAMES, planned, type Pause } from '../engine/phases';
 import { programme } from '../engine/programme';
 import { bestOf, bestRecord } from '../engine/strength';
+import { bests } from '../engine/records';
 import { SUMMARY } from '../engine/tuning';
 import { trend } from '../engine/weight';
 import { addDays, dayKey, daysBetween } from './day';
@@ -240,11 +241,8 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
       ids.map(async (id) => {
         const e = await exerciseById(id);
         const mine = history.filter((h) => h.exerciseId === id);
-        let top: { w: number; r: number; m: number } | undefined;
-        for (const h of mine) for (const s of h.sets) if (s.kind !== 'warmup' && s.weight !== undefined) {
-          const m = bestOf([s]) ?? 0;
-          if (!top || m > top.m) top = { w: s.weight, r: s.reps, m };
-        }
+        // The best set in these weeks, picked exactly as My best times picks it.
+        const top = bests(mine, []).sinceReturn;
         return {
           main: !!e?.main,
           name: e?.name ?? id,
@@ -252,7 +250,7 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
             const xs = mine.filter((h) => h.day >= f && h.day <= addDays(f, 6)).map((h) => bestOf(h.sets) ?? 0).filter((x) => x > 0);
             return xs.length ? Math.max(...xs) : undefined;
           }),
-          heaviest: top ? `${String(top.w).replace(/\.0$/, '')} × ${top.r}` : undefined,
+          heaviest: top ? `${String(top.weight).replace(/\.0$/, '')} × ${top.reps}` : undefined,
           oldBest: bestRecord(await pastRecords(id)),
         };
       }),

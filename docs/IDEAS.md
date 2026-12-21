@@ -32,3 +32,7 @@ plain use after Stage 5 (spec, section 13). Each one gets a line on what it woul
     its running costs and upkeep.
   - Do it after Stage 5, when the app has stopped changing shape: syncing is much easier to get
     right when the data doesn't keep growing new kinds of entries.
+- **Measurements due, on Today** (left out in Stage 5). Progress says when the waist or photos
+  are due; a card on Today would compete with the three that matter each day.
+- **Summary for a whole phase** (left out in Stage 5). The summary for Claude always covers the
+  last 4 weeks; at the end of a phase, the whole phase could be more useful.

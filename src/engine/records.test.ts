@@ -42,6 +42,11 @@ describe('records (§5.5, §9)', () => {
     const b = bests([{ ...h('2027-01-04', 80, 9, 5), exerciseId: 'deadlift' }, { ...h('2027-01-11', 85, 6, 3), exerciseId: 'deadlift' }], []);
     expect(b.sinceReturn).toMatchObject({ weight: 80, reps: 9 });
     expect(b.sinceReturn?.max).toBeCloseTo(112);
+    // 80 × 12 done also comes to 112: on a tie the set with more reps done shows, in any order.
+    const x = { ...h('2027-01-04', 80, 9, 5), exerciseId: 'deadlift' };
+    const y = { ...h('2027-01-11', 80, 12, 0), exerciseId: 'deadlift' };
+    expect(bests([x, y], []).sinceReturn?.reps).toBe(12);
+    expect(bests([y, x], []).sinceReturn?.reps).toBe(12);
     // An unasked set borrows the answer of a later, at least as hard set, as in the trend.
     const r = recordsIn([{ kind: 'heavy', weight: 60, reps: 6 }, { kind: 'heavy', weight: 60, reps: 6, reserve: 3 }], [h('2027-01-04', 60, 6, 1)], []);
     expect(r?.kind).toBe('since-return');

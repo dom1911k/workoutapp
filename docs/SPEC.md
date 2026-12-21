@@ -131,6 +131,7 @@ The bench pattern comes up twice a week because getting my bench back matters to
 - First guess for a set of 8, as a share of my old best estimated 1-rep max: 65% if I last trained under 4 weeks ago, 60% at 4–8 weeks, 50% beyond that. Without a record: start with the empty bar or lightest dumbbell.
 - In week 1 each main lift gets a **calibration**: build up in small steps, stop at about 8 reps with 3–4 left in reserve. The app works out my current level from that.
 - Estimated 1-rep max = weight × (1 + (reps + reps in reserve) / 30). Only use sets where reps + reserve is 12 or less. My "current level" for a lift is the average of the best set from the last 3 times I did it.
+  - Settled 21 December 2026: when a "5+" answer would take a set past 12, it counts as exactly 12 instead of being dropped (still the careful side). A set without an answer takes the smallest answer of a later set with at least the same weight and reps. Records (§9) use the same rule, so a best and the chart never disagree.
 
 ### 5.4 Progression
 
@@ -355,6 +356,7 @@ Abroad I can't weigh or look up most things, and I don't want to spend a holiday
   - Move halfway towards the new value, by at most 150 kcal per week.
   - It's shown in Progress. It only reaches my calorie target through the weekly review.
 - **Optional:** waist every 2 weeks, and front/side photos once a month. Photos stay in the app's private storage and never appear in the gallery.
+  - As built (Stage 5): in Progress, which also says when the next one is due; nothing on Today. The waist is also a goal type (§3).
 
 ---
 
@@ -397,6 +399,7 @@ This is the part that connects me to what I've already achieved. Make it feel li
 - **The way back:** for each main lift, then, at my return, now. One quiet line chart with my old best as a dashed line. Also as "Bench: 82% of your best, from 71% in January".
 - **Two kinds of bests:** all-time and **since my return**, so progress shows from the first weeks.
 - **At the right moment:** after a week with under 2 sessions, or when I open the app after a longer gap, show **one** of my own notes from when it went well. Maximum once a week, dismissible, and no comment from the app.
+  - Settled 21 December 2026: the week counts only if it was after my return and at most 3 of its days were paused. A longer gap is 7 days without opening the app. The note stays on Today for up to 7 days or until I close it, below the cards, and doesn't count towards the 3. The note shown least recently comes first; among equals, the oldest.
 
 ---
 
@@ -493,6 +496,7 @@ Use Dexie (IndexedDB) with versioned migrations. Suggested tables; improve them 
 - Ask Android to keep the app's storage permanently, so the system never clears it on its own.
 - Answers tapped in a notification are stored natively first and taken over when the app opens, so nothing gets lost while it's closed.
 - **"Copy summary for Claude" button:** the last 4 weeks as compact text (phase, goals, sessions, lifts, weight trend, food averages, reviews), so I can paste it into a chat and think it through.
+  - Settled 21 December 2026: the last 4 full weeks, Monday to Sunday, plus this week from its 3rd day (a Monday alone says nothing). It's in Progress.
 - **Privacy:** the repo has to be public for the in-app updater. Never commit anything personal: no weight, records, photos, exports, API key or screenshots with my data. All of that exists only on my phone and in my backups.
 
 ---
