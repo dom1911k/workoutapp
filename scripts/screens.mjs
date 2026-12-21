@@ -1,7 +1,7 @@
 // Screenshots at Pixel 9 size (412 × 915), light and dark, with made-up data: every screen of the
 // app plus each mock-up. Written to .cache/screens/ (never committed). Run: npm run screens
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
@@ -75,6 +75,46 @@ async function seed(page) {
   }
   // Stage 2: food database, scanned packs, a pot, Cut, and each day's targets.
   await page.evaluate(() => window.rackDemo.eatSetup('2026-12-02', '2026-12-16'));
+}
+
+/** Stage 5: 11 weeks since the return, for looking back. */
+async function seed5(page) {
+  await page.clock.setFixedTime(at('2026-10-05', '07:30'));
+  await page.goto(url);
+  await page.waitForFunction(() => window.rackDemo);
+  await page.evaluate(() => window.rackDemo.setup('2026-10-05'));
+  const day = (d) => new Date(Date.UTC(2026, 9, 5 + d)).toISOString().slice(0, 10);
+  const away = (d) => d >= '2026-11-23' && d < '2026-11-30';
+  // Weight: down about 0.35 kg a week from the Cut on, with a day-to-day wobble.
+  for (let k = 0; k < 77; k++) {
+    const d = day(k);
+    if (away(d) || k % 7 === 5) continue;
+    const kg = 88.6 - Math.max(0, k - 21) * 0.055 - Math.min(k, 21) * 0.01 + [0.3, -0.2, 0.1, -0.3, 0.4, -0.1][k % 6];
+    await page.evaluate(([d, kg]) => window.rackDemo.weigh(d, kg), [d, Math.round(kg * 10) / 10]);
+  }
+  await page.evaluate(() => window.rackDemo.cut('2026-10-26'));
+  const queue = await page.evaluate(() => window.rackDemo.queue());
+  let q = 0;
+  for (let k = 0; k < 77; k++) {
+    const d = day(k);
+    const wd = k % 7; // 0 = Monday
+    if (away(d)) continue;
+    // Mon, Tue, Thu, Fri; the week of 14 Dec only Tuesday.
+    if (d >= '2026-12-14' ? d !== '2026-12-15' : ![0, 1, 3, 4].includes(wd)) continue;
+    await page.clock.setFixedTime(at(d, '18:40'));
+    await page.evaluate((t) => window.rackDemo.session(t), queue[q++ % queue.length]);
+  }
+  for (let k = 49; k < 77; k++) {
+    const d = day(k);
+    if (away(d)) continue;
+    await page.evaluate(([d, o]) => window.rackDemo.food(d, o), [d, { lunch: ['wrap', 'rough', 'wrap', 'skipped'][k % 4], snack: k % 3 === 0, dinner: true }]);
+  }
+  await page.clock.setFixedTime(at('2026-11-23', '08:00'));
+  await page.evaluate(() => window.rackDemo.vacation('2026-11-23', '2026-11-30'));
+  await page.clock.setFixedTime(at('2026-11-30', '08:00'));
+  await page.evaluate(() => window.rackDemo.back('2026-11-30'));
+  await page.evaluate(() => window.rackDemo.eatSetup('2026-10-05', '2026-12-20', { catalog: false }));
+  await page.evaluate(() => window.rackDemo.lookBack());
 }
 
 /** Closes every open sheet. */
@@ -568,6 +608,62 @@ try {
     await tap(page, /^Settings$/);
     await tap(page, /^AI helper/);
     await shots(page, 'claude-settings', scheme, 2);
+    await ctx.close();
+  }
+
+  // ---- Stage 5: looking back, after 11 weeks: return 5 Oct, Cut from 26 Oct, a week away, a quiet week ----
+  for (const scheme of ONLY && ONLY !== '5' ? [] : ['light', 'dark']) {
+    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+    await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+    const page = await ctx.newPage();
+    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+    await seed5(page);
+    console.log(`Stage 5 (${scheme}): made-up data ready`);
+    await page.clock.setFixedTime(at('2026-12-21', '09:10'));
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await page.waitForTimeout(600);
+    // A quiet week before: one of my notes on Today.
+    await shots(page, 'look-today-note', scheme, 3);
+    await tap(page, /^Progress$/);
+    await shots(page, 'look-progress', scheme, 6);
+    // The summary for Claude, copied.
+    await tap(page, /^Copy summary for Claude$/);
+    await page.waitForTimeout(400);
+    if (scheme === 'light') writeFileSync(`${out}/summary.txt`, await page.evaluate(() => window.rackDemoCopied ?? ''));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${out}/app-look-summary-${scheme}.png` });
+    if (!order.includes('look-summary')) order.push('look-summary');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await tap(page, /^My best times$/);
+    await shots(page, 'look-best', scheme, 4);
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.waitForTimeout(300);
+    await shots(page, 'look-note-sheet', scheme, 1);
+    await closeSheets(page);
+    await page.goBack?.();
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await tap(page, /^Progress$/);
+    await tap(page, /^All measurements$/);
+    await shots(page, 'look-measurements', scheme, 3);
+    await tap(page, /^Add photos$/);
+    await shots(page, 'look-photos-sheet', scheme, 1);
+    await closeSheets(page);
+    await tap(page, /^Add waist$/);
+    await shots(page, 'look-waist-sheet', scheme, 1);
+    await closeSheets(page);
+    // Settings → Data: photos in backups.
+    await page.goto(url);
+    await page.waitForSelector('main h1');
+    await page.getByRole('button', { name: 'Settings' }).first().click();
+    await page.waitForTimeout(300);
+    await tap(page, /^Data and backup|^Data/);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${out}/app-look-data-${scheme}.png` });
+    if (!order.includes('look-data')) order.push('look-data');
     await ctx.close();
   }
 

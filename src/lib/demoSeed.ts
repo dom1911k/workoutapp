@@ -12,7 +12,7 @@ import { addDays } from './day';
 import { bodyNow } from './targets';
 import { current, finishSession, logSet, planSession, setsOf, startSession, type SessionRow } from './session';
 import { defaultSettings, saveGym, saveProfile, saveSettings } from './training';
-import { allPhases, changePhase, planOf, startPause, startPhases } from './phases';
+import { allPhases, changePhase, endPause, planOf, startPause, startPhases } from './phases';
 import { ensureGoals } from './goals';
 import { targetsFor as phaseTargets } from './targets';
 
@@ -215,6 +215,8 @@ export async function cut(day: string) {
 }
 
 export const vacation = (from: string, until: string, level: 'meals' | 'camera' = 'meals') => startPause('vacation', { until, level }, from);
+/** Back from the pause on this day. */
+export const back = (day: string) => endPause(day);
 
 /** Stage 4: a weighed dinner (each part with its grams), for the comparison test. */
 export async function weighed(day: string, meal = 'dinner') {
@@ -236,4 +238,63 @@ export async function counts(day: string) {
     sets: await db.sets.where('day').equals(day).count(),
     active: await db.sessions.where('status').equals('active').count(),
   };
+}
+
+// ---- Stage 5: looking back ----
+
+/** A plain figure on a wall, for progress photos in screenshots: no person, just shapes. */
+function figure(waist: number, side: boolean): string {
+  const c = document.createElement('canvas');
+  c.width = 450;
+  c.height = 600;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#b9ae9c';
+  g.fillRect(0, 0, 450, 600);
+  g.fillStyle = '#a39785';
+  g.fillRect(0, 470, 450, 130);
+  g.fillStyle = '#4a3f36';
+  const w = side ? waist * 0.62 : waist;
+  g.beginPath();
+  g.ellipse(225, 95, side ? 34 : 38, 46, 0, 0, Math.PI * 2);
+  g.fill();
+  g.beginPath();
+  g.moveTo(225 - (side ? 58 : 105), 165);
+  g.lineTo(225 + (side ? 58 : 105), 165);
+  g.lineTo(225 + w, 330);
+  g.lineTo(225 + w * 0.92, 420);
+  g.lineTo(225 - w * 0.92, 420);
+  g.lineTo(225 - w, 330);
+  g.closePath();
+  g.fill();
+  g.fillRect(225 - w * 0.85, 420, w * 0.8, 180);
+  g.fillRect(225 + w * 0.05, 420, w * 0.8, 180);
+  return c.toDataURL('image/jpeg', 0.8).split(',')[1];
+}
+
+/** Notes from when it went well, waist every 2 weeks, photos once a month, and past reviews. */
+export async function lookBack() {
+  const { saveNote, saveWaist, saveBodyPhoto } = await import('./lookback');
+  await saveNote({
+    id: newId(),
+    day: '2026-10-06',
+    at: Date.parse('2026-10-06T21:00:00Z'),
+    when: 'Spring 2019',
+    week: 'Four sessions, Monday, Tuesday, Thursday, Friday. Long walk on Sundays.',
+    trained: 'Straight after work, 18:00. Bag packed the night before.',
+    ate: 'Same breakfast every day, lunch from the canteen, rice and fish at 19:30.',
+    easy: 'Training with Jonas on Tuesdays. The gym on the way home.',
+    ended: 'The move in June. New commute, and I never found a new routine.',
+  });
+  await saveNote({ id: newId(), day: '2026-11-15', at: Date.parse('2026-11-15T20:00:00Z'), from: 'review', text: 'Cooking rice and salmon for three days on Sunday.' });
+  for (const [day, cm] of [['2026-10-05', 97.5], ['2026-10-19', 96.5], ['2026-11-02', 95.5], ['2026-11-16', 95], ['2026-11-30', 94], ['2026-12-14', 93.5]] as const) await saveWaist(day, cm);
+  for (const [day, w] of [['2026-10-05', 120], ['2026-11-02', 114], ['2026-12-01', 109]] as const) {
+    await saveBodyPhoto('front', day, { data: figure(w, false), width: 450, height: 600 });
+    await saveBodyPhoto('side', day, { data: figure(w, true), width: 450, height: 600 });
+  }
+  const review = (week: string, day: string, text: string, reason: string, answer: string, choice?: string) =>
+    db.reviews.put({ id: newId(), week, day, at: Date.parse(`${day}T19:00:00Z`), cards: {}, numbers: { weeks: [] }, suggestion: { rule: 0, kind: 'none', text, reason }, answer, choice } as never);
+  await review('2026-11-23', '2026-11-29', 'Keep going, nothing to change.', 'On vacation most of the week: nothing to judge.', 'seen');
+  await review('2026-11-30', '2026-12-06', 'Keep going, nothing to change.', 'Regular meals, trend inside the band, lifts rising.', 'seen');
+  await review('2026-12-07', '2026-12-13', '100 kcal less a day from tomorrow.', 'The trend has been flat for 3 weeks while food was logged well.', 'adjusted', '-50');
+  await review('2026-12-14', '2026-12-20', 'Keep going, nothing to change.', 'One quiet week with 1 session: nothing changes for a single week.', 'seen');
 }

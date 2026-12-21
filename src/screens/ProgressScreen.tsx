@@ -112,7 +112,7 @@ export function ProgressScreen({ nav }: { nav: Nav }) {
               <div className="grid grid-cols-3 gap-2">
                 <Then label="Then" kg={old} />
                 <Then label={wb.atReturn ? `Back · ${dayName(wb.atReturn.day).replace(/^\w+ /, '')}` : 'Back'} kg={wb.atReturn?.max} />
-                <Then label="Now" kg={wb.now} />
+                <Then label="Now · last 3" kg={wb.now} />
               </div>
               {line && <p className="text-[14.5px] leading-snug text-ink-soft">{line.replace(`${e.name}: `, '')}</p>}
               {pts.length >= 2 ? (

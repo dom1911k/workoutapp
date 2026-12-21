@@ -39,7 +39,7 @@ const SHORT_Y = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short
 /** "4 Jan", or "4 Jan 2026" for another year. */
 export const dayShort = (d: string, today = dayKey()) => (d.slice(0, 4) === today.slice(0, 4) ? SHORT : SHORT_Y).format(new Date(`${d}T12:00`));
 
-/** "Next in 5 days", "Due today", "Due since 3 days". */
+/** "next in 5 days", "next tomorrow", "due now". */
 export const dueWords = (days: number) => (days > 1 ? `next in ${days} days` : days === 1 ? 'next tomorrow' : 'due now');
 
 function usePhoto(id?: string) {
@@ -61,6 +61,8 @@ interface LiftBests {
   main: boolean;
   allTime?: Best;
   sinceReturn?: Best;
+  /** Earlier records for it: without them, "all-time" means nothing yet. */
+  hasOld: boolean;
   line?: string;
 }
 
@@ -75,7 +77,7 @@ export function BestScreen({ nav }: { nav: Nav }) {
       const [history, old] = await Promise.all([historyFor(e.id), pastRecords(e.id)]);
       const b = bests(history, old);
       if (!b.allTime && !b.sinceReturn) continue;
-      lifts.push({ id: e.id, name: e.name, main: !!e.main, ...b, line: e.main ? wayBackLine(e.name, wayBack(history, old), today) : undefined });
+      lifts.push({ id: e.id, name: e.name, main: !!e.main, ...b, hasOld: old.length > 0, line: e.main ? wayBackLine(e.name, wayBack(history, old), today) : undefined });
     }
     return { lifts, notes: await allNotes(), records: (await pastRecords()).length };
   }, []);
@@ -102,15 +104,16 @@ export function BestScreen({ nav }: { nav: Nav }) {
         {lifts.map((l) => (
           <div key={l.id} className="border-t border-rule pt-2.5 first:border-t-0 first:pt-0">
             <p className="text-[18px] font-medium">{l.name}</p>
-            {l.allTime && (
+            {/* Without earlier records the best since my return is the only one; with them, a best
+                since my return that beat them is the all-time best, shown once. */}
+            {l.allTime && l.hasOld && (
               <BestRow
                 label="All-time"
                 best={l.allTime}
                 when={l.allTime.old ? `${l.allTime.old.when}${l.allTime.old.exact ? '' : ', from memory'}` : l.allTime.day ? dayShort(l.allTime.day, today) : ''}
               />
             )}
-            {l.sinceReturn && l.sinceReturn !== l.allTime && <BestRow label="Since your return" best={l.sinceReturn} when={l.sinceReturn.day ? dayShort(l.sinceReturn.day, today) : ''} />}
-            {l.sinceReturn && l.sinceReturn === l.allTime && <p className="text-[14px] text-ink-soft">Your best since your return is also your all-time best.</p>}
+            {l.sinceReturn && (l.sinceReturn !== l.allTime || !l.hasOld) && <BestRow label="Since your return" best={l.sinceReturn} when={l.sinceReturn.day ? dayShort(l.sinceReturn.day, today) : ''} />}
           </div>
         ))}
         <Button kind="outline" className="w-full" onClick={() => nav.open('records')}>
@@ -134,10 +137,12 @@ export function BestScreen({ nav }: { nav: Nav }) {
 
 function BestRow({ label, best, when }: { label: string; best: Best; when: string }) {
   return (
-    <div className="flex items-baseline gap-3 py-0.5">
-      <span className="label w-[7.5rem] shrink-0 text-[11px] text-ink-soft">{label}</span>
-      <span className="font-mono text-[17px] font-medium">{bestText(best)}</span>
-      <span className="min-w-0 flex-1 truncate text-[14px] text-ink-soft">{when}</span>
+    <div className="flex items-baseline gap-3 py-1">
+      <span className="label w-[6.5rem] shrink-0 text-[11px] leading-snug text-ink-soft">{label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-mono text-[17px] font-medium">{bestText(best)}</span>
+        <span className="block text-[14px] leading-snug text-ink-soft">{when}</span>
+      </span>
       <span className="shrink-0 font-mono text-[13px] text-ink-soft">~{Math.round(best.max)}</span>
     </div>
   );

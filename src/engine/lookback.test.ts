@@ -88,6 +88,7 @@ describe('the summary for Claude (§11)', () => {
   const full: SummaryInput = {
     today: '2027-02-28',
     from: '2027-02-01',
+    to: '2027-02-28',
     phase: { label: 'Cut · week 5 of 8', expected: 'about 0.4 to 0.9 kg less a week', why: 'Get back under 80 kg before summer.', next: 'Maintain' },
     goals: [
       { name: 'Bench 70 × 5', progress: '52.5 × 5 now, 75% of the way', main: true },
@@ -127,7 +128,7 @@ describe('the summary for Claude (§11)', () => {
   });
 
   it('with almost nothing logged it still says what there is, without empty headings', () => {
-    const t = summaryText({ today: '2027-02-28', from: '2027-02-01', goals: [], weeks: [], lifts: [], pain: [], reviews: [], pauses: [], weight: { weighIns: 2, lastKg: 85 } });
+    const t = summaryText({ today: '2027-02-28', from: '2027-02-01', to: '2027-02-28', goals: [], weeks: [], lifts: [], pain: [], reviews: [], pauses: [], weight: { weighIns: 2, lastKg: 85 } });
     expect(t).toContain('too few for a trend');
     expect(t).not.toMatch(/Goals:|Week by week|Lifts/);
   });

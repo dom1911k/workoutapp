@@ -145,6 +145,8 @@ export interface SummaryInput {
   today: string;
   /** Monday of the first of the 4 weeks. */
   from: string;
+  /** The last day the weeks cover: Sunday, or today when this week so far is in. */
+  to: string;
   phase?: { label: string; expected?: string; why?: string; next?: string };
   goals: { name: string; progress: string; main?: boolean; role?: string }[];
   /** Oldest first. The current week has `soFar`: the days up to today. */
@@ -171,8 +173,8 @@ export const SUMMARY_ASK = (weeks: number) => `Here are my last ${weeks} weeks o
 
 /** The last 4 weeks as compact text, ready to paste into a chat (§11). */
 export function summaryText(s: SummaryInput): string {
-  const out: string[] = [SUMMARY_ASK(s.weeks.length || 4), ''];
-  out.push(`${shortDay(s.from)} to ${shortDay(s.today)} ${s.today.slice(0, 4)}, from my training and food app. Weeks run Monday to Sunday; calories and protein are averages of days where every main meal was logged.`);
+  const out: string[] = [SUMMARY_ASK(s.weeks.filter((w) => !w.soFar).length || 4), ''];
+  out.push(`${shortDay(s.from)} to ${shortDay(s.to)} ${s.to.slice(0, 4)}, from my training and food app. Weeks run Monday to Sunday; calories and protein are averages of days where every main meal was logged.`);
   out.push('');
   if (s.phase) {
     out.push(`Phase: ${s.phase.label}.${s.phase.expected ? ` Expected: ${s.phase.expected}.` : ''}${s.phase.next ? ` Next: ${s.phase.next}.` : ''}`);

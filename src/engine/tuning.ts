@@ -543,5 +543,8 @@ export const NOTE_MOMENT = { underSessions: 2, gapDays: 7, everyDays: 7 } as con
 /** §7 optional measurements: waist every 2 weeks, front/side photos once a month. */
 export const MEASURE = { waistEveryDays: 14, photosEveryDays: 28 } as const;
 
-/** §11 "Copy summary for Claude": the last 4 weeks, paste-ready, under about 1,500 words. */
-export const SUMMARY = { weeks: 4, maxWords: 1500 } as const;
+/**
+ * §11 "Copy summary for Claude": the last 4 full weeks, paste-ready, under about 1,500 words.
+ * This week so far is added from its 3rd day (my choice: a Monday alone says nothing).
+ */
+export const SUMMARY = { weeks: 4, maxWords: 1500, thisWeekFromDays: 3 } as const;

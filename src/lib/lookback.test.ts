@@ -97,19 +97,24 @@ describe('§11 the summary for Claude', () => {
     await saveWaist('2027-01-30', 95);
     await saveWaist('2027-02-13', 94);
     await db.reviews.put({ id: 'r', week: '2027-02-08', day: '2027-02-14', at: 1, suggestion: { rule: 10, text: 'Keep going, nothing to change.', reason: 'Regular and on trend.' }, answer: 'seen' } as never);
-    const t = await summaryNow('2027-02-21');
+    const t = await summaryNow('2027-02-22');
     expect(t.split('\n')[0]).toBe(SUMMARY_ASK(4));
-    expect(t).toContain('Phase: Cut · week 4 of 8');
+    expect(t).toContain('25 Jan to 21 Feb 2027');
+    expect(t).toContain('Phase: Cut · week 5 of 8');
     expect(t).toContain('Week of 1 Feb: 1 session');
     expect(t).toContain('Week of 15 Feb: ');
+    // A Monday alone isn't a week yet.
+    expect(t).not.toContain('Week of 22 Feb');
     expect(t).toMatch(/Weight: trend 8\d(\.\d)? → 8\d(\.\d)? kg/);
     expect(t).toContain('Waist: 95 cm on 30 Jan → 94 cm on 13 Feb.');
     expect(t).toContain('14 Feb: Keep going, nothing to change. (seen) Why: Regular and on trend.');
     expect(wordCount(t)).toBeLessThan(SUMMARY.maxWords);
   });
 
-  it('the current week says how many days it has so far', async () => {
+  it('this week so far comes in from its 3rd day', async () => {
     const t = await summaryNow('2027-02-17');
     expect(t).toContain('Week of 15 Feb (so far, 3 days)');
+    expect(t).toContain('18 Jan to 17 Feb 2027');
+    expect(t.split('\n')[0]).toBe(SUMMARY_ASK(4));
   });
 });

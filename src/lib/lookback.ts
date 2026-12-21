@@ -99,7 +99,8 @@ export async function noteMoment(today = dayKey()): Promise<void> {
   if (!settings) return;
   const pauses = await allPauses();
   if (pauseOn(pauses, today)) return;
-  const notes = (await allNotes()).filter(hasWords);
+  // Oldest first: of the notes never shown, the one written first comes first.
+  const notes = (await allNotes()).filter(hasWords).reverse();
   const lastMonday = addDays(mondayOf(today), -7);
   const days = Array.from({ length: 7 }, (_, k) => addDays(lastMonday, k));
   const id = noteToShow({
@@ -204,10 +205,17 @@ function pauseWords(p: Pause, today: string): string {
   return `vacation ${span}, ${p.level === 'meals' ? 'meals only' : p.level === 'camera' ? 'rough numbers from photos' : 'nothing logged'}`;
 }
 
-/** The last 4 weeks (this one so far included), gathered for summaryText. */
+/** An adjusted answer: "−50 kcal", or the option chosen ("short"). */
+const choiceWords = (c: string) => (/^-?\d+$/.test(c) ? `${Number(c) < 0 ? '−' : '+'}${Math.abs(Number(c))} kcal` : c);
+
+/** The last 4 full weeks (and this week so far, from its 3rd day), gathered for summaryText. */
 export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
-  const from = addDays(mondayOf(today), -7 * (SUMMARY.weeks - 1));
-  const firsts = Array.from({ length: SUMMARY.weeks }, (_, k) => addDays(from, 7 * k));
+  // The last 4 full weeks, and this week so far once it has a few days in it.
+  const monday = mondayOf(today);
+  const from = addDays(monday, -7 * SUMMARY.weeks);
+  const soFar = daysBetween(monday, today) + 1;
+  const firsts = [...Array.from({ length: SUMMARY.weeks }, (_, k) => addDays(from, 7 * k)), ...(soFar >= SUMMARY.thisWeekFromDays ? [monday] : [])];
+  const to = firsts.at(-1) === monday ? today : addDays(monday, -1);
   const [st, d, views, learned, t, body, settings, revs] = await Promise.all([
     steer(today),
     load(from, today),
@@ -221,8 +229,7 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
   const weeks = firsts.map((f) => {
     const w = weekOf(d, f, today);
     // This week so far: only the days up to today.
-    const soFar = daysBetween(f, today) + 1;
-    return soFar < 7 ? { ...w, soFar, activeDays: w.activeDays - (7 - soFar) } : w;
+    return f === monday ? { ...w, soFar, activeDays: w.activeDays - (7 - soFar) } : w;
   });
 
   // Lifts done heavy in these weeks, main lifts first.
@@ -254,26 +261,27 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
 
   // Weight: the trend from the start of the 4 weeks to now.
   const pts = trend(d.weigh);
-  const inside = d.weigh.filter((w) => w.day >= from && w.day <= today);
+  const inside = d.weigh.filter((w) => w.day >= from && w.day <= to);
   const before = [...pts].reverse().find((p) => p.day < from && daysBetween(p.day, from) <= 10) ?? pts.find((p) => p.day >= from);
-  const last = [...pts].reverse().find((p) => p.day <= today);
+  const last = [...pts].reverse().find((p) => p.day <= to);
   const enough = inside.length >= 5 && before && last && last.day > before.day;
 
   const waist = await measures('waist');
   const wTo = waist.at(-1);
   const wFrom = [...waist].reverse().find((m) => m.day <= from) ?? waist.find((m) => m.day >= from);
 
-  const logs = (await db.painLogs.where('day').between(from, today, true, true).toArray()) as unknown as { day: string; exerciseId?: string; level: number }[];
+  const logs = (await db.painLogs.where('day').between(from, to, true, true).toArray()) as unknown as { day: string; exerciseId?: string; level: number }[];
   const byEx = new Map<string, Set<string>>();
   for (const l of logs) if (l.exerciseId && l.level >= 3) byEx.set(l.exerciseId, new Set([...(byEx.get(l.exerciseId) ?? []), l.day]));
   const pain = await Promise.all([...byEx.entries()].map(async ([id, days]) => ({ name: (await exerciseById(id))?.name ?? id, days: days.size })));
 
   const n = st.now;
   const next = planned(st.phases)[0];
-  const ANSWER = { accepted: 'accepted', adjusted: 'accepted with a change', declined: 'declined', seen: 'seen' } as const;
+  const ANSWER = { accepted: 'accepted', adjusted: 'accepted, changed to', declined: 'declined', seen: 'seen' } as const;
   return {
     today,
     from,
+    to,
     phase: n
       ? {
           label: st.label,
@@ -291,10 +299,10 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
     waist: wTo ? { from: wFrom ? [wFrom.day, wFrom.cm!] : undefined, to: [wTo.day, wTo.cm!] } : undefined,
     pain,
     reviews: revs
-      .filter((r) => r.day >= from)
+      .filter((r) => r.day >= from && r.day <= to)
       .reverse()
-      .map((r) => ({ day: r.day, text: r.suggestion.text, why: r.suggestion.reason, answer: r.answer ? ANSWER[r.answer] + (r.choice && r.answer === 'adjusted' ? ` (${r.choice})` : '') : undefined })),
-    pauses: d.pauses.filter((p) => (p.end ?? '9999') > from && p.start <= today).map((p) => pauseWords(p, today)),
+      .map((r) => ({ day: r.day, text: r.suggestion.text, why: r.suggestion.reason, answer: r.answer ? ANSWER[r.answer] + (r.choice && r.answer === 'adjusted' ? `: ${choiceWords(r.choice)}` : '') : undefined })),
+    pauses: d.pauses.filter((p) => (p.end ?? '9999') > from && p.start <= to).map((p) => pauseWords(p, today)),
     programme: settings ? programme(settings.programmeId).name : undefined,
     sessionsPerWeek: settings?.days.length,
   };
