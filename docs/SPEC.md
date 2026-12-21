@@ -176,7 +176,7 @@ The message is always neutral: "Last session was 16 days ago. Starting a bit lig
 **The way back** (changed 21 December 2026; strength comes back much faster than it was built):
 - **14–27 days off:** after the lighter first session of a lift, if every set reached the planned reps with at least the target reserve, go straight back to the weight from before the break. Otherwise climb back with the usual rules.
 - **28+ days off:** while a lift is below its weight from before the break, allow up to two steps per session as long as the last set had 3 or more in reserve. Never above the weight from before the break this way (at other reps: the same strength, never a heavier weight). Normal rules take over from there.
-- No step back up while pain is logged or after a session below the range, and the cap in rule 11 stays. The reason says what's happening: "Back to your weight from before the break: 42.5 kg."
+- No step back up while pain is logged or after a session below the range, and the cap in rule 11 stays (confirmed 21 December 2026: after 4+ weeks off, a gradual, healthy return matters more than speed. After a 5-week stop the simulation is back at the old weights in week 4 to 5, and that's intended). The reason says what's happening: "Back to your weight from before the break: 42.5 kg."
 
 ### 5.5 Going for a record
 
@@ -557,7 +557,7 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 
 **Stage 4: AI helper.** Section 6.6 and the camera level for vacations. Start with "Describe it", then photos, then the comparison test.
 
-**Stage 5: look back.** My best times in full, charts, phase timeline, measurements and photos, summary for Claude. Optional: read weight from Health Connect if my scale supports it. Test that on my phone before building it in.
+**Stage 5: look back.** My best times in full, charts, phase timeline, measurements and photos, summary for Claude. Optional: read weight from Health Connect if my scale supports it. Test that on my phone before building it in. (Settled 21 December 2026: my scale is a manual one that writes nowhere, so this isn't built.)
 
 **Then stop.** 4 weeks of use with bug fixes only. Put new ideas, yours and mine, into `docs/IDEAS.md` instead of building them, and remind me of this if I ask for features in that time. Start that file with: home screen widget, other activities such as hikes, leftovers from a cooked pot, shopping list.
 
