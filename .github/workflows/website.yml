@@ -1,0 +1,60 @@
+name: Website
+
+# Rack for the laptop: https://dom1911k.github.io/workoutapp/. Only the program, never any data
+# (SPEC.md §11.1). Published after each Android release, so the phone and the laptop run the same
+# version, or by hand. Needs Settings → Pages → Source: "GitHub Actions", once.
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Android release']
+    types: [completed]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # Not switched on yet: a note instead of a failed run after every release.
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then echo "on=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::GitHub Pages is off. Settings → Pages → Source: GitHub Actions, then run this again."; fi
+      - uses: actions/checkout@v4
+        if: steps.pages.outputs.on
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        if: steps.pages.outputs.on
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.pages.outputs.on
+      - run: npm test
+        if: steps.pages.outputs.on
+      - run: npm run build:web
+        if: steps.pages.outputs.on
+      - uses: actions/configure-pages@v5
+        if: steps.pages.outputs.on
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.on
+        with:
+          path: dist-web
+      - id: deploy
+        if: steps.pages.outputs.on
+        uses: actions/deploy-pages@v4

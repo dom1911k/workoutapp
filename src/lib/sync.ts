@@ -5,7 +5,8 @@ import { parseSync, type Kind } from '../engine/sync';
 import { SYNC } from '../engine/tuning';
 import { backupNow } from './autoBackup';
 import { blsText, takeBls } from './catalog';
-import { db, getMeta, SCHEMA_VERSION } from './db';
+import { RESTORED_AT } from './backup';
+import { db, getMeta, SCHEMA_VERSION, setMeta } from './db';
 import { DriveError, driveRemote, type Remote, type Why } from './drive';
 import { forgetGoogle, googleToken } from './googleAccess';
 import { isNative } from './native';
@@ -124,6 +125,8 @@ export async function switchOn(replace: (others: Other[]) => Promise<boolean>): 
       if (mine && isNative) await backupNow('before-restore');
       await db.syncState.clear();
       await forgetAll(db);
+      // Going back to the copy from before needs its photos: they stay for a while (lib/photos.ts).
+      if (mine) await setMeta(RESTORED_AT, Date.now());
     } else if (!isNative) throw new NothingInDrive();
   }
   await stampOld(db);

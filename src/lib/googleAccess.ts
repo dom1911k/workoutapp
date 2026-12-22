@@ -12,7 +12,7 @@ import { isNative, Rack } from './native';
  * Which app is asking, from my own Google project (docs/google-setup.md). Not a secret: Google
  * shows it to every visitor and only accepts it from this website's address.
  */
-export const WEB_CLIENT_ID = '';
+export const WEB_CLIENT_ID: string = (import.meta.env.VITE_GOOGLE_CLIENT as string | undefined) ?? '';
 
 interface TokenAnswer {
   access_token?: string;

@@ -543,7 +543,7 @@ function Frame({ side, children }: { side: ReactNode; children: ReactNode }) {
         <SyncLine onlyProblem className="border-b border-rule pb-3 wide:hidden" />
         {children}
       </div>
-      {side && <aside className="hidden min-h-0 flex-col overflow-y-auto border-l border-rule py-6 pl-8 wide:flex">{side}</aside>}
+      {side && <aside className="hidden min-h-0 flex-col overflow-y-auto border-l border-rule pt-6 pl-8 wide:flex">{side}</aside>}
     </div>
   );
 }
@@ -585,7 +585,7 @@ function SessionList({ session, sets, now, bandName }: { session: SessionRow; se
           );
         })}
       </ol>
-      <SyncLine className="mt-auto pt-6" />
+      <SyncLine className="sticky bottom-0 mt-auto bg-bg pt-4 pb-5" />
     </>
   );
 }

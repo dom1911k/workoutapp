@@ -17,15 +17,15 @@ export function SyncLine({ className = '', onlyProblem }: { className?: string; 
   const waiting = s.unsent ? `${s.unsent} ${s.unsent === 1 ? 'change' : 'changes'} not sent yet` : '';
   const again = s.problem?.why === 'signin';
   return (
-    <div className={`space-y-2 text-[13.5px] leading-snug text-ink-soft ${className}`} role="status">
+    <div className={`text-[13.5px] leading-snug text-ink-soft ${className}`} role="status">
       {again ? (
-        <>
-          <p>
+        <div className={onlyProblem ? 'flex items-center gap-4' : 'space-y-2'}>
+          <p className="flex-1">
             <b className="font-medium text-ink">Not signed in.</b> {waiting ? `${waiting}, saved on this laptop.` : 'What you log is saved on this laptop until you are.'}
           </p>
           <Button
-            kind="solid"
-            className="w-full"
+            kind={onlyProblem ? 'outline' : 'solid'}
+            className={onlyProblem ? '!min-h-11 shrink-0 !px-4' : 'w-full'}
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -35,7 +35,7 @@ export function SyncLine({ className = '', onlyProblem }: { className?: string; 
           >
             Sign in
           </Button>
-        </>
+        </div>
       ) : s.problem ? (
         <button onClick={() => void syncNow()} className="block min-h-11 w-full text-left">
           <b className="font-medium text-ink">Not synced.</b> {s.problem.text} {waiting && `${waiting}.`}

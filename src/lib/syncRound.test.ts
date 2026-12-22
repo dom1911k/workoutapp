@@ -116,6 +116,9 @@ describe('§11.1 one sync', () => {
     const got: string[] = [];
     await run(l, drive, 'laptop', { ...noFoods, take: async (t) => (got.push(t), true) });
     expect(got).toEqual(['foods']);
+    // Not usable (nothing was kept): it isn't loaded again every time.
+    await run(l, drive, 'laptop', { ...noFoods, take: async (t) => (got.push(t), false) });
+    expect(got).toHaveLength(1);
   });
 });
 

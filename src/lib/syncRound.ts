@@ -71,8 +71,13 @@ export async function syncRound(d: RackDB, drive: Remote, kind: Kind, foods: Foo
 
   const catalog = files.find((f) => f.name === FOODS_FILE);
   const here = !!(await d.table('catalog').get('bls'));
-  if (catalog && !here) await foods.take(await drive.read(catalog.id));
-  else if (!catalog && here) {
+  if (catalog && !here && seen[catalog.id] !== catalog.md5) {
+    await foods.take(await drive.read(catalog.id));
+    // One that can't be used isn't loaded again and again.
+    seen[catalog.id] = catalog.md5;
+    await set(d, 'seen', seen);
+  }
+  if (!catalog && here) {
     const text = await foods.text();
     if (text) await drive.write(FOODS_FILE, text);
   }

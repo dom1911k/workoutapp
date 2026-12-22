@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:web": "tsc -b && vite build --mode web",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "screens": "node scripts/screens.mjs",
     "taps": "ONLY=taps SCALE=1 node scripts/screens.mjs",
+    "synccheck": "node scripts/sync-check.mjs",
     "mockups": "node scripts/mockups.mjs",
     "simulation": "SIMULATION_TABLE=docs/simulation.md vitest run src/engine/simulate.test.ts"
   },

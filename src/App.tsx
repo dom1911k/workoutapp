@@ -130,6 +130,25 @@ function ClaudeResume() {
   return <AddSheet day={a.day} meal={a.meal} waiting={a} onClose={done} />;
 }
 
+/**
+ * The laptop's back: Esc closes what's on top, and the browser's Back button or a swipe on the
+ * trackpad goes back inside Rack instead of leaving it in the middle of a workout.
+ */
+function browserBack(back: () => boolean): () => void {
+  // One extra step in the tab's history for Back to use up, put there with a click: Chrome skips others.
+  const arm = () => void (history.state !== 'rack' && history.pushState('rack', ''));
+  const popped = () => void (back() && arm());
+  const key = (e: KeyboardEvent) => void (e.key === 'Escape' && closeTopSheet() && e.preventDefault());
+  document.addEventListener('click', arm);
+  window.addEventListener('popstate', popped);
+  window.addEventListener('keydown', key);
+  return () => {
+    document.removeEventListener('click', arm);
+    window.removeEventListener('popstate', popped);
+    window.removeEventListener('keydown', key);
+  };
+}
+
 export function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [stack, setStack] = useState<Entry[]>([]);
@@ -147,7 +166,8 @@ export function App() {
     // §9 after a quiet week or a longer gap, one of my notes from when it went well, on Today.
     void noteMoment().catch(() => undefined);
     // §6.6 a photo estimate cut off when the app closed can be sent again; stray photos go.
-    void tidyPhotos().catch(() => undefined);
+    // Only where the photos are: the laptop would call a photo the phone is just sending "cut off".
+    if (!laptop) void tidyPhotos().catch(() => undefined);
     void tidyPots().catch(() => undefined);
     // Brought back from the background on another day: the note check runs then too.
     const resumed = CapApp.addListener('appStateChange', ({ isActive }) => void (isActive && noteMoment().catch(() => undefined)));
@@ -209,15 +229,20 @@ export function App() {
   goBackRef.current = goBack;
   backState.current = { depth: stack.length, tab };
   useEffect(() => {
-    const sub = CapApp.addListener('backButton', () => {
+    /** False if there was nothing to go back from. */
+    const back = () => {
       const { depth, tab: t } = backState.current;
-      if (closeTopSheet()) return;
+      if (closeTopSheet()) return true;
       if (depth > 0) goBackRef.current();
       else if (t !== 'today') setTab('today');
-      else void CapApp.minimizeApp();
-    });
+      else return false;
+      return true;
+    };
+    const sub = CapApp.addListener('backButton', () => void (back() || void CapApp.minimizeApp()));
+    const browser = laptop ? browserBack(back) : undefined;
     return () => {
       void sub.then((s) => s.remove());
+      browser?.();
     };
   }, []);
 
