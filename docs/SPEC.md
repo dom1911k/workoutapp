@@ -524,6 +524,22 @@ Use Dexie (IndexedDB) with versioned migrations. Suggested tables; improve them 
   - Settled 21 December 2026: the last 4 full weeks, Monday to Sunday, plus this week from its 3rd day (a Monday alone says nothing). It's in Progress.
 - **Privacy:** the repo has to be public for the in-app updater. Never commit anything personal: no weight, records, photos, exports, API key or screenshots with my data. All of that exists only on my phone and in my backups.
 
+### 11.1 The laptop (settled 22 December 2026)
+
+I train at home next to my work laptop and want the bigger screen there, for training and for logging food. This changes two earlier lines on purpose: "no accounts, cloud" (section 12) and "cloud sync, web version" (section 14).
+
+- **The website** (`dom1911k.github.io/workoutapp`, GitHub Pages) is the same app in Chrome. It holds only the program, never data. It may only talk to Google and Open Food Facts. Published after each release, so both devices run the same version.
+- **My data goes through my own Google Drive**, no other server. The phone and the laptop each write **only their own file** into a folder named Rack and read the other's, so neither can overwrite the other. Rack asks only for access to files it made itself (`drive.file`).
+- **Saved here first, always.** Drive only carries changes over: at the start, a few seconds after a change, and every 20 seconds while Rack is open. Without internet or sign-in everything goes on and is sent later.
+- **Every row notes when and where it was last changed.** The newer change of a row wins. Deleted rows leave a note, so they don't come back. If both devices log the same thing without knowing of each other (one breakfast ticked on both, one weigh-in), one stays.
+- **Not sent:** photos, the AI key and backups. On the laptop there's no scanner, label reading, camera, reminders, backups or AI key. "Describe" works there by way of claude.ai.
+- **The laptop's sign-in lasts about an hour** (Google's limit without a server of our own), then takes one click. The website shows nothing of mine before the first sign-in, and "Remove my data from this laptop" deletes the copy in Chrome.
+- **One quiet line** on the laptop says "Synced 18:04" or what's missing. On the phone sync is silent, except for one line on Today if it can't go on without me.
+- The workout on the laptop: the set on the left, big enough to read from a step away, the whole session on the right. The chime comes from the browser, also with another tab in front, but not while the laptop sleeps.
+- A phone or laptop that joins later takes over what's in Drive. If it has data of its own, Rack asks first and saves that as a before-restore file.
+- What's in Drive counts as a copy outside the phone (section 11), so the reminder after 60 days stays quiet while sync works. It isn't a replacement for backups: something deleted by mistake is deleted there too.
+- Google could technically read the files. I know, and that's fine for me.
+
 ---
 
 ## 12. Technical setup
@@ -546,7 +562,7 @@ Leave out everything about app blocking, quests and the trip.
 - All training, food and steering logic lives in pure functions without UI, in one folder (`src/engine`).
 - **Every number from this document lives in one commented file, `src/engine/tuning.ts`.** I want to change a value there without touching logic.
 - Works fully offline, apart from new barcode lookups, online food search, the AI helper and updates.
-- No accounts, cloud or analytics. The only paid service is the optional AI helper with my own key.
+- No accounts, cloud or analytics. The only paid service is the optional AI helper with my own key. (Settled 22 December 2026: one exception, my own Google Drive for the laptop, section 11.1. Off until I connect it.)
 - Small SVG charts of our own instead of a big chart library.
 
 **Tests (important, because I can't check the logic by reading code):**
@@ -590,9 +606,11 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 
 **Stage 6: the four ideas above.** Leftovers (6.3), shopping list (6.3), other activities (5.8), home screen widget (10.7).
 
+**Stage 7: the laptop.** Rack as a website, with training and food logging, synced with the phone through my Google Drive (11.1). Asked for on 22 December 2026, still before the 4 weeks start.
+
 ## 14. Not in scope
 
-Cloud sync, accounts, iOS, web version, smartwatch, social features, AI coaching in the app, cardio plans, supplement tracking, micronutrient tracking, streaks, achievements, and anything that needs a subscription (the optional API key is the one exception).
+Cloud sync and a web version for anybody but me (for me: section 11.1), accounts, iOS, smartwatch, social features, AI coaching in the app, cardio plans, supplement tracking, micronutrient tracking, streaks, achievements, and anything that needs a subscription (the optional API key is the one exception).
 
 ## 15. How to work with me
 

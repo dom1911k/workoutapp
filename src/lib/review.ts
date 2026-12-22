@@ -264,7 +264,8 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
   // §11 the review mentions it once after 60 days without a copy outside this phone (or since the start).
   const { isNative, Rack } = await import('./native');
   const info = isNative ? await Rack.backups().catch(() => null) : null;
-  const since = info?.lastSentAt || new Date(`${settings.returnDay}T12:00`).getTime();
+  const { lastSyncAt } = await import('./syncDb');
+  const since = Math.max(info?.lastSentAt ?? 0, isNative ? await lastSyncAt(db) : 0) || new Date(`${settings.returnDay}T12:00`).getTime();
   const shownBackup = await getMeta<string | null>('reviewBackupShown', null);
   const backupDays = isNative ? Math.floor((Date.now() - since) / 86_400_000) : undefined;
   return {

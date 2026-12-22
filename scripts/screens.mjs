@@ -794,6 +794,9 @@ try {
       await lap('rest');
       if (await page.getByRole('button', { name: 'Skip rest' }).count()) await tap(page, 'Skip rest');
       await lap('set');
+      // A work laptop's low screen, with Chrome's bars taken off.
+      await page.setViewportSize({ width: 1366, height: 630 });
+      await lap('low');
       // Half the screen, next to another window.
       await page.setViewportSize({ width: 720, height: 860 });
       await lap('half');

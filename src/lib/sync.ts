@@ -8,11 +8,11 @@ import { blsText, takeBls } from './catalog';
 import { RESTORED_AT } from './backup';
 import { db, getMeta, SCHEMA_VERSION, setMeta } from './db';
 import { DriveError, driveRemote, type Remote, type Why } from './drive';
-import { forgetGoogle, googleToken } from './googleAccess';
+import { forgetGoogle, googleToken, loadGoogle } from './googleAccess';
 import { isNative } from './native';
 import { syncReminders } from './reminders';
 import { clockOf } from './stamps';
-import { forgetAll, stampOld, SYNC_ON, unsent } from './syncDb';
+import { forgetAll, LAST_SYNC, stampOld, SYNC_ON, unsent } from './syncDb';
 import { otherOf, othersIn, sentUpTo, syncRound, type Other, type Round } from './syncRound';
 
 /**
@@ -34,7 +34,6 @@ export interface SyncStatus {
 }
 
 const KIND: Kind = isNative ? 'phone' : 'laptop';
-const LAST = 'rack.lastSync';
 let status: SyncStatus = { busy: false, unsent: 0, others: [] };
 const listeners = new Set<() => void>();
 const set = (s: Partial<SyncStatus>) => {
@@ -60,7 +59,7 @@ const problemText = (p: Round['problem']): SyncStatus['problem'] =>
       : undefined;
 
 async function finished(r: Round) {
-  localStorage.setItem(LAST, String(Date.now()));
+  localStorage.setItem(LAST_SYNC, String(Date.now()));
   set({ at: Date.now(), others: r.others, problem: problemText(r.problem) });
   // Meals logged on the laptop keep the phone's reminders quiet, and new meal times move them.
   if (r.changed) await syncReminders();
@@ -79,6 +78,8 @@ export function syncNow(): Promise<void> {
       await navigator.locks.request('rack-sync', async () => finished(await round()));
     } catch (e) {
       set({ problem: problemOf(e) });
+      // Loaded ahead of the click on "Sign in", so the browser lets Google's window open.
+      if (!isNative && status.problem?.why === 'signin') void loadGoogle().catch(() => undefined);
     }
     await count();
     set({ busy: false });
@@ -157,7 +158,7 @@ export async function clearLaptop(): Promise<void> {
 /** Is sync on here? Known before the first screen is shown. */
 export async function readSync(): Promise<boolean> {
   const on = !!(await db.syncState.get(SYNC_ON))?.value;
-  set({ on, at: Number(localStorage.getItem(LAST)) || undefined });
+  set({ on, at: Number(localStorage.getItem(LAST_SYNC)) || undefined });
   if (on) await count();
   return on;
 }

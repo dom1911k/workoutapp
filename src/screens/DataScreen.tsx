@@ -5,6 +5,7 @@ import { ask } from '../components/Confirm';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, Screen, Section } from '../components/ui';
 import { backupNow, outsideCopyText, whenText } from '../lib/autoBackup';
+import { useSync } from '../lib/sync';
 import { RESTORE_KEEPS_PHOTOS_DAYS } from '../engine/tuning';
 import { BACKUP_PHOTOS, backupFileName, exportAll, importAll, parseBackup, rowCount } from '../lib/backup';
 import { Seg } from '../components/inputs';
@@ -25,6 +26,7 @@ async function hasData() {
 /** §11: daily backups, a copy outside the phone, and restoring (also on a new phone). */
 export function DataScreen({ nav }: { nav: Nav }) {
   const [info, setInfo] = useState<BackupInfo | null>(null);
+  const sync = useSync();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -141,6 +143,7 @@ export function DataScreen({ nav }: { nav: Nav }) {
       <Section n="02" label="A copy outside this phone">
         <p className="text-[16px] leading-relaxed text-ink-soft">A backup that only exists on the phone is lost with the phone. Send one to Drive or by mail now and then.</p>
         {isNative && <KV k="Last copy">{outsideCopyText(info?.lastSentAt ?? 0)}</KV>}
+        {sync.on && <KV k="Sync">{outsideCopyText(sync.at ?? 0)}: your data as it is now, in Drive, without photos. A backup also helps if you deleted something.</KV>}
         <Button className="w-full" onClick={() => void send()} disabled={busy}>
           <Send size={18} strokeWidth={1.8} /> Send backup
         </Button>

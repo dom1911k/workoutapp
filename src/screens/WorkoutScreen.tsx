@@ -508,7 +508,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
               ['+ Set', () => void addSet(session, item.key).then(() => toast('One more set added.'))],
             ] as const
           ).map(([label, on], i) => (
-            <button key={label} onClick={() => void on()} className={`label min-h-14 flex-1 active:bg-fill ${i ? 'border-l-[1.5px] border-ink' : ''}`}>
+            <button key={label} onClick={() => void on()} className={`label min-h-14 flex-1 active:bg-fill low:min-h-12 ${i ? 'border-l-[1.5px] border-ink' : ''}`}>
               {label}
             </button>
           ))}
@@ -516,7 +516,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
         <button
           onClick={() => void done()}
           disabled={busy}
-          className="mt-2 mb-1.5 flex min-h-[76px] w-full flex-col items-center justify-center bg-accent text-on-accent active:brightness-95 disabled:opacity-60"
+          className="mt-2 mb-1.5 flex min-h-[76px] w-full flex-col low:min-h-16 items-center justify-center bg-accent text-on-accent active:brightness-95 disabled:opacity-60"
         >
           <span className="text-[22px] font-semibold tracking-[-0.015em]">{editing ? 'Done' : 'Done as planned'}</span>
           <small className="mt-0.5 font-mono text-[13.5px] font-medium">

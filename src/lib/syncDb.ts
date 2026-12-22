@@ -6,6 +6,10 @@ import { clockOf, stampId, synced, tick, type StampRow } from './stamps';
 
 /** In `syncState`: sync is switched on, on this device. */
 export const SYNC_ON = 'on';
+/** In localStorage: the last sync that worked. */
+export const LAST_SYNC = 'rack.lastSync';
+/** §11 what's in Drive is a copy outside this phone too, without photos. 0 while sync is off. */
+export const lastSyncAt = async (d: RackDB): Promise<number> => ((await d.syncState.get(SYNC_ON))?.value ? Number(localStorage.getItem(LAST_SYNC)) || 0 : 0);
 
 const keyOf = (d: RackDB, table: string, row: unknown) => (row as Record<string, string>)[d.table(table).schema.primKey.keyPath as string];
 

@@ -2,7 +2,7 @@
 
 A personal Android app for training in a home gym, eating enough at regular times, and steering
 both by phase (getting back into it, cutting, maintaining, building). One person, one Pixel. It
-works offline and has no accounts and no cloud.
+works offline. If you switch it on, a laptop shares the data through your own Google Drive.
 
 The full description is in [`docs/SPEC.md`](docs/SPEC.md). The mock-ups are in
 [`docs/mockups.html`](docs/mockups.html) (download it and open it in a browser). How the weekly
@@ -18,7 +18,8 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 3 | Steer | done |
 | 4 | AI helper (plus “Ask in the Claude app”) | done |
 | 5 | Look back | done |
-| 6 | Leftovers, shopping list, other activities, home screen widget | this build |
+| 6 | Leftovers, shopping list, other activities, home screen widget | done |
+| 7 | The laptop: Rack as a website, synced through Google Drive | this build |
 
 ## Install on the phone
 
@@ -34,6 +35,13 @@ stays on the phone, encrypted by Android.
 After that, updates come from inside the app: a quiet card on **Today** when a new version
 exists, or **Settings → App updates → Check**. Android asks once more, this time to allow Rack to
 install updates. Never uninstall to update: that deletes your data.
+
+## On the laptop
+
+Set it up once with [`docs/google-setup.md`](docs/google-setup.md) (about 15 minutes). Then connect
+the phone under **Settings → Laptop** and open https://dom1911k.github.io/workoutapp/ in Chrome. The
+website holds only the program; your data stays on your devices and in your own Drive. It's
+published after each release, or by hand: **Actions** → **Website** → **Run workflow**.
 
 ## Make a release
 
@@ -78,6 +86,7 @@ npm install
 npm run dev          # the app in a browser (the phone-only parts are switched off)
 npm test             # unit tests
 npm run screens      # screenshots at Pixel 9 size, light and dark, into .cache/screens
+npm run synccheck    # phone → pretend Google Drive → website and back, in two browsers
 npm run simulation   # the weekly review on 8 made-up people, written to docs/simulation.md
 ```
 

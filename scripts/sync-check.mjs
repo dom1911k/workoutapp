@@ -99,42 +99,47 @@ const watch = (page, who) => {
   page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|status of 401/.test(m.text()) && errors.push(`${who}: ${m.text()}`));
   page.on('pageerror', (e) => errors.push(`${who}: ${e.message}`));
 };
-const phoneCtx = await browser.newContext({ ...CTX, viewport: { width: 412, height: 915 } });
-await phoneCtx.exposeFunction('pretendDriveToken', (o) => {
-  if (o.refused) google.tokens.delete(o.refused);
-  return { token: newToken() };
-});
-await phoneCtx.addInitScript(() => {
-  const now = Date.now();
-  const answers = {
-    systemDark: { dark: false },
-    backups: { folder: 'Documents/Rack/Backups', files: [], lastAt: now, lastName: 'x', lastError: null, lastSentAt: now },
-    writeBackup: { folder: 'Documents/Rack/Backups', files: [], lastAt: now, lastName: 'x', lastError: null, lastSentAt: now, written: 'x' },
-    timer: { running: false, endAt: 0, startedAt: 0, title: '', lastRing: null },
-    notificationsAllowed: { allowed: true },
-    askNotifications: { allowed: true },
-    scannerReady: { barcode: true, text: true },
-    aiKeyStatus: { saved: false },
-    takeReminderAnswers: { answers: [] },
-    claudeInstalled: { installed: false },
-    getInfo: { name: 'Rack', id: 'io.github.dom1911k.rack', version: '0.8.0', build: '1' },
-  };
-  window.native = [];
-  const methods = ['systemDark', 'keepAwake', 'writeBackup', 'backups', 'startTimer', 'extendTimer', 'skipTimer', 'timer', 'notificationsAllowed', 'askNotifications', 'scannerReady', 'prepareScanner', 'aiKeyStatus', 'claudeInstalled', 'claudeCleanup', 'setReminders', 'setLogged', 'takeReminderAnswers', 'takeShortcutScan', 'setWidget', 'addWidget', 'driveToken'];
-  window.CapacitorCustomPlatform = { name: 'android', plugins: {} };
-  window.Capacitor = {
-    PluginHeaders: [
-      { name: 'App', methods: [{ name: 'getInfo', rtype: 'promise' }, { name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }] },
-      { name: 'Rack', methods: [...methods.map((name) => ({ name, rtype: 'promise' })), { name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }] },
-      { name: 'Updater', methods: ['check', 'current', 'download', 'install', 'state'].map((name) => ({ name, rtype: 'promise' })).concat([{ name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }]) },
-    ],
-    nativePromise: async (plugin, method, o) => (window.native.push([method, o]), method === 'driveToken' ? window.pretendDriveToken(o) : (answers[method] ?? {})),
-    nativeCallback: () => 'id',
-  };
-});
-phoneCtx.setDefaultTimeout(5000);
-const phone = await phoneCtx.newPage();
-watch(phone, 'phone');
+/** A browser that passes for the app on Android: the phone's own parts answer with something harmless. */
+async function android(who) {
+  const phoneCtx = await browser.newContext({ ...CTX, viewport: { width: 412, height: 915 } });
+  await phoneCtx.exposeFunction('pretendDriveToken', (o) => {
+    if (o.refused) google.tokens.delete(o.refused);
+    return { token: newToken() };
+  });
+  await phoneCtx.addInitScript(() => {
+    const now = Date.now();
+    const answers = {
+      systemDark: { dark: false },
+      backups: { folder: 'Documents/Rack/Backups', files: [], lastAt: now, lastName: 'x', lastError: null, lastSentAt: now },
+      writeBackup: { folder: 'Documents/Rack/Backups', files: [], lastAt: now, lastName: 'x', lastError: null, lastSentAt: now, written: 'x' },
+      timer: { running: false, endAt: 0, startedAt: 0, title: '', lastRing: null },
+      notificationsAllowed: { allowed: true },
+      askNotifications: { allowed: true },
+      scannerReady: { barcode: true, text: true },
+      aiKeyStatus: { saved: false },
+      takeReminderAnswers: { answers: [] },
+      claudeInstalled: { installed: false },
+      getInfo: { name: 'Rack', id: 'io.github.dom1911k.rack', version: '0.8.0', build: '1' },
+    };
+    window.native = [];
+    const methods = ['systemDark', 'keepAwake', 'writeBackup', 'backups', 'startTimer', 'extendTimer', 'skipTimer', 'timer', 'notificationsAllowed', 'askNotifications', 'scannerReady', 'prepareScanner', 'aiKeyStatus', 'claudeInstalled', 'claudeCleanup', 'setReminders', 'setLogged', 'takeReminderAnswers', 'takeShortcutScan', 'setWidget', 'addWidget', 'driveToken'];
+    window.CapacitorCustomPlatform = { name: 'android', plugins: {} };
+    window.Capacitor = {
+      PluginHeaders: [
+        { name: 'App', methods: [{ name: 'getInfo', rtype: 'promise' }, { name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }] },
+        { name: 'Rack', methods: [...methods.map((name) => ({ name, rtype: 'promise' })), { name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }] },
+        { name: 'Updater', methods: ['check', 'current', 'download', 'install', 'state'].map((name) => ({ name, rtype: 'promise' })).concat([{ name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }]) },
+      ],
+      nativePromise: async (plugin, method, o) => (window.native.push([method, o]), method === 'driveToken' ? window.pretendDriveToken(o) : (answers[method] ?? {})),
+      nativeCallback: () => 'id',
+    };
+  });
+  phoneCtx.setDefaultTimeout(5000);
+  const page = await phoneCtx.newPage();
+  watch(page, who);
+  return [phoneCtx, page];
+}
+const [phoneCtx, phone] = await android('phone');
 const lapCtx = await browser.newContext({ ...CTX, viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
 lapCtx.setDefaultTimeout(5000);
 const lap = await lapCtx.newPage();
@@ -157,12 +162,12 @@ const table = (page, name) =>
     name,
   );
 /** What's different between the two, row by row; empty if nothing is. */
-const diff = async (name) => {
+const diff = async (name, here = phone) => {
   const list = async (page) => new Set((await table(page, name)).map((r) => JSON.stringify(r, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v))));
-  const [a, b] = [await list(phone), await list(lap)];
+  const [a, b] = [await list(here), await list(lap)];
   return [...[...a].filter((r) => !b.has(r)).map((r) => `phone ${r}`), ...[...b].filter((r) => !a.has(r)).map((r) => `laptop ${r}`)].join('\n        ');
 };
-const same = async (name) => (last = await diff(name)) === '';
+const same = async (name, here) => (last = await diff(name, here)) === '';
 let last = '';
 let failed = 0;
 const check = (what, ok, more = '') => {
@@ -347,6 +352,34 @@ try {
   check('Phone: still has everything', (await table(phone, 'foodLog')).length === before + 2);
   await click(lap, 'Sign in with Google');
   await until('Laptop: signing in brings it all back, the open workout included', async () => (await lap.getByText('Finish here').count()) && (await same('sets')) && (await same('foodLog')), { nudged: [phone] });
+
+  // A new phone, with a quick start and a weigh-in of its own, joins later.
+  const [newCtx, fresh] = await android('new phone');
+  await fresh.goto('http://localhost:5300/');
+  await fresh.evaluate(async () => {
+    const m = await import('/src/lib/demoSeed.ts');
+    await m.setup(m.today());
+    await m.weigh('2026-01-05', 99);
+  });
+  errors.length = 0;
+  await fresh.reload();
+  await click(fresh, 'Settings');
+  await click(fresh, /^Laptop/);
+  await click(fresh, 'Connect Google Drive');
+  await fresh.getByText('Use what’s in Drive?').waitFor();
+  await shot(fresh, 'joins');
+  await click(fresh, 'Cancel');
+  await fresh.waitForTimeout(300);
+  check('New phone: saying no changes nothing', (await table(fresh, 'weighIns')).length === 1 && !(await fresh.getByText('Last sync').count()));
+  await click(fresh, 'Connect Google Drive');
+  await click(fresh, 'Use Drive’s');
+  await until('New phone: takes over what’s in Drive', () => fresh.getByText('Last sync').count());
+  for (const t of TABLES) check(`New phone: same ${t}`, await same(t, fresh), last);
+  check('New phone: what it had was saved first', await fresh.evaluate(() => window.native.some(([m, o]) => m === 'writeBackup' && o.kind === 'before-restore' && o.text.includes('99'))));
+  await nudge(phone);
+  await phone.waitForTimeout(1500);
+  check('Old phone: its data didn’t change by that', (await same('weighIns')) && (await table(phone, 'weighIns')).length === 2);
+  await newCtx.close();
   check('No errors in either browser', !errors.length, errors.join(' | '));
 } catch (e) {
   failed++;
