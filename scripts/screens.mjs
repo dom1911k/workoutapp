@@ -767,8 +767,14 @@ try {
       await page.getByPlaceholder('Reis, Skyr').fill('Reis');
       await lap('search');
       await closeSheets(page);
+      await page.getByRole('button', { name: /^Add to/ }).click();
+      await tap(page, /^Describe$/);
+      await lap('describe');
+      await closeSheets(page);
       await tap(page, /^Settings$/);
       await lap('settings');
+      await page.evaluate(() => window.scrollTo(0, 9999));
+      await lap('settings-2');
       await tap(page, /^Sync/);
       await lap('sync');
       const id = await page.evaluate(() => window.rackDemo.openSession('upper-b'));

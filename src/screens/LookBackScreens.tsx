@@ -9,6 +9,7 @@ import { Button, Num, Screen, Section, Skeleton } from '../components/ui';
 import { wayBack, wayBackLine } from '../engine/lookback';
 import { bests, type Best } from '../engine/records';
 import { MEASURE } from '../engine/tuning';
+import { laptop } from '../lib/mode';
 import { dayKey } from '../lib/day';
 import { useLiveQuery } from '../lib/live';
 import {
@@ -49,7 +50,7 @@ function usePhoto(id?: string) {
 /** A photo kept in Rack. */
 export function PhotoImg({ id, alt, className = '' }: { id?: string; alt: string; className?: string }) {
   const p = usePhoto(id);
-  if (!p) return <div className={`bg-fill ${className}`} aria-hidden />;
+  if (!p) return <div className={`bg-fill ${className}`}>{p === null && laptop && <p className="p-3 text-[14px] text-ink-soft">{alt}: on your phone, not here.</p>}</div>;
   return <img src={photoUrl(p)} alt={alt} className={`object-cover ${className}`} />;
 }
 
@@ -209,25 +210,27 @@ function NoteSheet({ note, onClose }: { note: Partial<WorkedNote>; onClose: () =
       {NOTE_FIELDS.map(([k, q]) => (
         <TextField key={k} label={q} multiline value={n[k] ?? ''} onChange={(v) => setN({ ...n, [k]: v })} />
       ))}
-      <div className="space-y-2">
-        <div className="label text-ink-soft">Photo, optional</div>
-        {photo && <img src={`data:image/jpeg;base64,${photo.data}`} alt="The new photo" className="max-h-56 w-full border border-rule object-cover" />}
-        {shownPhoto && <PhotoImg id={shownPhoto} alt="Your photo from then" className="max-h-56 w-full border border-rule" />}
-        <div className="flex gap-2">
-          <Button kind="outline" className="flex-1" onClick={() => void pick('gallery')}>
-            <ImagePlus size={18} strokeWidth={1.8} /> Gallery
-          </Button>
-          <Button kind="outline" className="flex-1" onClick={() => void pick('camera')}>
-            <Camera size={18} strokeWidth={1.8} /> Camera
-          </Button>
+      {!laptop && (
+        <div className="space-y-2">
+          <div className="label text-ink-soft">Photo, optional</div>
+          {photo && <img src={`data:image/jpeg;base64,${photo.data}`} alt="The new photo" className="max-h-56 w-full border border-rule object-cover" />}
+          {shownPhoto && <PhotoImg id={shownPhoto} alt="Your photo from then" className="max-h-56 w-full border border-rule" />}
+          <div className="flex gap-2">
+            <Button kind="outline" className="flex-1" onClick={() => void pick('gallery')}>
+              <ImagePlus size={18} strokeWidth={1.8} /> Gallery
+            </Button>
+            <Button kind="outline" className="flex-1" onClick={() => void pick('camera')}>
+              <Camera size={18} strokeWidth={1.8} /> Camera
+            </Button>
+          </div>
+          {(photo || shownPhoto) && (
+            <Button kind="quiet" className="w-full" onClick={() => setPhoto(null)}>
+              Remove the photo
+            </Button>
+          )}
+          <p className="text-[13.5px] leading-snug text-ink-soft">A copy is kept in Rack. The original in your gallery stays where it is.</p>
         </div>
-        {(photo || shownPhoto) && (
-          <Button kind="quiet" className="w-full" onClick={() => setPhoto(null)}>
-            Remove the photo
-          </Button>
-        )}
-        <p className="text-[13.5px] leading-snug text-ink-soft">A copy is kept in Rack. The original in your gallery stays where it is.</p>
-      </div>
+      )}
       <div className="flex gap-2">
         {note.id && (
           <Button
@@ -301,12 +304,16 @@ export function MeasureScreen({ nav }: { nav: Nav }) {
       </Section>
 
       <Section n="02" label="Photos" right={days.length ? dueWords(data.due.photos) : undefined}>
-        {days.length >= 1 ? <Compare photos={data.photos} days={days} /> : <p className="text-[16px] leading-snug text-ink-soft">Front and side, same place and light each time. Comparing two months shows more than the mirror.</p>}
-        <Button kind="outline" className="w-full" onClick={() => setPhotos(true)}>
-          Add photos
-        </Button>
-        <p className="text-[13.5px] leading-snug text-ink-soft">Photos stay in Rack: never in your gallery, and in backups only if you switch that on (Settings → Data).</p>
-        {days.length > 0 && (
+        {laptop ? <p className="text-[16px] leading-snug text-ink-soft">They’re only on your phone. Take and compare them there.</p> : days.length >= 1 ? <Compare photos={data.photos} days={days} /> : <p className="text-[16px] leading-snug text-ink-soft">Front and side, same place and light each time. Comparing two months shows more than the mirror.</p>}
+        {!laptop && (
+          <>
+            <Button kind="outline" className="w-full" onClick={() => setPhotos(true)}>
+              Add photos
+            </Button>
+            <p className="text-[13.5px] leading-snug text-ink-soft">Photos stay in Rack: never in your gallery, and in backups only if you switch that on (Settings → Data).</p>
+          </>
+        )}
+        {!laptop && days.length > 0 && (
           <div>
             {[...days].reverse().map((d) => (
               <PhotoDay key={d} day={d} photos={data.photos.filter((m) => m.day === d)} />

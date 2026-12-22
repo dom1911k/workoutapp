@@ -30,6 +30,7 @@ import { searchIndex, type Pick as Findable } from './catalog';
 import { dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
 import { demo } from './demo';
+import { laptop } from './mode';
 import { useLiveQuery } from './live';
 import { isNative, Rack } from './native';
 
@@ -73,7 +74,7 @@ const setKey = (s: KeyState) => {
 /** Asks Android whether a key is saved. In the browser there's nowhere safe to keep one. */
 function loadKey(): Promise<void> {
   keyLoading ??= (async () => {
-    if (demo) return setKey({ saved: localStorage.getItem('rack.demoKey') !== '0', hint: '…dEm0' });
+    if (demo) return setKey({ saved: !laptop && localStorage.getItem('rack.demoKey') !== '0', hint: '…dEm0' });
     if (!isNative) return setKey({ saved: false });
     try {
       setKey(await Rack.aiKeyStatus());

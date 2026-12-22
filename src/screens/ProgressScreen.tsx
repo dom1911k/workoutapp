@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { Gear } from '../components/Gear';
@@ -254,9 +255,11 @@ function MeasurePart({ nav, waist, photos, due }: { nav: Nav; waist: Measure[]; 
         <Button kind="outline" className="flex-1" onClick={() => setAdd('waist')}>
           Add waist
         </Button>
-        <Button kind="outline" className="flex-1" onClick={() => setAdd('photos')}>
-          Add photos
-        </Button>
+        {!laptop && (
+          <Button kind="outline" className="flex-1" onClick={() => setAdd('photos')}>
+            Add photos
+          </Button>
+        )}
       </div>
       {due.started && (
         <Button kind="quiet" className="w-full" onClick={() => nav.open('measurements')}>
@@ -290,9 +293,11 @@ function SummaryPart() {
           <p className="text-[15px]" role="status">
             Copied, {wordCount(copied.text)} words.
           </p>
-          <Button kind="quiet" className="w-full" onClick={() => void sendToClaude(copied.text)}>
-            Open it in the Claude app
-          </Button>
+          {!laptop && (
+            <Button kind="quiet" className="w-full" onClick={() => void sendToClaude(copied.text)}>
+              Open it in the Claude app
+            </Button>
+          )}
         </>
       )}
       {copied && !copied.ok && (

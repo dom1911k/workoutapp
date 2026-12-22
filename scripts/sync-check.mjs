@@ -135,7 +135,7 @@ await phoneCtx.addInitScript(() => {
 phoneCtx.setDefaultTimeout(5000);
 const phone = await phoneCtx.newPage();
 watch(phone, 'phone');
-const lapCtx = await browser.newContext({ ...CTX, viewport: { width: 1440, height: 900 } });
+const lapCtx = await browser.newContext({ ...CTX, viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
 lapCtx.setDefaultTimeout(5000);
 const lap = await lapCtx.newPage();
 watch(lap, 'laptop');
@@ -258,6 +258,21 @@ try {
   await lap.waitForTimeout(150);
   await lap.keyboard.press('Escape');
   await until('Laptop: Esc closes what’s open', async () => !(await lap.getByRole('dialog').count()));
+
+  // "Describe" without a key: by way of claude.ai and the clipboard.
+  await click(lap, /^Add to/);
+  await click(lap, 'Describe');
+  await lap.getByRole('textbox').last().fill('150 g salmon and rice');
+  await click(lap, 'Copy the request for Claude');
+  await lap.getByText('paste it into a chat on claude.ai').waitFor();
+  check('Laptop: the request for Claude is on the clipboard', /150 g salmon and rice/.test(await lap.evaluate(() => navigator.clipboard.readText())));
+  const claude = (name, name_de, grams, k, p, c, f) => ({ name, name_de, prep: 'cooked', grams, amount_given: true, kcal_100g: k, protein_100g: p, carbs_100g: c, fat_100g: f });
+  await lap.evaluate((t) => navigator.clipboard.writeText(t), `Here you go:\n\`\`\`json\n${JSON.stringify({ items: [claude('salmon', 'Lachs', 150, 206, 22, 0, 13), claude('rice', 'Reis', 200, 130, 2.7, 28, 0.3)], saved_meal: '' })}\n\`\`\``);
+  await click(lap, 'Paste Claude’s answer');
+  await until('Laptop: Claude’s answer becomes a list to check', () => lap.getByRole('dialog').getByText(/salmon|Lachs/i).count());
+  await shot(lap, 'described');
+  await lap.keyboard.press('Escape');
+  await lap.keyboard.press('Escape');
 
   // A workout started on the laptop.
   await click(lap, 'Train');

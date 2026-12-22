@@ -6,6 +6,7 @@ import { candidatesFor } from './ai';
 import { searchIndex } from './catalog';
 import { db } from './db';
 import { demo } from './demo';
+import { laptop } from './mode';
 import { isNative, Rack } from './native';
 
 /**
@@ -24,7 +25,7 @@ const demoWin = () => window as unknown as DemoWindow;
 export async function sendToClaude(text: string, photo?: string): Promise<Sent> {
   if (isNative) return Rack.shareToClaude({ text, ...(photo ? { photo } : {}) });
   // The screenshot tool: as on the phone, with the Claude app installed.
-  if (demo) return (demoWin().rackDemoSent = { text, photo: !!photo }), { app: 'claude', installed: true };
+  if (demo && !laptop) return (demoWin().rackDemoSent = { text, photo: !!photo }), { app: 'claude', installed: true };
   try {
     await navigator.clipboard.writeText(text);
   } catch {

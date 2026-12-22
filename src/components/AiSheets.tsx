@@ -183,7 +183,7 @@ export function Failed({ why, onRetry, onRough }: { why: AiFailure; onRetry?: ()
 export function ClaudeButton({ main, onClick, big, disabled }: { main: boolean; onClick: () => void; big?: boolean; disabled?: boolean }) {
   return (
     <Button kind={main ? 'primary' : 'outline'} big={big} disabled={disabled} className="w-full" onClick={onClick}>
-      <Send size={18} strokeWidth={1.8} aria-hidden /> Ask in the Claude app
+      <Send size={18} strokeWidth={1.8} aria-hidden /> {laptop ? 'Copy the request for Claude' : 'Ask in the Claude app'}
     </Button>
   );
 }
@@ -196,7 +196,7 @@ function sentText(sent?: Sent): string {
     return sent.installed === false
       ? `The Claude app isn’t on this phone, so Android asked where to send it. The request is on the clipboard: paste it into Claude wherever you use it. ${back}`
       : `The request is on the clipboard: in Claude, long-press the message box and Paste. ${back}`;
-  return `The request is on the clipboard: paste it into Claude (claude.ai). ${back}`;
+  return `The request is on the clipboard: paste it into a chat on claude.ai. ${back}`;
 }
 
 /**
@@ -232,7 +232,7 @@ export function ClaudeWait({ sent, onPaste, onAgain, onRough, roughLabel = 'Roug
       </Button>
       {manual !== null && (
         <div className="space-y-2">
-          <p className="text-[14px] leading-snug text-ink-soft">Rack couldn’t read the clipboard. Long-press the box and Paste.</p>
+          <p className="text-[14px] leading-snug text-ink-soft">Rack couldn’t read the clipboard. {laptop ? 'Click the box and press Ctrl+V.' : 'Long-press the box and Paste.'}</p>
           <TextField multiline label="Claude’s answer" value={manual} onChange={setManual} />
           <Button kind="solid" className="w-full" disabled={!manual.trim() || busy} onClick={() => void use(manual)}>
             Use this
@@ -246,7 +246,7 @@ export function ClaudeWait({ sent, onPaste, onAgain, onRough, roughLabel = 'Roug
           </Button>
         )}
         <Button kind="quiet" className="flex-1" onClick={onAgain}>
-          Send again
+          {laptop ? 'Copy again' : 'Send again'}
         </Button>
       </div>
     </div>
@@ -376,7 +376,7 @@ export function fillWord(f: Fill): string {
 export function PhotoView({ id, small }: { id?: string; small?: boolean }) {
   const p = useLiveQuery(async () => (await getPhoto(id)) ?? null, [id]);
   if (p === undefined) return <div className={`skeleton bg-fill ${small ? 'h-28' : 'h-48'}`} aria-hidden />;
-  if (!p) return <p className="text-[14px] text-ink-soft">{laptop ? 'The photo is on your phone. Fill it in there, or take a rough guess here.' : 'The photo isn’t on this phone (photos aren’t in backups).'}</p>;
+  if (!p) return <p className="text-[14px] text-ink-soft">{laptop ? 'The photo is on your phone, not here.' : 'The photo isn’t on this phone (photos aren’t in backups).'}</p>;
   return <img src={photoUrl(p)} alt="The meal photo" className={`w-full border border-ink object-cover ${small ? 'max-h-36' : 'max-h-64'}`} />;
 }
 
@@ -403,6 +403,8 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
   }
   const fill = e.fill;
   const list = items ?? fill.proposal?.items ?? [];
+  // §11.1 photos stay on the phone, so an estimate starts there.
+  const elsewhere = laptop && (fill.state === 'waiting' || fill.state === 'failed');
   const send = () => void sendFill(e.id, { plateG: plateG ?? fill.plateG, note: note || fill.note });
   const askClaude = async () => setSent(await askFillInClaude(e.id, mealName, { plateG: plateG ?? fill.plateG, note: note || fill.note }));
   const closeWith = (text: string, undo?: () => void) => {
@@ -426,13 +428,19 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
   return (
     <Sheet title={`${mealName}, to fill in`} onClose={close}>
       <PhotoView id={fill.photoId} small={fill.state === 'ready'} />
-      {fill.state === 'waiting' && fill.asked && (
+      {elsewhere && (
+        <>
+          <p className="text-[16px] leading-snug">Fill it in on the phone, or make a rough guess here.</p>
+          {roughGrid}
+        </>
+      )}
+      {!elsewhere && fill.state === 'waiting' && fill.asked && (
         <>
           <ClaudeWait sent={sent} onPaste={(t) => pasteFill(e.id, t)} onAgain={() => void askClaude()} onRough={() => setRough(true)} />
           {rough && roughGrid}
         </>
       )}
-      {fill.state === 'waiting' && !fill.asked && (
+      {!elsewhere && fill.state === 'waiting' && !fill.asked && (
         <div className="space-y-3">
           <div className="flex gap-4">
             <NumberField stack className="w-36" label="Plate weight" unit="g" decimal={false} placeholder="optional" value={plateG ?? fill.plateG} onChange={setPlateG} />
@@ -464,7 +472,7 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
           )}
         </>
       )}
-      {fill.state === 'failed' && (
+      {!elsewhere && fill.state === 'failed' && (
         <>
           <Failed why={fill.failed ?? 'error'} onRetry={ai.ready ? send : undefined} />
           <ClaudeButton main={false} onClick={() => void askClaude()} />
@@ -550,9 +558,11 @@ export function CameraBody({ day, meal, name, first, onFill }: { day: string; me
   };
   return (
     <div className="flex gap-2">
-      <Button big={first} kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => void photo()}>
-        <Camera size={18} strokeWidth={1.8} aria-hidden /> Photo
-      </Button>
+      {!laptop && (
+        <Button big={first} kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => void photo()}>
+          <Camera size={18} strokeWidth={1.8} aria-hidden /> Photo
+        </Button>
+      )}
       <Button big={first} kind="outline" className="flex-1" onClick={() => void ate()}>
         Ate
       </Button>
