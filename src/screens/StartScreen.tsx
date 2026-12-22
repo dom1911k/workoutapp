@@ -145,7 +145,7 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
 
       <div className="h-20" aria-hidden />
       {/* The main button stays in reach at the bottom (§10.4), above the tabs. */}
-      <div className="fixed inset-x-0 z-20 mx-auto max-w-xl bg-bg px-[18px] pt-2" style={{ bottom: 'calc(66px + env(safe-area-inset-bottom))' }}>
+      <div className="fixed right-0 left-(--side) z-20 mx-auto max-w-xl bg-bg px-[18px] pt-2 wide:max-w-2xl wide:pb-3" style={{ bottom: 'calc(var(--tabs) + env(safe-area-inset-bottom))' }}>
         <Button big className="w-full" disabled={!plan || busy} onClick={() => void start()}>
           Start {chosen === 'full' ? '' : chosen === 'short' ? 'short ' : 'minimum '}
           {t.name}

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { SyncNotice } from '../components/SyncLine';
+import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ScanLine } from 'lucide-react';
@@ -227,9 +229,11 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
                 <Button big={first && !left} kind={left ? 'outline' : first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => setAdd(id)}>
                   Add {a.name.toLowerCase()}
                 </Button>
-                <Button big={first && !left} kind="outline" className="flex-1" onClick={() => setScan(id)}>
-                  <ScanLine size={18} strokeWidth={1.8} aria-hidden /> Scan
-                </Button>
+                {!laptop && (
+                  <Button big={first && !left} kind="outline" className="flex-1" onClick={() => setScan(id)}>
+                    <ScanLine size={18} strokeWidth={1.8} aria-hidden /> Scan
+                  </Button>
+                )}
               </div>
               </>
             )}
@@ -299,6 +303,7 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
         </div>
       )}
       <UpdateNotice />
+      <SyncNotice onOpen={() => nav.open('sync')} />
       {shown.map((c, i) => (
         <Section key={c.key} n={String(i + 1).padStart(2, '0')} label={c.label} right={c.right}>
           {c.body(i === 0)}

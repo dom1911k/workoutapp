@@ -48,12 +48,20 @@ export const unsent = async (d: RackDB, sentUpTo: number) => {
   return d.stamps.where('at').above(sentUpTo).filter((s) => s.dev === dev).count();
 };
 
-/** Takes over what's newer in another device's file, all or nothing. Returns how many rows changed. */
-export async function mergeFile(d: RackDB, file: SyncFile): Promise<number> {
+export interface Merged {
+  /** Rows taken over. */
+  changed: number;
+  /** Doubles taken out: the other device needs to hear about that. */
+  dropped: number;
+}
+
+/** Takes over what's newer in another device's file, all or nothing. */
+export async function mergeFile(d: RackDB, file: SyncFile): Promise<Merged> {
   const names = BACKUP_TABLES.filter((t) => file.tables[t]?.length);
-  if (!names.length) return 0;
   const clock = clockOf(d);
   let changed = 0;
+  let dropped = 0;
+  if (!names.length) return { changed, dropped };
   await d.transaction('rw', [...names, 'stamps'].map((t) => d.table(t)), async () => {
     const have = new Map((await d.stamps.toArray()).map((s) => [s.id, s as Stamp]));
     // Every write below is stamped as changed here and now. This puts back when and where it was.
@@ -81,15 +89,10 @@ export async function mergeFile(d: RackDB, file: SyncFile): Promise<number> {
       if (!drop.length) continue;
       await d.table(t).bulkDelete(drop.map((r) => r.key));
       await restamp(t, drop.map((r) => [r.key, { ...r.stamp, gone: true }]));
+      dropped += drop.length;
     }
   });
-  return changed;
-}
-
-/** After an app start: the clock goes on from the newest change on this device. */
-export async function windClock(d: RackDB) {
-  const s = await d.stamps.orderBy('at').last();
-  if (s) clockOf(d).last = Math.max(clockOf(d).last, s.at);
+  return { changed, dropped };
 }
 
 /**

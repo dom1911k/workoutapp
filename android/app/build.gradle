@@ -67,6 +67,8 @@ dependencies {
     implementation "com.google.android.gms:play-services-mlkit-text-recognition:19.0.2"
     // Asking Play services to fetch the two modules above ahead of the first use.
     implementation "com.google.android.gms:play-services-base:18.11.1"
+    // Access to Rack's own folder in Google Drive, for the sync with the laptop (§11.1).
+    implementation "com.google.android.gms:play-services-auth:22.0.0"
     testImplementation "junit:junit:$junitVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }

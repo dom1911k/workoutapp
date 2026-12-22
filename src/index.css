@@ -53,10 +53,60 @@ html.dark {
   color-scheme: dark;
 }
 
+/* The laptop's version (lib/mode.ts) in a window wide enough for the menu at the side. */
+@custom-variant wide {
+  @media (min-width: 900px) {
+    html.laptop & {
+      @slot;
+    }
+  }
+}
+/* The workout is read from a step away: big when there's room, side by side on a low screen. */
+@custom-variant tall {
+  @media (min-width: 900px) and (min-height: 820px) {
+    html.laptop & {
+      @slot;
+    }
+  }
+}
+@custom-variant low {
+  @media (min-width: 900px) and (max-height: 819px) {
+    html.laptop & {
+      @slot;
+    }
+  }
+}
+
+:root {
+  /* The tab bar at the bottom; what floats above it is placed with this. */
+  --tabs: 66px;
+  --side: 0px;
+}
+@media (min-width: 900px) {
+  html.laptop {
+    --tabs: 0px;
+    --side: 208px;
+  }
+}
+
 html,
 body,
 #root {
   height: 100%;
+}
+
+/* A mouse instead of a thumb: say what can be clicked. */
+html.laptop button:not(:disabled) {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  html.laptop button:not(:disabled):hover {
+    background-image: linear-gradient(rgb(128 128 120 / 0.14) 0 0);
+  }
+}
+html.laptop button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
 /* Also behind the page when it scrolls past the bottom (index.html sets it before the CSS loads). */

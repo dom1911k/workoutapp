@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import { ScanLine, X } from 'lucide-react';
 import { BLS_CREDIT } from '../engine/bls';
@@ -272,14 +273,16 @@ function SearchPanel({ onPick, onScan, onNew, target, onClose, meals }: { onPick
             </button>
           )}
         </label>
-        <Button kind="outline" className="!min-h-12 !px-3" onClick={onScan}>
-          <ScanLine size={18} strokeWidth={1.8} /> Scan
-        </Button>
+        {!laptop && (
+          <Button kind="outline" className="!min-h-12 !px-3" onClick={onScan}>
+            <ScanLine size={18} strokeWidth={1.8} /> Scan
+          </Button>
+        )}
       </div>
 
       {info === null && (
         <Box>
-          The food database (7,140 foods) isn’t on this phone yet, so only your own foods and scanned packs are found.{' '}
+          The food database (7,140 foods) isn’t on this {laptop ? 'laptop' : 'phone'} yet, so only your own foods and scanned packs are found.{' '}
           <button className="font-semibold underline underline-offset-4" onClick={() => (onClose(), openFromAnywhere({ page: 'foodData' }))}>
             Import it once
           </button>
@@ -291,7 +294,7 @@ function SearchPanel({ onPick, onScan, onNew, target, onClose, meals }: { onPick
           {hits.map((h) => (
             <ResultRow key={h.item.id} h={h} onClick={() => onPick(h, prefer ?? {})} target={target} />
           ))}
-          {!hits.length && index && <p className="py-3 text-[15px] text-ink-soft">Nothing on the phone for “{q}”. Search online, or add it as your own food.</p>}
+          {!hits.length && index && <p className="py-3 text-[15px] text-ink-soft">Nothing {laptop ? 'here' : 'on the phone'} for “{q}”. Search online, or add it as your own food.</p>}
           {online?.q === q.trim() &&
             (online.foods.length ? (
               <>

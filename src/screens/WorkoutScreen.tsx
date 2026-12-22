@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ReserveChips, Stepper } from '../components/inputs';
 import { BandSwatch, PlateChangeText, Sleeve } from '../components/Plates';
+import { SyncLine } from '../components/SyncLine';
 import { toast } from '../components/Toast';
 import { Button, Num, Skeleton } from '../components/ui';
 import { AddExerciseSheet, MenuSheet, NoteSheet, PainSheet, PrefRow, SwapSheet } from '../components/WorkoutSheets';
@@ -14,8 +15,10 @@ import { SECONDS_STEP } from '../engine/tuning';
 import type { Gym } from '../engine/types';
 import { db, getMeta, setMeta } from '../lib/db';
 import { lightTap } from '../lib/haptics';
+import { laptop } from '../lib/mode';
 import { isNative, Rack } from '../lib/native';
 import { fmtKg } from '../lib/num';
+import { keepScreenOn, restTimer, type Rest } from '../lib/restTimer';
 import {
   addSet,
   answerReserve,
@@ -65,11 +68,6 @@ const setText = (i: PlanItem, w: number | undefined, reps: number, band?: string
   return i.seconds ? `${reps} seconds` : `${reps} reps`;
 };
 
-interface Rest {
-  until: number;
-  total: number;
-}
-
 /**
  * §5.7 the workout screen: one exercise at a time, big numbers, usable with one sweaty thumb.
  * One big tap logs a set as planned. Every set is saved the moment it's tapped.
@@ -89,26 +87,26 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
 
   // §5.7: the screen stays on while the workout is open.
   useEffect(() => {
-    if (!isNative || past) return;
-    void Rack.keepAwake({ on: true }).catch(() => undefined);
-    return () => void Rack.keepAwake({ on: false }).catch(() => undefined);
+    if (!past) return keepScreenOn();
   }, [past]);
 
-  // The rest timer runs natively (screen off, app in the background); the screen follows it.
+  // The rest timer runs on its own (lib/restTimer); the screen follows it.
   useEffect(() => {
-    if (!isNative) return;
-    void Rack.timer().then((t) => t.running && setRest({ until: t.endAt, total: Math.round((t.endAt - t.startedAt) / 1000) }));
-    const sub = Rack.addListener('timer', (t) => setRest(t.running ? { until: t.endAt, total: Math.round((t.endAt - t.startedAt) / 1000) } : null));
-    return () => void sub.then((h) => h.remove());
+    void restTimer.now().then(setRest);
+    return restTimer.listen(setRest);
   }, []);
   useEffect(() => {
     if (!rest) return;
-    const t = setInterval(() => {
-      setNow(Date.now());
-      if (!isNative && Date.now() >= rest.until) setRest(null);
-    }, 250);
+    const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, [rest]);
+
+  // The laptop's tab shows the seconds left, for when something else is in front.
+  const secondsLeft = laptop && rest && rest.until > now ? Math.ceil((rest.until - now) / 1000) : 0;
+  useEffect(() => {
+    document.title = secondsLeft ? `${clock(secondsLeft)} rest` : 'Rack';
+    return () => void (document.title = 'Rack');
+  }, [secondsLeft]);
 
   const x = session && sets ? current(session, sets) : undefined;
   const xKey = x ? `${x.item.key}#${x.idx}` : '';
@@ -126,19 +124,21 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const startRest = useCallback(
     async (seconds: number, text: string) => {
       if (past || seconds <= 0) return;
-      if (isNative) {
-        // §4: notifications are asked when the first rest timer starts, with one sentence why.
-        if (!(await getMeta('notifAsked', false))) {
-          await setMeta('notifAsked', true);
-          toast('Allow notifications so the rest timer can ring with the screen off.', 4000);
-          await Rack.askNotifications().catch(() => undefined);
-        }
-        const t = await Rack.startTimer({ seconds, title: 'Rest', text });
-        setRest({ until: t.endAt, total: seconds });
-      } else setRest({ until: Date.now() + seconds * 1000, total: seconds });
+      // §4: notifications are asked when the first rest timer starts, with one sentence why.
+      if (isNative && !(await getMeta('notifAsked', false))) {
+        await setMeta('notifAsked', true);
+        toast('Allow notifications so the rest timer can ring with the screen off.', 4000);
+        await Rack.askNotifications().catch(() => undefined);
+      }
+      setRest(await restTimer.start(seconds, text));
     },
     [past],
   );
+
+  const skipRest = async () => {
+    await restTimer.skip();
+    setRest(null);
+  };
 
   if (!session || !sets || !gym) return <div className="px-[18px] pt-safe"><Skeleton /></div>;
   if (session.status !== 'active') return <div className="px-[18px] pt-safe"><p className="py-10 text-[18px]">This workout is finished.</p><Button onClick={() => nav.back()}>Back</Button></div>;
@@ -171,10 +171,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       const next = current(r.session, after);
       const secs = next ? restAfter(r.session, after, x) : 0;
       if (next && secs > 0) await startRest(secs, `Next: ${next.item.name}, ${setText(next.item, next.set.weight, next.set.reps, bandName(next.set.band))}`);
-      else if (rest) {
-        if (isNative) await Rack.skipTimer();
-        setRest(null);
-      }
+      else if (rest) await skipRest();
     } finally {
       setBusy(false);
     }
@@ -202,16 +199,13 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
     if (s) {
       setLastRow(null);
       setEdit(null);
-      if (rest) {
-        if (isNative) await Rack.skipTimer();
-        setRest(null);
-      }
+      if (rest) await skipRest();
       toast('Last set taken back.');
     }
   };
 
   const finish = async () => {
-    if (isNative && rest) await Rack.skipTimer().catch(() => undefined);
+    if (rest) await skipRest().catch(() => undefined);
     const s = await finishSession(session);
     if (s.status === 'done') nav.replace('end', { id: s.id });
     else nav.back();
@@ -283,9 +277,11 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
     </>
   );
 
+  const side = laptop && <SessionList session={session} sets={sets} now={x && { key: x.item.key, idx: x.idx }} bandName={bandName} />;
+
   if (!x)
     return (
-      <div className="mx-auto flex min-h-full max-w-xl flex-col px-[18px] pt-safe pb-safe">
+      <Frame side={side}>
         {header}
         {reserveQuestion}
         <div className="flex-1 py-6">
@@ -323,7 +319,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
         </div>
         {sheet === 'add' && <AddExerciseSheet session={session} onClose={() => setSheet(null)} />}
         {sheet === 'menu' && <MenuSheet session={session} sets={sets} onClose={() => setSheet(null)} onUndo={() => void undo()} onFinish={() => void finish()} onAdd={() => setSheet('add')} />}
-      </div>
+      </Frame>
     );
 
   const item = x.item;
@@ -359,14 +355,14 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   if (resting) {
     const left = Math.ceil((rest.until - now) / 1000);
     return (
-      <div className="mx-auto flex min-h-full max-w-xl flex-col px-[18px] pt-safe pb-safe">
+      <Frame side={side}>
         {header}
         <section className="mt-2 space-y-2 border-b-2 border-ink pt-2 pb-4">
           <div className="label flex justify-between">
             <span>Rest</span>
             <span className="text-[13px] font-medium tracking-normal text-ink-soft normal-case">of {clock(rest.total)}</span>
           </div>
-          <div className="text-center font-mono text-[104px] leading-none font-medium tracking-[-0.06em] tabular" role="timer" aria-live="off">
+          <div className="text-center font-mono text-[104px] leading-none low:text-[132px] tall:text-[210px] font-medium tracking-[-0.06em] tabular" role="timer" aria-live="off">
             <Num>{clock(left)}</Num>
           </div>
           <div className="relative h-2.5 bg-fill" aria-hidden>
@@ -377,12 +373,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
               big
               kind="outline"
               className="flex-1 !normal-case"
-              onClick={async () => {
-                if (isNative) {
-                  const t = await Rack.extendTimer({ seconds: 30 });
-                  setRest({ until: t.endAt, total: rest.total + 30 });
-                } else setRest({ until: rest.until + 30_000, total: rest.total + 30 });
-              }}
+              onClick={async () => setRest(await restTimer.extend(30))}
             >
               +30 s
             </Button>
@@ -390,10 +381,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
               big
               kind="outline"
               className="flex-1"
-              onClick={async () => {
-                if (isNative) await Rack.skipTimer();
-                setRest(null);
-              }}
+              onClick={() => void skipRest()}
             >
               Skip rest
             </Button>
@@ -407,7 +395,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
               {item.name} · {KIND[x.set.kind].toLowerCase()}
             </span>
           </div>
-          <p className="text-[20px] leading-snug">{setText(item, weight, reps, bandName(band))}</p>
+          <p className="text-[20px] leading-snug wide:font-mono wide:text-[34px] wide:tracking-[-0.03em]">{setText(item, weight, reps, bandName(band))}</p>
           {plates && (
             <div className="flex items-center justify-between">
               <Sleeve plates={plates.sleeve} added={plates.added} colors={gym.plates} />
@@ -415,19 +403,19 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
             </div>
           )}
         </section>
-        <p className="mt-auto pb-2 text-center text-[14px] text-ink-soft">Screen off is fine: it buzzes and chimes when it’s time.</p>
+        <p className="mt-auto pb-2 text-center text-[14px] text-ink-soft">{laptop ? 'It chimes when it’s time, also with another tab in front.' : 'Screen off is fine: it buzzes and chimes when it’s time.'}</p>
         <Button kind="quiet" className="mb-2 w-full" onClick={() => void undo()}>
           Undo last set
         </Button>
         {sheet === 'menu' && <MenuSheet session={session} sets={sets} onClose={() => setSheet(null)} onUndo={() => void undo()} onFinish={() => void finish()} onAdd={() => setSheet('add')} />}
         {sheet === 'add' && <AddExerciseSheet session={session} onClose={() => setSheet(null)} />}
-      </div>
+      </Frame>
     );
   }
 
   // ---- Set view ----
   return (
-    <div className="mx-auto flex min-h-full max-w-xl flex-col px-[18px] pt-safe pb-safe">
+    <Frame side={side}>
       {header}
       <h1 className="pt-2 pb-2 text-[34px] leading-[1.05] tracking-[-0.03em]">{partner ? `Superset ${letter}` : item.name}</h1>
       {item.askPref && <PrefRow item={item} session={session} onSwap={() => setSheet('swap')} />}
@@ -470,6 +458,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
             <span className="text-[13px] font-medium tracking-normal text-ink-soft normal-case">last {setText(item, lastSame.weight, lastSame.reps, bandName(lastSame.band))}</span>
           )}
         </div>
+        <div className={`space-y-1.5 ${item.load === 'bodyweight' ? '' : 'low:grid low:grid-cols-2 low:gap-8 low:space-y-0'}`}>
         {item.load !== 'bodyweight' && (
           <Stepper
             size="xl"
@@ -481,6 +470,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
           />
         )}
         <Stepper size={item.load === 'bodyweight' ? 'xl' : 'lg'} label={item.seconds ? 'seconds' : 'reps'} value={String(reps)} unit={unitReps} onStep={stepReps} onType={(n) => setEdit({ key: xKey, weight, band, reps: Math.max(0, Math.round(n)) })} typeDecimal={false} />
+        </div>
         {plates && (
           <div className="flex items-center justify-between border-t border-rule pt-1">
             <Sleeve plates={plates.sleeve} added={plates.added} colors={gym.plates} />
@@ -500,7 +490,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       )}
       {!partner && nextLine && <KV k="Next">{nextLine}</KV>}
 
-      <div className="mt-auto pt-3">
+      <div className="mt-auto pt-3 wide:sticky wide:bottom-0 wide:bg-bg wide:pb-4">
         <div className="flex border-[1.5px] border-ink">
           {(
             [
@@ -541,7 +531,62 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       {sheet === 'note' && <NoteSheet session={session} item={item} onClose={() => setSheet(null)} />}
       {sheet === 'add' && <AddExerciseSheet session={session} onClose={() => setSheet(null)} />}
       {sheet === 'menu' && <MenuSheet session={session} sets={sets} item={item} onClose={() => setSheet(null)} onUndo={() => void undo()} onFinish={() => void finish()} onAdd={() => setSheet('add')} />}
+    </Frame>
+  );
+}
+
+/** One column on the phone. On the laptop, the whole session next to the set I'm on. */
+function Frame({ side, children }: { side: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mx-auto min-h-full max-w-xl wide:grid wide:h-dvh wide:max-w-[1120px] wide:grid-cols-[minmax(0,1fr)_340px] wide:gap-10 wide:px-6">
+      <div className="flex min-h-full flex-col px-[18px] pt-safe pb-safe wide:min-h-0 wide:overflow-y-auto wide:pt-4 wide:pb-0">
+        <SyncLine onlyProblem className="border-b border-rule pb-3 wide:hidden" />
+        {children}
+      </div>
+      {side && <aside className="hidden min-h-0 flex-col overflow-y-auto border-l border-rule py-6 pl-8 wide:flex">{side}</aside>}
     </div>
+  );
+}
+
+/** Every exercise of the session with its sets: ticked with what I did, or what's planned. */
+function SessionList({ session, sets, now, bandName }: { session: SessionRow; sets: SetRow[]; now?: { key: string; idx: number }; bandName: (id?: string) => string | undefined }) {
+  return (
+    <>
+      <div className="label pb-2">Session</div>
+      <ol className="border-t-2 border-ink">
+        {visibleItems(session, sets).map((i) => {
+          const mine = i.key === now?.key;
+          return (
+            <li key={i.key} aria-current={mine ? 'step' : undefined} className="relative border-b border-rule py-2.5">
+              {mine && <span className="absolute inset-y-2.5 -left-4 w-[5px] bg-accent" aria-hidden />}
+              <p className={`text-[16px] leading-snug ${mine ? 'font-semibold' : ''}`}>
+                {i.name}
+                {i.skipped && <span className="text-ink-soft"> · skipped</span>}
+              </p>
+              {!i.skipped && (
+                <ul className="mt-0.5 font-mono text-[13px] leading-[1.55]">
+                  {i.sets.map((p, idx) => {
+                    const did = sets.find((r) => r.itemKey === i.key && r.idx === idx);
+                    if (!did && i.ended) return null;
+                    const next = mine && idx === now?.idx;
+                    return (
+                      <li key={idx} className={`flex gap-2 ${did || next ? 'text-ink' : 'text-ink-soft'} ${next ? 'font-semibold' : ''}`}>
+                        <span className="w-4 shrink-0" aria-label={did ? 'done' : next ? 'now' : 'planned'}>
+                          {did ? '✓' : next ? '→' : '·'}
+                        </span>
+                        <span className="min-w-0 flex-1">{did ? setText(i, did.weight, did.reps, bandName(did.band)) : setText(i, p.weight, p.reps, bandName(p.band))}</span>
+                        {p.kind === 'warmup' ? <span className="text-ink-soft">warm-up</span> : did?.reserve !== undefined && <span className="text-ink-soft">{did.reserve} left</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <SyncLine className="mt-auto pt-6" />
+    </>
   );
 }
 

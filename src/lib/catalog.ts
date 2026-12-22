@@ -26,6 +26,32 @@ export function blsFoods(): Promise<BlsRow[]> {
   return rows;
 }
 
+async function keepBls(foods: BlsRow[], info: BlsInfo) {
+  await db.catalog.put({ id: 'bls', version: '4.0', foods } as never);
+  await setMeta('blsInfo', info);
+  rows = Promise.resolve(foods);
+}
+
+/**
+ * §11.1 the food database as one file for Drive, so the laptop doesn't need the import. It's
+ * public data and never changes, so it's sent once.
+ */
+export async function blsText(): Promise<string | undefined> {
+  const info = await blsInfo();
+  const foods = await blsFoods();
+  return info && foods.length ? JSON.stringify({ app: 'rack-foods', info, foods }) : undefined;
+}
+export async function takeBls(text: string): Promise<boolean> {
+  try {
+    const f = JSON.parse(text) as { app?: string; info: BlsInfo; foods: BlsRow[] };
+    if (f.app !== 'rack-foods' || !(f.foods.length >= BLS_MIN_FOODS)) return false;
+    await keepBls(f.foods, f.info);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Reads the BLS main file (BLS_4_0_Daten_2025_DE.xlsx). Finds the sheet with the food data by
  * its columns, keeps 8 values per food, and replaces any earlier import in one go.
@@ -50,9 +76,7 @@ export async function importBls(file: Blob & { name?: string }, progress: (foods
     }
     if (!cols) continue;
     if (found.length < BLS_MIN_FOODS) throw new Error(`Only ${found.length} foods found. Pick the main file, BLS_4_0_Daten_2025_DE.xlsx, not the code list.`);
-    await db.catalog.put({ id: 'bls', version: '4.0', foods: found } as never);
-    await setMeta('blsInfo', { count: found.length, importedAt: Date.now(), fileName: file.name } satisfies BlsInfo);
-    rows = Promise.resolve(found);
+    await keepBls(found, { count: found.length, importedAt: Date.now(), fileName: file.name });
     return found.length;
   }
   throw new Error('This isn’t the food database file. Pick BLS_4_0_Daten_2025_DE.xlsx from the download.');

@@ -26,12 +26,12 @@ export function useBackClose(onClose: () => void, active = true) {
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useBackClose(onClose);
   return (
-    <div className="fade-in fixed inset-0 z-40 flex items-end bg-scrim/50" onClick={onClose}>
+    <div className="fade-in fixed inset-0 z-40 flex items-end bg-scrim/50 wide:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="pb-safe mx-auto max-h-[88vh] w-full max-w-xl overflow-y-auto border-t-2 border-ink bg-bg px-[18px] pt-2"
+        className="pb-safe mx-auto max-h-[88vh] w-full max-w-xl overflow-y-auto border-t-2 border-ink bg-bg px-[18px] pt-2 wide:border-2 wide:px-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2 pb-2">

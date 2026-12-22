@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, ScanLine } from 'lucide-react';
+import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { AddSheet, EntrySheet, mealName, numbers, useFoodDay, UsualRow } from '../components/FoodSheets';
@@ -223,10 +224,12 @@ export function EatScreen({ nav }: { nav: Nav }) {
       </div>
 
       <div className="h-24" aria-hidden />
-      <div className="pointer-events-none fixed inset-x-0 z-20 mx-auto flex max-w-xl justify-end gap-2 px-[18px]" style={{ bottom: 'calc(80px + env(safe-area-inset-bottom))' }}>
-        <button onClick={() => setScan({ meal: plusMeal })} aria-label="Scan a pack" className="pointer-events-auto flex h-16 w-16 items-center justify-center border-2 border-ink bg-bg active:bg-fill">
-          <ScanLine size={26} strokeWidth={1.8} />
-        </button>
+      <div className="pointer-events-none fixed right-0 left-(--side) z-20 mx-auto flex max-w-xl justify-end gap-2 px-[18px] wide:max-w-2xl" style={{ bottom: 'calc(var(--tabs) + 14px + env(safe-area-inset-bottom))' }}>
+        {!laptop && (
+          <button onClick={() => setScan({ meal: plusMeal })} aria-label="Scan a pack" className="pointer-events-auto flex h-16 w-16 items-center justify-center border-2 border-ink bg-bg active:bg-fill">
+            <ScanLine size={26} strokeWidth={1.8} />
+          </button>
+        )}
         <button onClick={() => setAdd({ meal: plusMeal })} aria-label={`Add to ${mealName(f.anchors, plusMeal)}`} className="pointer-events-auto flex h-16 items-center gap-2 bg-accent px-5 font-mono text-[14px] font-semibold tracking-[0.07em] text-on-accent uppercase active:brightness-95">
           <Plus size={24} strokeWidth={2.2} /> {mealName(f.anchors, plusMeal)}
         </button>

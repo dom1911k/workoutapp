@@ -15,7 +15,7 @@ export function Screen({ title, meta, subtitle, onBack, right, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="fade-in mx-auto max-w-xl px-[18px] pt-safe pb-28">
+    <div className="fade-in mx-auto max-w-xl px-[18px] pt-safe pb-28 wide:max-w-2xl wide:pt-6 wide:pb-16">
       <header className="pt-1">
         <div className="flex min-h-12 items-center gap-1">
           {onBack && (

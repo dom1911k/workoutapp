@@ -50,6 +50,11 @@ export function recordChanges(d: Dexie, tables: string[], dev: string) {
   const watched = new Set(tables);
   const clock: Clock = { dev, last: 0 };
   clocks.set(d, clock);
+  // Before anything else reads or writes: the clock goes on from the newest change on this device.
+  d.on('ready', async (opened) => {
+    const s = (await (opened as Dexie).table('stamps').orderBy('at').last()) as StampRow | undefined;
+    if (s) clock.last = Math.max(clock.last, s.at);
+  });
   d.use({
     stack: 'dbcore',
     name: 'stamps',

@@ -579,3 +579,13 @@ export const ACTIVITY_MAX_MIN = 24 * 60;
  * (GAP_QUESTION_DAYS); after that the widget only says "Open Rack". My choices.
  */
 export const WIDGET = { sessionBeforeMin: 60, sessionAfterMin: 120, days: 5 } as const;
+
+// ---- Stage 7 (added 22 December 2026) ----
+
+/**
+ * §11.1 sync with the laptop: sent this long after the last change (one set or meal is a few
+ * writes), and Drive is asked for news this often while Rack is on screen. Google has no cost for
+ * it and allows far more. A sign-in on the laptop is renewed when it has less than a minute left.
+ * My choices.
+ */
+export const SYNC = { afterChangeMs: 3000, everyMs: 20_000, tokenSpareMs: 60_000 } as const;

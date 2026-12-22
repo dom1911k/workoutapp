@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import { Camera, ScanLine, Search, Sparkles } from 'lucide-react';
 import { BETWEEN, dayStatus, mealNumbers, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
@@ -109,6 +110,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
   const later = day === dayKey() && !!anchor && mins(anchor.time) - nowMins() > PLAN_AHEAD_MIN;
   const plan = planned ?? later;
   const name = mealName(f.anchors, meal);
+  const camera = (isNative || demo) && !laptop && !plan;
   const done = (text: string, undo?: () => void) => {
     lightTap();
     toast(text, undo ? { undo } : undefined);
@@ -200,16 +202,18 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Button kind="outline" onClick={() => setFlow('scan')}>
-          <ScanLine size={18} strokeWidth={1.8} /> Scan
-        </Button>
+        {!laptop && (
+          <Button kind="outline" onClick={() => setFlow('scan')}>
+            <ScanLine size={18} strokeWidth={1.8} /> Scan
+          </Button>
+        )}
         <Button kind="outline" onClick={() => setFlow('search')}>
           <Search size={18} strokeWidth={1.8} /> Search
         </Button>
-        <Button kind="outline" className={(isNative || demo) && !plan ? '' : 'col-span-2'} onClick={() => setFlow('describe')}>
+        <Button kind="outline" className={laptop || camera ? '' : 'col-span-2'} onClick={() => setFlow('describe')}>
           <Sparkles size={18} strokeWidth={1.8} /> Describe
         </Button>
-        {(isNative || demo) && !plan && (
+        {camera && (
           <Button kind="outline" onClick={() => void photo()}>
             <Camera size={18} strokeWidth={1.8} /> Photo
           </Button>

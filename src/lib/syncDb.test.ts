@@ -5,7 +5,7 @@ import type { SyncFile } from '../engine/sync';
 import { exportAll, importAll } from './backup';
 import { BACKUP_TABLES, openDb, SCHEMAS, type RackDB } from './db';
 import { clockOf } from './stamps';
-import { buildFile, forgetAll, mergeFile, stampOld, SYNC_ON, unsent, windClock } from './syncDb';
+import { buildFile, forgetAll, mergeFile, stampOld, SYNC_ON, unsent } from './syncDb';
 
 let n = 0;
 const device = (name: string) => openDb(`sync-${++n}`, name);
@@ -80,8 +80,8 @@ describe('§11.1 two devices', () => {
   it('takes over what is new, once, and sends only its own changes', async () => {
     const [p, l] = [device('phone'), device('laptop')];
     await p.table('foodLog').put({ id: 'x', day: 'd', kcal: 500 });
-    expect(await give(p, l)).toBe(1);
-    expect(await give(p, l)).toBe(0);
+    expect((await give(p, l)).changed).toBe(1);
+    expect((await give(p, l)).changed).toBe(0);
     expect(await unsent(l, 0)).toBe(0);
     await l.table('foodLog').put({ id: 'x', day: 'd', kcal: 450 });
     expect(await unsent(l, 0)).toBe(1);
@@ -162,9 +162,11 @@ describe('§11.1 two devices', () => {
   });
 
   it('after a restart the clock goes on from the newest change', async () => {
-    const d = device('a');
-    await d.stamps.put({ id: 'foodLog/x', at: 9e15, dev: 'b' });
-    await windClock(d);
+    const name = `restart-${++n}`;
+    const before = openDb(name, 'a');
+    await before.stamps.put({ id: 'foodLog/x', at: 9e15, dev: 'b' });
+    before.close();
+    const d = openDb(name, 'a');
     await d.table('foodLog').put({ id: 'x', day: 'd' });
     expect((await d.stamps.get('foodLog/x'))!.at).toBeGreaterThan(9e15);
     expect(clockOf(d).last).toBeGreaterThan(9e15);

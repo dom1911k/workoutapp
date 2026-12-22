@@ -204,7 +204,7 @@ export function Stepper({ value, unit, onStep, onType, size = 'md', label, typeD
   const minus = useHold(() => onStep(-1));
   const plus = useHold(() => onStep(1));
   const btn = size === 'md' ? 'h-14 w-14' : 'h-16 w-16';
-  const num = size === 'xl' ? 'text-[92px] leading-[0.95] tracking-[-0.06em]' : size === 'lg' ? 'text-[72px] leading-[0.95] tracking-[-0.05em]' : 'text-[56px] leading-none tracking-[-0.04em]';
+  const num = size === 'xl' ? 'text-[92px] leading-[0.95] tracking-[-0.06em] low:text-[76px] tall:text-[132px]' : size === 'lg' ? 'text-[72px] leading-[0.95] tracking-[-0.05em]' : 'text-[56px] leading-none tracking-[-0.04em]';
   return (
     <div className="flex items-center justify-between gap-2">
       <button aria-label={`Less ${label}`} {...minus} className={`${btn} flex shrink-0 touch-none select-none items-center justify-center border-[1.5px] border-ink active:bg-fill`}>

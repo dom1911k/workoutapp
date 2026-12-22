@@ -138,6 +138,9 @@ export interface RackPlugin {
   /** Android's own question "Add widget to the home screen?". `supported` is false if the launcher has none. */
   addWidget(): Promise<{ supported: boolean; placed: number }>;
 
+  /** §11.1 access to Rack's own folder in my Google Drive. Without `ask` it never opens a window. */
+  driveToken(o: { ask: boolean; refused?: string }): Promise<{ token?: string; needsAsk?: boolean; cancelled?: boolean }>;
+
   /** GET with Rack's own User-Agent, to Open Food Facts only. */
   httpGet(o: { url: string }): Promise<{ status: number; text: string }>;
 

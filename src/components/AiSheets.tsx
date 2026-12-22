@@ -4,6 +4,7 @@ import { AI_MODEL_NAMES, gramStep, isRequestText, listName, type AiModel, type D
 import { mealNumbers, type AiFailure, type Entry, type Fill, type MealItem, type Proposal, type SavedMeal } from '../engine/food';
 import { regram } from '../engine/foods';
 import { AI_TIMEOUT_S } from '../engine/tuning';
+import { laptop } from '../lib/mode';
 import { estimateMeal, failureText, useAi } from '../lib/ai';
 import { forgetAsk, mealMessage, pastedMeal, readClipboard, rememberAsk, sendToClaude, type Sent } from '../lib/claudeApp';
 import { db } from '../lib/db';
@@ -375,7 +376,7 @@ export function fillWord(f: Fill): string {
 export function PhotoView({ id, small }: { id?: string; small?: boolean }) {
   const p = useLiveQuery(async () => (await getPhoto(id)) ?? null, [id]);
   if (p === undefined) return <div className={`skeleton bg-fill ${small ? 'h-28' : 'h-48'}`} aria-hidden />;
-  if (!p) return <p className="text-[14px] text-ink-soft">The photo isn’t on this phone (photos aren’t in backups).</p>;
+  if (!p) return <p className="text-[14px] text-ink-soft">{laptop ? 'The photo is on your phone. Fill it in there, or take a rough guess here.' : 'The photo isn’t on this phone (photos aren’t in backups).'}</p>;
   return <img src={photoUrl(p)} alt="The meal photo" className={`w-full border border-ink object-cover ${small ? 'max-h-36' : 'max-h-64'}`} />;
 }
 

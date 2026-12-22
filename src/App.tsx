@@ -18,6 +18,11 @@ import { tidyPots } from './lib/pots';
 import { activeSession } from './lib/session';
 import { STALE_MS } from './lib/overview';
 import { startWidget } from './lib/widget';
+import { startSync } from './lib/sync';
+import { laptop } from './lib/mode';
+import { SideNav } from './components/SideNav';
+import { SyncLine } from './components/SyncLine';
+import { SyncScreen } from './screens/SyncScreen';
 import { useSystemTheme } from './lib/theme';
 import { ShoppingScreen } from './screens/ShoppingScreen';
 import { QuickStart } from './screens/QuickStart';
@@ -85,7 +90,8 @@ export type Page =
   | 'aiCompare'
   | 'best'
   | 'measurements'
-  | 'shopping';
+  | 'shopping'
+  | 'sync';
 
 type Params = Record<string, string>;
 interface Entry {
@@ -102,7 +108,7 @@ export interface Nav {
 }
 
 // Words only, like the tabs of a ring binder. The open one gets the orange marker.
-const TABS: { id: Tab; label: string }[] = [
+export const TABS: { id: Tab; label: string }[] = [
   { id: 'today', label: 'Today' },
   { id: 'train', label: 'Train' },
   { id: 'eat', label: 'Eat' },
@@ -145,7 +151,7 @@ export function App() {
     void tidyPots().catch(() => undefined);
     // Brought back from the background on another day: the note check runs then too.
     const resumed = CapApp.addListener('appStateChange', ({ isActive }) => void (isActive && noteMoment().catch(() => undefined)));
-    const stops = [startAutoBackup(), startReminders(), startWidget(), () => void resumed.then((h) => h.remove())];
+    const stops = [startAutoBackup(), startReminders(), startWidget(), startSync(), () => void resumed.then((h) => h.remove())];
     return () => stops.forEach((s) => s());
   }, []);
 
@@ -265,6 +271,7 @@ export function App() {
   else if (page === 'best') content = <BestScreen nav={nav} />;
   else if (page === 'measurements') content = <MeasureScreen nav={nav} />;
   else if (page === 'shopping') content = <ShoppingScreen nav={nav} />;
+  else if (page === 'sync') content = <SyncScreen nav={nav} />;
   else if (tab === 'today') content = <TodayScreen nav={nav} />;
   else if (tab === 'train') content = <TrainScreen nav={nav} />;
   else if (tab === 'eat') content = <EatScreen nav={nav} />;
@@ -272,7 +279,8 @@ export function App() {
 
   return (
     <div className="min-h-full">
-      <main key={`${viewKey}/${fresh}`}>
+      {laptop && page !== 'workout' && <SideNav tab={page ? undefined : tab} settings={page === 'settings'} nav={nav} />}
+      <main key={`${viewKey}/${fresh}`} className={page === 'workout' ? 'h-full' : 'wide:pl-(--side)'}>
         <ErrorBoundary
           screen={page ?? tab}
           onHome={() => {
@@ -287,7 +295,8 @@ export function App() {
       <ClaudeResume />
       <Toasts />
       <ConfirmHost />
-      {page !== 'workout' && <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-bg">
+      {page !== 'workout' && <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-bg wide:hidden">
+        <SyncLine onlyProblem className="mx-auto max-w-xl border-b border-rule px-[18px] py-2" />
         <div className="mx-auto flex max-w-xl">
           {TABS.map(({ id, label }) => {
             const active = tab === id && !page;

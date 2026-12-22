@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ScanLine, Sparkles } from 'lucide-react';
+import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ask } from '../components/Confirm';
@@ -248,7 +249,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
         <TextField label="Name" placeholder={usual ? 'Oats with berries' : 'Salmon rice'} value={cur.name} onChange={(name) => change({ name })} />
       </Section>
       <Section label="What’s in it" right={cur.items.length ? `${cur.items.length} ${cur.items.length === 1 ? 'item' : 'items'}` : undefined}>
-        {!cur.items.length && <p className="text-[15px] leading-snug text-ink-soft">Scan each pack as it goes in and type the grams. The camera is ready for the next one straight away. Loose things come from search.</p>}
+        {!cur.items.length && <p className="text-[15px] leading-snug text-ink-soft">{laptop ? 'Search for each thing and type the grams. Packs you scanned on the phone are found too.' : 'Scan each pack as it goes in and type the grams. The camera is ready for the next one straight away. Loose things come from search.'}</p>}
         <div>
           {cur.items.map((it, k) => (
             <button key={k} onClick={() => setEditing(k)} className="block min-h-12 w-full border-t border-rule py-2 text-left first:border-t-0 active:bg-fill">
@@ -269,11 +270,13 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
             {unfinished ? ' so far' : ''}
           </p>
         )}
-        <div className="grid grid-cols-3 gap-2">
-          <Button kind="solid" onClick={() => setFlow({ start: 'scan' })}>
-            <ScanLine size={18} strokeWidth={1.8} aria-hidden /> Scan
-          </Button>
-          <Button kind="outline" onClick={() => setFlow({ start: 'search' })}>
+        <div className={`grid gap-2 ${laptop ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {!laptop && (
+            <Button kind="solid" onClick={() => setFlow({ start: 'scan' })}>
+              <ScanLine size={18} strokeWidth={1.8} aria-hidden /> Scan
+            </Button>
+          )}
+          <Button kind={laptop ? 'solid' : 'outline'} onClick={() => setFlow({ start: 'search' })}>
             Search
           </Button>
           <Button

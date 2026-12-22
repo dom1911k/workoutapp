@@ -23,6 +23,8 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.view.WindowManager
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import com.getcapacitor.JSArray
@@ -35,6 +37,12 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Scope
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.common.InputImage
@@ -567,6 +575,60 @@ class RackPlugin : Plugin() {
         }
     }
 
+    // ---- Google Drive (§11.1) ----
+
+    /**
+     * Access to Rack's own files in my Google Drive, from Google Play services. Google asks once;
+     * after that it's silent. Without "ask" nothing ever opens: the app then shows a line instead.
+     */
+    @PluginMethod
+    fun driveToken(call: PluginCall) {
+        val client = Identity.getAuthorizationClient(activity)
+        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_SCOPE))).build()
+        val authorize = {
+            client.authorize(request)
+                .addOnSuccessListener { r ->
+                    val window = r.pendingIntent
+                    if (!r.hasResolution() || window == null) {
+                        call.resolve(JSObject().put("token", r.accessToken))
+                    } else if (call.getBoolean("ask") != true) {
+                        call.resolve(JSObject().put("needsAsk", true))
+                    } else {
+                        val intent = ActivityResultContracts.StartIntentSenderForResult()
+                            .createIntent(ctx, IntentSenderRequest.Builder(window.intentSender).build())
+                        startActivityForResult(call, intent, "driveAnswered")
+                    }
+                }
+                .addOnFailureListener { rejectDrive(call, it) }
+        }
+        val refused = call.getString("refused")
+        if (refused == null) {
+            authorize()
+        } else {
+            // Google didn't take this one: out of Play services' store, so the next one is new.
+            client.clearToken(ClearTokenRequest.builder().setToken(refused).build()).addOnCompleteListener { authorize() }
+        }
+    }
+
+    @ActivityCallback
+    private fun driveAnswered(call: PluginCall?, result: ActivityResult) {
+        if (call == null) return
+        try {
+            val r = Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(result.data)
+            call.resolve(JSObject().put("token", r.accessToken))
+        } catch (e: ApiException) {
+            if (e.statusCode == CommonStatusCodes.CANCELED) call.resolve(JSObject().put("cancelled", true)) else rejectDrive(call, e)
+        }
+    }
+
+    private fun rejectDrive(call: PluginCall, e: Exception) {
+        when ((e as? ApiException)?.statusCode) {
+            CommonStatusCodes.NETWORK_ERROR -> call.reject("No internet right now.", "OFFLINE")
+            CommonStatusCodes.DEVELOPER_ERROR -> call.reject("Google doesn’t know this app yet. Check the Android client in your Google project: package name and fingerprint.", "SETUP")
+            else -> call.reject("Google’s sign-in didn’t work (${e.message ?: e.javaClass.simpleName}).", "OTHER")
+        }
+    }
+
     // ---- Helpers ----
 
     private fun background(call: PluginCall, work: () -> JSObject) {
@@ -582,6 +644,9 @@ class RackPlugin : Plugin() {
     companion object {
         /** The Claude app's package on Google Play. */
         private const val CLAUDE_APP = "com.anthropic.claude"
+
+        /** Only files Rack made itself, nothing else in my Drive. */
+        private const val DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file"
 
         private var instance: WeakReference<RackPlugin>? = null
 

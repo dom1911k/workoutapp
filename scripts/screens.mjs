@@ -733,6 +733,85 @@ try {
     }),
   );
 
+  // ---- Stage 7: the laptop (1440 × 900, light and dark at once), and sync on the phone ----
+  await Promise.all(
+    (ONLY && ONLY !== '7' ? [] : ['light', 'dark']).map(async (scheme) => {
+      const ctx = await browser.newContext({ ...CTX, viewport: { width: 1440, height: 900 }, colorScheme: scheme });
+      await ctx.addInitScript(() => (localStorage.setItem('rack.demo', '1'), localStorage.setItem('rack.demo.laptop', '1')));
+      const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      const lap = async (name) => {
+        await page.waitForTimeout(450);
+        await page.screenshot({ path: `${out}/app-lap-${name}-${scheme}.png` });
+      };
+      const synced = (o = {}) => page.evaluate(([o]) => window.rackDemo.showSync({ on: true, busy: false, unsent: 0, at: Date.now() - 20_000, others: [{ kind: 'phone', device: 'a', at: Date.now() - 3_600_000 }], ...o }), [o]);
+      const go = async (day, time) => {
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await page.waitForFunction(() => window.rackDemo);
+        await page.waitForTimeout(400);
+        await synced();
+      };
+      await seed(page);
+      await go('2026-12-17', '18:05');
+      await lap('today');
+      for (const t of ['Train', 'Eat', 'Progress']) {
+        await tap(page, new RegExp(`^${t}$`));
+        await lap(t.toLowerCase());
+      }
+      await tap(page, /^Eat$/);
+      await page.getByRole('button', { name: /^Add to/ }).click();
+      await lap('add');
+      await tap(page, /^Search$/);
+      await page.getByPlaceholder('Reis, Skyr').fill('Reis');
+      await lap('search');
+      await closeSheets(page);
+      await tap(page, /^Settings$/);
+      await lap('settings');
+      await tap(page, /^Sync/);
+      await lap('sync');
+      const id = await page.evaluate(() => window.rackDemo.openSession('upper-b'));
+      await go('2026-12-17', '18:12');
+      await lap('workout');
+      for (let i = 0; i < 9 && (await page.getByRole('button', { name: /^(Done|Tick all)/ }).count()); i++) {
+        const skip = page.getByRole('button', { name: 'Skip rest' });
+        if (await skip.count()) {
+          if (i === 7) break;
+          await skip.click();
+          await page.waitForTimeout(200);
+        }
+        await page.getByRole('button', { name: /^Done/ }).click();
+        await page.waitForTimeout(350);
+      }
+      await synced({ problem: { why: 'signin', text: '' }, unsent: 3 });
+      await lap('rest');
+      if (await page.getByRole('button', { name: 'Skip rest' }).count()) await tap(page, 'Skip rest');
+      await lap('set');
+      // Half the screen, next to another window.
+      await page.setViewportSize({ width: 720, height: 860 });
+      await lap('half');
+      void id;
+      await ctx.close();
+
+      // The phone's side of it.
+      const phone = await browser.newContext({ ...CTX, colorScheme: scheme });
+      await phone.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+      const p2 = await phone.newPage();
+      await p2.clock.setFixedTime(at('2026-12-17', '18:05'));
+      await p2.goto(url);
+      await p2.waitForFunction(() => window.rackDemo);
+      await p2.evaluate(() => window.rackDemo.setup('2026-12-02'));
+      await tap(p2, 'Settings');
+      await shots(p2, 'sync-settings', scheme, 2);
+      await tap(p2, /^Laptop/);
+      await shots(p2, 'sync-off', scheme, 2);
+      await p2.evaluate(() => window.rackDemo.showSync({ on: true, busy: false, unsent: 0, at: Date.now() - 20_000, others: [{ kind: 'laptop', device: 'a', at: Date.now() - 7_200_000 }] }));
+      await shots(p2, 'sync-on', scheme, 2);
+      await phone.close();
+    }),
+  );
+
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 
