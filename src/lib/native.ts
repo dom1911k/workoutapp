@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import type { WidgetDay } from '../engine/widget';
 
 /**
  * Rack's own Android code (RackPlugin.kt), seen from the app. In the browser (development,
@@ -131,6 +132,11 @@ export interface RackPlugin {
   takeReminderAnswers(): Promise<{ answers: { day: string; meal: string; answer: 'usual' | 'skipped'; at: number }[] }>;
   /** A barcode scanned from the app icon's "Scan" shortcut before the app was ready. */
   takeShortcutScan(): Promise<ScanResult & { pending?: boolean }>;
+
+  /** §10.7 what the home screen widget shows on the coming days (engine/widget.ts). */
+  setWidget(o: { days: WidgetDay[] }): Promise<void>;
+  /** Android's own question "Add widget to the home screen?". `supported` is false if the launcher has none. */
+  addWidget(): Promise<{ supported: boolean; placed: number }>;
 
   /** GET with Rack's own User-Agent, to Open Food Facts only. */
   httpGet(o: { url: string }): Promise<{ status: number; text: string }>;

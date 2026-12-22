@@ -3,7 +3,9 @@
     <!-- The same paper, ink and signal orange as the app (src/index.css). -->
     <color name="paper">#F4F4F1</color>
     <color name="ink">#121212</color>
+    <color name="ink_soft">#5C5C57</color>
     <color name="accent">#FF5B1F</color>
+    <color name="on_accent">#121212</color>
     <color name="colorPrimary">#121212</color>
     <color name="colorPrimaryDark">#F4F4F1</color>
     <color name="colorAccent">#FF5B1F</color>

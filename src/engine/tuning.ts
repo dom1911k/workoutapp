@@ -571,3 +571,11 @@ export const SHOPPING = { days: [3, 5, 7], usual: 7 } as const;
 /** §5.8 names offered for the first activity; after that my own come first. Lengths up to 24 h. */
 export const ACTIVITY_NAMES = ['Hike', 'Walk', 'Bike', 'Swim', 'Run'] as const;
 export const ACTIVITY_MAX_MIN = 24 * 60;
+
+/**
+ * §10.7 the home screen widget. The session comes before the meals from an hour before its planned
+ * time until 2 hours after; otherwise the next meal is first and the session comes after them.
+ * The plan for the next 5 days is on the phone, as long as Rack waits before it asks about a gap
+ * (GAP_QUESTION_DAYS); after that the widget only says "Open Rack". My choices.
+ */
+export const WIDGET = { sessionBeforeMin: 60, sessionAfterMin: 120, days: 5 } as const;

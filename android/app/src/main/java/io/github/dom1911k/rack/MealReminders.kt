@@ -78,6 +78,15 @@ object MealReminders {
         // A reminder already showing for a meal that's now logged goes away.
         val nm = NotificationManagerCompat.from(ctx)
         meals.forEach { nm.cancel(notifId(it)) }
+        RackWidget.update(ctx)
+    }
+
+    /** Meals logged or answered on this day, for the widget: also those Rack hasn't taken over yet. */
+    fun doneMeals(ctx: Context, day: String): Set<String> {
+        val logged = obj(ctx, "logged")?.takeIf { it.optString("day") == day }?.optJSONArray("meals")
+        val answers = prefs(ctx).getString("answers", null)?.let { runCatching { JSONArray(it) }.getOrNull() }
+        return (0 until (logged?.length() ?: 0)).map { logged!!.getString(it) }.toSet() +
+            (0 until (answers?.length() ?: 0)).map { answers!!.getJSONObject(it) }.filter { it.optString("day") == day }.map { it.optString("meal") }
     }
 
     /** Answers tapped in notifications since Rack last looked, oldest first. Cleared once taken. */
@@ -190,6 +199,7 @@ object MealReminders {
         list.put(JSONObject().put("day", day).put("meal", meal).put("answer", answer).put("at", System.currentTimeMillis()))
         prefs(ctx).edit().putString("answers", list.toString()).apply()
         NotificationManagerCompat.from(ctx).cancel(notifId(meal))
+        RackWidget.update(ctx)
         // If Rack is open, it takes the answer over right away.
         RackPlugin.emitReminderAnswer()
     }
@@ -210,5 +220,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
 /** After a restart, an app update, or a change of time or time zone, the reminders are set again. */
 class RescheduleReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) = MealReminders.scheduleAll(ctx)
+    override fun onReceive(ctx: Context, intent: Intent) {
+        MealReminders.scheduleAll(ctx)
+        RackWidget.update(ctx)
+    }
 }

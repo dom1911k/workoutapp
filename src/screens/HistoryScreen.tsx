@@ -50,7 +50,7 @@ export function HistoryScreen({ nav }: { nav: Nav }) {
         const inWeek = sessions.filter((x) => weekStart(x.s.day) === w);
         const also = other.filter((x) => weekStart(x.day) === w);
         return (
-          <Section key={w} label={`Week of ${dayName(w).replace(/^\w+ /, '')}`} right={`${inWeek.length} session${inWeek.length === 1 ? '' : 's'}`}>
+          <Section key={w} label={`Week of ${dayName(w).replace(/^\w+ /, '')}`} right={inWeek.length ? `${inWeek.length} session${inWeek.length === 1 ? '' : 's'}` : undefined}>
             <div>
               {/* §5.8 other activities among the sessions, newest first; they aren't counted with them. */}
               {[...inWeek.map((x) => ({ day: x.s.day, at: x.s.startedAt, x })), ...also.map((o) => ({ day: o.day, at: o.at, o }))]

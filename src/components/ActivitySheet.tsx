@@ -62,7 +62,7 @@ function Form({ a, all, onClose }: { a?: Activity; all: Activity[]; onClose: () 
         <Seg options={FELT} value={felt} onChange={setFelt} />
       </div>
       <DateField label="Day" value={day} max={today} onChange={setDay} />
-      <p className="text-[14px] leading-snug text-ink-soft">Only noted: your calories and your next session stay as they are.</p>
+      <p className="text-[14px] leading-snug text-ink-soft">Only noted. Calories and next session stay as they are.</p>
       <div className="flex gap-2">
         {a && (
           <Button

@@ -3,8 +3,10 @@ package io.github.dom1911k.rack
 import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -237,6 +239,21 @@ class RackPlugin : Plugin() {
 
     @PluginMethod
     fun takeReminderAnswers(call: PluginCall) = background(call) { JSObject().put("answers", MealReminders.takeAnswers(ctx)) }
+
+    /** §10.7 what the home screen widget shows on the coming days. */
+    @PluginMethod
+    fun setWidget(call: PluginCall) = background(call) {
+        RackWidget.configure(ctx, call.getArray("days") ?: JSArray())
+        JSObject()
+    }
+
+    /** Android's own "Add to home screen?" question. */
+    @PluginMethod
+    fun addWidget(call: PluginCall) = background(call) {
+        val manager = AppWidgetManager.getInstance(ctx)
+        val supported = manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(ComponentName(ctx, RackWidget::class.java), null, null)
+        JSObject().put("supported", supported).put("placed", RackWidget.placed(ctx))
+    }
 
     private fun friendly(e: Exception): String =
         if (e is MlKitException && e.errorCode == MlKitException.UNAVAILABLE) {

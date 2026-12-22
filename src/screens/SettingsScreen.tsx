@@ -1,6 +1,16 @@
 import type { Nav } from '../App';
+import { toast } from '../components/Toast';
 import { RowButton, Screen, Section } from '../components/ui';
 import { UpdateCard } from '../components/Updates';
+import { isNative, Rack } from '../lib/native';
+
+/** §10.7 Android asks where the widget goes; launchers that can't are told in words. */
+async function addWidget() {
+  const by = 'Long-press an empty spot on your home screen, tap Widgets, then Rack.';
+  if (!isNative) return toast(by, 5000);
+  const r = await Rack.addWidget().catch(() => ({ supported: false, placed: 0 }));
+  if (!r.supported) toast(by, 5000);
+}
 
 /** §10.2 Settings: me, gyms, phase, exercises, meal times, reminders, targets, data and backup, updates. Rare things under More. */
 export function SettingsScreen({ nav }: { nav: Nav }) {
@@ -17,6 +27,7 @@ export function SettingsScreen({ nav }: { nav: Nav }) {
       <RowButton title="Earlier records" detail="Your best times from before" onClick={() => nav.open('records')} />
       <RowButton title="Meal times" detail="When you eat, and which meals count" onClick={() => nav.open('mealTimes')} />
       <RowButton title="Reminders" detail="A quiet nudge if a meal isn’t logged" onClick={() => nav.open('reminders')} />
+      <RowButton title="Home screen widget" detail="What’s next today, with one button" onClick={() => void addWidget()} />
       <RowButton title="Targets" detail="Calories from your phase, protein per kg" onClick={() => nav.open('eating')} />
       <RowButton title="My meals" detail="Saved meals, usual meals, cooking a pot" onClick={() => nav.open('meals')} />
       <RowButton title="Food data" detail="Food database, scanned packs, sources" onClick={() => nav.open('foodData')} />

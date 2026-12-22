@@ -17,6 +17,7 @@ import { getMeta } from './lib/db';
 import { tidyPots } from './lib/pots';
 import { activeSession } from './lib/session';
 import { STALE_MS } from './lib/overview';
+import { startWidget } from './lib/widget';
 import { useSystemTheme } from './lib/theme';
 import { ShoppingScreen } from './screens/ShoppingScreen';
 import { QuickStart } from './screens/QuickStart';
@@ -144,7 +145,7 @@ export function App() {
     void tidyPots().catch(() => undefined);
     // Brought back from the background on another day: the note check runs then too.
     const resumed = CapApp.addListener('appStateChange', ({ isActive }) => void (isActive && noteMoment().catch(() => undefined)));
-    const stops = [startAutoBackup(), startReminders(), () => void resumed.then((h) => h.remove())];
+    const stops = [startAutoBackup(), startReminders(), startWidget(), () => void resumed.then((h) => h.remove())];
     return () => stops.forEach((s) => s());
   }, []);
 

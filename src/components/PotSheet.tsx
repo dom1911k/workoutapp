@@ -31,12 +31,12 @@ export async function logOffer(o: OpenPot, meal: string, day: string, planned = 
 /** The two lines about an open pot: its name, then when it was cooked and what's left. */
 export function PotLines({ o, day }: { o: OpenPot; day: string }) {
   return (
-    <>
+    <span className="block">
       <span className="block text-[17px] font-medium">{o.pot.name}</span>
       <span className="block font-mono text-[13px] text-ink-soft">
         {cookedWhen(o.pot.cooked, day)} · {pc(o.left)} left · {short(portionOf(mealNumbers(o.pot.items), o.left))}
       </span>
-    </>
+    </span>
   );
 }
 

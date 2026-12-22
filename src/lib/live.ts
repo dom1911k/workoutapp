@@ -25,7 +25,7 @@ export function everyWrite<T>(querier: () => Promise<T> | T) {
       let alive = true;
       let run = 0;
       let queued = false;
-      let windowStart = 0;
+      let windowStart = -Infinity;
       let runs = 0;
       const go = () => {
         const n = ++run;
@@ -39,7 +39,8 @@ export function everyWrite<T>(querier: () => Promise<T> | T) {
       // Several writes in a row (one tap can save a few things) run the query once.
       const changed = () => {
         if (queued || !alive) return;
-        const now = Date.now();
+        // Not Date.now(): with the phone's clock set back, the second would last for hours.
+        const now = performance.now();
         if (now - windowStart > 1000) (windowStart = now), (runs = 0);
         if (++runs > MAX_RUNS_PER_SECOND) {
           if (runs === MAX_RUNS_PER_SECOND + 1) console.error('A screen keeps writing while it reads; not running it again this second.');

@@ -7,4 +7,9 @@
     <string name="shortcut_scan">Scan</string>
     <string name="shortcut_breakfast">Usual breakfast</string>
     <string name="shortcut_workout">Start workout</string>
+    <string name="widget_description">What’s next today, with one button</string>
+    <string name="widget_sample_label">Next · 09:00</string>
+    <string name="widget_sample_title">Breakfast</string>
+    <string name="widget_sample_detail">Oats with skyr</string>
+    <string name="widget_sample_button">Ate it</string>
 </resources>
