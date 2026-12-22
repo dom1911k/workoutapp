@@ -6,7 +6,7 @@ import { exportAll, importAll, parseBackup, rowCount } from './backup';
 
 const SPEC_TABLES = `profile equipmentProfiles exercises exercisePrefs programmes sessions sets readiness
   painLogs injuries pastRecords notesThatWorked foods meals usualMeals foodLog aiUsage days pauses
-  exerciseNotes weighIns measurements photos phases goals reviews changes`.split(/\s+/);
+  exerciseNotes weighIns measurements photos phases goals reviews changes pots activities`.split(/\s+/);
 
 let n = 0;
 const fresh = () => openDb(`test-${++n}`);
@@ -47,6 +47,40 @@ describe('database', () => {
   });
 });
 
+describe('version 3 (Stage 6)', () => {
+  it('a phone on version 2 keeps everything and gains pots and activities, which go into backups', async () => {
+    const name = `v2to3-${++n}`;
+    const v2 = new Dexie(name);
+    v2.version(1).stores(SCHEMAS[1]);
+    v2.version(2).stores(SCHEMAS[2]);
+    await v2.table('foodLog').add({ id: 'f1', day: '2026-12-20', meal: 'dinner', kcal: 640 });
+    await v2.table('sessions').add({ id: 's1', day: '2026-12-20', startedAt: 1, status: 'done' });
+    v2.close();
+    const v3 = openDb(name);
+    await v3.open();
+    expect(await v3.table('foodLog').get('f1')).toMatchObject({ kcal: 640 });
+    expect(await v3.table('sessions').get('s1')).toMatchObject({ status: 'done' });
+    await v3.table('pots').put({ id: 'p1', cooked: '2026-12-20', name: 'Chili' });
+    await v3.table('activities').put({ id: 'a1', day: '2026-12-20', name: 'Hike', mins: 200 });
+    const backup = await exportAll(v3);
+    expect(backup.tables.pots).toHaveLength(1);
+    expect(backup.tables.activities).toHaveLength(1);
+    v3.close();
+  });
+
+  it('a backup from before Stage 6 can still be restored', async () => {
+    const a = fresh();
+    await a.table('foodLog').put({ id: 'f1', day: '2026-12-16', meal: 'lunch' });
+    const old = await exportAll(a);
+    delete old.tables.pots;
+    delete old.tables.activities;
+    const b = fresh();
+    await importAll(b, parseBackup(JSON.stringify({ ...old, schema: 2 })));
+    expect(await b.table('foodLog').get('f1')).toBeTruthy();
+    expect(await b.table('pots').count()).toBe(0);
+  });
+});
+
 describe('version 2 (Stage 2)', () => {
   it('a phone on version 1 keeps everything and gains the food database table', async () => {
     const name = `v1to2-${++n}`;
@@ -57,7 +91,7 @@ describe('version 2 (Stage 2)', () => {
     v1.close();
     const v2 = openDb(name);
     await v2.open();
-    expect(v2.verno).toBe(2);
+    expect(v2.verno).toBe(SCHEMA_VERSION);
     expect(await v2.table('foodLog').get('f1')).toMatchObject({ kcal: 640 });
     expect(await v2.table('meals').get('m1')).toMatchObject({ name: 'Salmon rice' });
     await v2.table('catalog').put({ id: 'bls', foods: [] });

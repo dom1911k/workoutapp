@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
+import { ActivitySheet } from '../components/ActivitySheet';
 import { Gear } from '../components/Gear';
 import { ActiveCard, OfferCards } from '../components/TrainCards';
 import { toast } from '../components/Toast';
@@ -15,6 +17,7 @@ import { fillContext } from '../lib/training';
 /** §10.2 Train: the next session with its sizes and a start button, the queue, programme, exercises, history. */
 export function TrainScreen({ nav }: { nav: Nav }) {
   const o = useLiveQuery(() => trainOverview(), []);
+  const [activity, setActivity] = useState(false);
   const names = useLiveQuery(async () => {
     if (!o) return [];
     const blocks = fill(o.next, await fillContext());
@@ -112,11 +115,13 @@ export function TrainScreen({ nav }: { nav: Nav }) {
             nav.open('workout', { id });
           }}
         />
+        <RowButton title="Other activity" detail="A hike, a bike tour. Only noted." onClick={() => setActivity(true)} />
         <RowButton title="History" detail={o.done.length ? `${o.done.length} session${o.done.length > 1 ? 's' : ''}, log or correct past ones` : 'Log a session you did without the app'} onClick={() => nav.open('history')} />
         <RowButton title="Exercises" detail="What you like, set-up notes, your own" onClick={() => nav.open('exercises')} />
         <RowButton title="My best times" detail="Bests, earlier records, what worked then" onClick={() => nav.open('best')} />
         <RowButton title="Programme and days" detail={`${o.programme.name}, ${o.settings.days.length || 'no'} preferred days`} onClick={() => nav.open('trainingSettings')} />
       </div>
+      {activity && <ActivitySheet onClose={() => setActivity(false)} />}
     </Screen>
   );
 }

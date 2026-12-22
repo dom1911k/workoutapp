@@ -5,6 +5,7 @@ import { bestOf, bestRecord } from '../engine/strength';
 import { bests } from '../engine/records';
 import { SUMMARY } from '../engine/tuning';
 import { trend } from '../engine/weight';
+import { activitiesBetween } from './activities';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta, newId, setMeta } from './db';
 import { goalViews, progressWords } from './goals';
@@ -301,6 +302,7 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
       .reverse()
       .map((r) => ({ day: r.day, text: r.suggestion.text, why: r.suggestion.reason, answer: r.answer ? ANSWER[r.answer] + (r.choice && r.answer === 'adjusted' ? `: ${choiceWords(r.choice)}` : '') : undefined })),
     pauses: d.pauses.filter((p) => (p.end ?? '9999') > from && p.start <= to).map((p) => pauseWords(p, today)),
+    activities: await activitiesBetween(from, to),
     programme: settings ? programme(settings.programmeId).name : undefined,
     sessionsPerWeek: settings?.days.length,
   };

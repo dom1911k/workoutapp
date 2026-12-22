@@ -8,13 +8,15 @@ import { FoodFlow } from '../components/FoodFlow';
 import { Gear } from '../components/Gear';
 import { DayTargets, useDayTargets } from '../components/Targets';
 import { LowCard, ReminderCard } from '../components/EatCards';
+import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
 import { toast } from '../components/Toast';
 import { Box, Button, RowButton, Screen, Section, Skeleton } from '../components/ui';
 import { BETWEEN, mealAt, totals, usualFor, type Entry } from '../engine/food';
 import { dayPicture } from '../engine/targets';
 import { addDays, dayKey } from '../lib/day';
 import { getMeta, setMeta } from '../lib/db';
-import { combineEntries, confirmPlanned, copyEntries, deleteEntry, saveEntry } from '../lib/food';
+import { combineEntries, confirmPlanned, copyEntries, deleteEntry, logFromPot, saveEntry, undoLog } from '../lib/food';
+import type { OpenPot } from '../lib/pots';
 import { lightTap } from '../lib/haptics';
 import { onAddRequest } from '../lib/navBus';
 import { dayName } from './HistoryScreen';
@@ -42,6 +44,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
   const [scan, setScan] = useState<{ meal: string; code?: string } | null>(null);
   const [edit, setEdit] = useState<Entry | null>(null);
   const [fill, setFill] = useState<Entry | null>(null);
+  const [pot, setPot] = useState<OpenPot | null>(null);
   // A notification's "Open" or the app icon's "Scan" lands here with its sheet open.
   useEffect(
     () =>
@@ -177,6 +180,24 @@ export function EatScreen({ nav }: { nav: Nav }) {
         );
       })}
 
+      {isToday && f.pots.length > 0 && (
+        // §6.3 every pot with something left, however old: it may be in the freezer.
+        <Section label="Left over" right={`for ${mealName(f.anchors, plusMeal).toLowerCase()}`}>
+          <div>
+            {f.pots.map((o) => (
+              <div key={o.pot.id} className="flex items-center gap-2 border-t border-rule first:border-t-0">
+                <button onClick={() => setPot(o)} className="min-h-14 min-w-0 flex-1 py-2 text-left active:bg-fill">
+                  <PotLines o={o} day={day} />
+                </button>
+                <Button kind="solid" className="!min-h-12 shrink-0 !px-3" onClick={() => void logOffer(o, plusMeal, day)}>
+                  {offerWord(o)}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
       <p className="pt-2 text-[13.5px] leading-snug text-ink-soft">
         {STATUS[f.status]}
         {f.status === 'open' ? `: ${f.missing.map((m) => m.name.toLowerCase()).join(', ')}` : ''}. Only complete days count in averages.
@@ -197,6 +218,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
       <div className="pt-2">
         <RowButton title="This week" detail="Daily totals and the week’s average" onClick={() => nav.open('foodWeek')} />
         <RowButton title="My meals" detail="Saved meals, usual meals, cooking a pot" onClick={() => nav.open('meals')} />
+        <RowButton title="Shopping list" detail="From your usual meals and what you want to cook" onClick={() => nav.open('shopping')} />
         <RowButton title="Meal times" detail={f.anchors.map((x) => `${x.name} ${x.time}`).join(' · ')} onClick={() => nav.open('mealTimes')} />
       </div>
 
@@ -212,6 +234,19 @@ export function EatScreen({ nav }: { nav: Nav }) {
       {add && <AddSheet day={day} meal={add.meal} scan={add.scan} onClose={() => setAdd(null)} />}
       {scan && (
         <FoodFlow start="scan" code={scan.code} target={{ kind: 'log', day, meal: scan.meal || plusMeal, mealName: mealName(f.anchors, scan.meal || plusMeal) }} onClose={() => setScan(null)} />
+      )}
+      {pot && (
+        <PotSheet
+          open={[pot]}
+          day={day}
+          onClose={() => setPot(null)}
+          onLog={async ({ share, from }) => {
+            const e = await logFromPot(from!, share, plusMeal, day);
+            lightTap();
+            toast(`${e.name} logged.`, { undo: () => undoLog(e) });
+            setPot(null);
+          }}
+        />
       )}
       {edit && <EntrySheet entry={edit} anchors={f.anchors} onClose={() => setEdit(null)} />}
       {fill && <FillSheet id={fill.id} mealName={mealName(f.anchors, fill.meal)} onClose={() => setFill(null)} />}

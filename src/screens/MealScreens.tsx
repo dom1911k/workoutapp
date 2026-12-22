@@ -4,7 +4,8 @@ import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ask } from '../components/Confirm';
 import { FoodFlow, per100Line, PrepTag, type FoodTarget } from '../components/FoodFlow';
-import { numbers, PotSheet } from '../components/FoodSheets';
+import { numbers } from '../components/FoodSheets';
+import { PotSheet } from '../components/PotSheet';
 import { DescribeSheet } from '../components/AiSheets';
 import { useAi } from '../lib/ai';
 import { NumberField, Seg, TextField, TimeField } from '../components/inputs';
@@ -18,7 +19,7 @@ import { ANCHORS_MAX, ANCHORS_MIN, SNACK_SHARE } from '../engine/tuning';
 import { blsByCode } from '../lib/catalog';
 import { dayKey } from '../lib/day';
 import { db, newId, setMeta } from '../lib/db';
-import { anchors as getAnchors, deleteEntry, logSaved, saveAnchors, saveMeal, saveUsual, savedMeals, usualMeals } from '../lib/food';
+import { anchors as getAnchors, logSaved, saveAnchors, saveMeal, saveUsual, savedMeals, undoLog, usualMeals } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { fmtNum } from '../lib/num';
 
@@ -133,7 +134,7 @@ interface Draft {
   name: string;
   items: MealItem[];
   /** A pot I cook for two or three and eat a share of. */
-  pot?: { servings?: number; potG?: number; usualShare?: number };
+  pot?: SavedMeal['pot'];
 }
 
 const draftKey = (id: string, usual?: string, template?: string) => `rack.mealDraft:${id}:${usual ?? ''}:${template ?? ''}`;
@@ -300,7 +301,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
               { value: 1, label: 'A pot I share' },
             ]}
             value={cur.pot ? 1 : 0}
-            onChange={(v) => change({ pot: v ? { servings: cur.pot?.servings ?? 2, potG: cur.pot?.potG, usualShare: cur.pot?.usualShare } : undefined })}
+            onChange={(v) => change({ pot: v ? { ...saved?.pot, ...cur.pot, servings: cur.pot?.servings ?? 2 } : undefined })}
           />
           {cur.pot && (
             <>
@@ -426,11 +427,11 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
         <PotSheet
           m={potLog}
           onClose={() => nav.back()}
-          onLog={async (share) => {
+          onLog={async ({ share, keep }) => {
             const meal = mealAt(anchorsList, new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
-            const e = await logSaved(potLog, meal, dayKey(), { share });
+            const e = await logSaved(potLog, meal, dayKey(), { share, keep });
             lightTap();
-            toast(`${e.name} logged.`, { undo: () => deleteEntry(e.id) });
+            toast(`${e.name} logged.`, { undo: () => undoLog(e) });
             nav.back();
           }}
         />

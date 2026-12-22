@@ -2,7 +2,8 @@ import { addDays, daysBetween } from '../lib/day';
 import { PHASE_NAMES, type Pause, type Phase } from './phases';
 import type { ReviewWeek } from './review';
 import { bestOf, bestRecord, currentLevel } from './strength';
-import { MEASURE, NOTE_MOMENT } from './tuning';
+import { activityLine, type Activity } from './activities';
+import { MEASURE, NOTE_MOMENT, SUMMARY } from './tuning';
 import type { ExerciseHistory, PastRecord } from './types';
 import type { TrendPoint } from './weight';
 
@@ -160,6 +161,8 @@ export interface SummaryInput {
   pain: { name: string; days: number }[];
   reviews: { day: string; text: string; why?: string; answer?: string }[];
   pauses: string[];
+  /** §5.8 other activities, oldest first. */
+  activities?: Pick<Activity, 'day' | 'name' | 'mins' | 'felt'>[];
   programme?: string;
   sessionsPerWeek?: number;
 }
@@ -227,6 +230,7 @@ export function summaryText(s: SummaryInput): string {
       out.push(`- ${l.name}: ${xs}${extra ? ` (${extra})` : ''}`);
     }
   }
+  if (s.activities?.length) out.push('', `Other activities: ${s.activities.slice(-SUMMARY.activities).map((a) => `${shortDay(a.day)} ${activityLine(a)}`).join('; ')}.`);
   if (s.pain.length) out.push('', `Pain of 3 or more out of 10: ${s.pain.map((p) => `${p.name} on ${p.days} ${p.days === 1 ? 'day' : 'days'}`).join('; ')}.`);
   if (s.pauses.length) out.push('', `Pauses: ${s.pauses.join('; ')}.`);
   if (s.reviews.length) {

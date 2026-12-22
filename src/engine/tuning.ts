@@ -548,6 +548,26 @@ export const MEASURE = { waistEveryDays: 14, photosEveryDays: 28 } as const;
 
 /**
  * §11 "Copy summary for Claude": the last 4 full weeks, paste-ready, under about 1,500 words.
- * This week so far is added from its 3rd day (my choice: a Monday alone says nothing).
+ * This week so far is added from its 3rd day (my choice: a Monday alone says nothing). At most the
+ * last 30 other activities (§5.8), so daily walks don't fill it.
  */
-export const SUMMARY = { weeks: 4, maxWords: 1500, thisWeekFromDays: 3 } as const;
+export const SUMMARY = { weeks: 4, maxWords: 1500, thisWeekFromDays: 3, activities: 30 } as const;
+
+// ---- Stage 6 (added 22 December 2026) ----
+
+/**
+ * §6.3 leftovers from a pot. Rack offers them for the next meals for 3 days after cooking: cooked
+ * on Sunday, offered up to Wednesday. Cooked food keeps 3 to 4 days in the fridge (USDA). After
+ * that a pot is only in the list on Eat, with its age, because it may be in the freezer.
+ *
+ * Less than 3 % left counts as empty (three portions of 33 % leave 1 %). "The rest" is offered in
+ * one tap when it's up to 1.5 of my usual portions, otherwise my usual portion is. My choices.
+ */
+export const LEFTOVER = { offerDays: 3, emptyBelow: 0.03, restUpTo: 1.5 } as const;
+
+/** §6.3 the shopping list covers this many days from tomorrow; 7 unless I pick another. My choice. */
+export const SHOPPING = { days: [3, 5, 7], usual: 7 } as const;
+
+/** §5.8 names offered for the first activity; after that my own come first. Lengths up to 24 h. */
+export const ACTIVITY_NAMES = ['Hike', 'Walk', 'Bike', 'Swim', 'Run'] as const;
+export const ACTIVITY_MAX_MIN = 24 * 60;

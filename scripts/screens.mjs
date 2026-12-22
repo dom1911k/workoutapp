@@ -667,6 +667,72 @@ try {
     await ctx.close();
   }
 
+  // ---- Stage 6: leftovers, shopping list, other activities (both colour schemes at once) ----
+  await Promise.all(
+    (ONLY && ONLY !== '6' ? [] : ['light', 'dark']).map(async (scheme) => {
+      const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+      await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+      const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      await page.clock.setFixedTime(at('2026-12-08', '07:30'));
+      await page.goto(url);
+      await page.waitForFunction(() => window.rackDemo);
+      await page.evaluate(() => window.rackDemo.setup('2026-12-08'));
+      await page.evaluate(async (w) => {
+        for (const [d, kg] of w) await window.rackDemo.weigh(d, kg);
+        for (let i = 8; i <= 21; i++) await window.rackDemo.food(`2026-12-${String(i).padStart(2, '0')}`, { lunch: 'wrap', dinner: i !== 20 });
+        await window.rackDemo.eatSetup('2026-12-08', '2026-12-22');
+        await window.rackDemo.cookedPot('2026-12-20', 'dinner', 'Tofu', 0.4, 'rest');
+        await window.rackDemo.activity('2026-12-13', 'Hike', 200, 'hard');
+        await window.rackDemo.activity('2026-12-19', 'Swim', 45, 'medium');
+      }, [...WEIGHTS.filter(([d]) => d >= '2026-12-08'), ['2026-12-21', 85.1]]);
+      for (const [d, t] of [['2026-12-08', 'upper-a'], ['2026-12-10', 'lower-a']]) {
+        await page.clock.setFixedTime(at(d, '18:40'));
+        await page.evaluate((t) => window.rackDemo.session(t), t);
+      }
+      const go = async (day, time) => {
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await page.waitForTimeout(500);
+      };
+      await go('2026-12-22', '12:40');
+      await shots(page, 'left-today', scheme, 2);
+      await tap(page, /^Other$/);
+      await shots(page, 'left-sheet', scheme, 1);
+      await closeSheets(page);
+      await tap(page, /^Eat$/);
+      await shots(page, 'left-eat', scheme, 3);
+      await page.getByRole('button', { name: /^Add to/ }).click();
+      await shots(page, 'left-add', scheme, 1);
+      await page.locator('[role=dialog] button').filter({ hasText: /your share/ }).first().click();
+      await shots(page, 'left-again', scheme, 1);
+      await tap(page, /^A new pot$/, 'radio');
+      await tap(page, /^Some$/, 'radio');
+      await shots(page, 'left-new-pot', scheme, 1);
+      await closeSheets(page);
+      await tap(page, /^Shopping list/);
+      await tap(page, /^Change$/);
+      await page.getByRole('button', { name: /^Tofu.*one more$/ }).click();
+      await page.getByRole('button', { name: /^Korean.*one more$/ }).click();
+      await shots(page, 'shop-choose', scheme, 1);
+      await tap(page, /^Show the list$/);
+      for (const n of [0, 3]) await page.getByRole('checkbox').nth(n).click();
+      await shots(page, 'shop-list', scheme, 2);
+      await go('2026-12-22', '18:10');
+      await tap(page, /^Train$/);
+      await shots(page, 'other-train', scheme, 3);
+      await tap(page, /^Other activity/);
+      await shots(page, 'other-sheet', scheme, 1);
+      await tap(page, /^Save$/);
+      await tap(page, /^History/);
+      await shots(page, 'other-history', scheme, 2);
+      await go('2026-12-22', '18:10');
+      await shots(page, 'other-today', scheme, 2);
+      await ctx.close();
+    }),
+  );
+
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 

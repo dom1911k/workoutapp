@@ -7,6 +7,9 @@ import { addEntry, logSaved, saveFood, saveMeal, saveUsual, saveWeighIn } from '
 import type { BlsRow } from '../engine/bls';
 import { itemFor, type Food } from '../engine/foods';
 import type { SavedMeal } from '../engine/food';
+import type { Felt } from '../engine/activities';
+import type { Keep } from '../engine/pots';
+import { saveActivity } from './activities';
 import { dayTargets } from '../engine/targets';
 import { addDays } from './day';
 import { bodyNow } from './targets';
@@ -239,8 +242,19 @@ export async function counts(day: string) {
     active: await db.sessions.where('status').equals('active').count(),
     measures: await db.measurements.where('day').equals(day).count(),
     notes: await db.notesThatWorked.count(),
+    pots: await db.pots.count(),
+    activities: await db.activities.count(),
   };
 }
+
+// ---- Stage 6 ----
+
+/** The first portion of a pot, with the rest or a part of it kept. */
+export async function cookedPot(day: string, meal: string, name: string, share: number, keep: Keep) {
+  const m = ((await db.meals.toArray()) as unknown as SavedMeal[]).find((x) => x.name.startsWith(name))!;
+  return logSaved(m, meal, day, { share, keep });
+}
+export const activity = (day: string, name: string, mins: number, felt: Felt) => saveActivity({ day, at: Date.parse(`${day}T15:00:00Z`), name, mins, felt });
 
 // ---- Stage 5: looking back ----
 

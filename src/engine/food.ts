@@ -1,3 +1,4 @@
+import type { Keep, PotShare } from './pots';
 import { MEAL_PICK_WINDOW_MIN, ROUGH_KCAL, ROUGH_PROTEIN_G } from './tuning';
 
 /**
@@ -70,6 +71,8 @@ export interface Entry {
   fill?: Fill;
   /** A photo I kept in my diary (§6.6), in the photos table. */
   photoId?: string;
+  /** §6.3 the part of a cooked pot this is, so what's left of it can be worked out. */
+  pots?: PotShare[];
 }
 
 /**
@@ -219,9 +222,10 @@ export interface SavedMeal {
   lastUsed?: number;
   /**
    * §6.3 a pot I cook for two or three: the items are the whole pot, and each time I log my
-   * portion (servings, plate weight, or a share). `usualShare` is remembered and offered first.
+   * portion (servings, plate weight, or a share). `usualShare` is remembered and offered first,
+   * and `keep` is what I usually keep for later.
    */
-  pot?: { potG?: number; servings?: number; usualShare?: number };
+  pot?: { potG?: number; servings?: number; usualShare?: number; keep?: Keep };
   /** Started from one of the empty templates (§6.3), not filled in yet. */
   template?: boolean;
 }

@@ -119,6 +119,13 @@ describe('the summary for Claude (§11)', () => {
     expect(t.split('\n')[0]).toBe('Here are my last 4 weeks of training, food and weight. What stands out, and what would you change?');
   });
 
+  it('lists other activities, the last 30 at most (§5.8)', () => {
+    const hike = (n: number) => ({ day: `2027-02-${String(n).padStart(2, '0')}`, name: `Hike ${n}`, mins: 200, felt: 'hard' as const });
+    expect(summaryText({ ...full, activities: [hike(3), hike(7)] })).toContain('Other activities: 3 Feb Hike 3, 3 h 20 min, hard; 7 Feb Hike 7, 3 h 20 min, hard.');
+    expect(summaryText(full)).not.toContain('Other activities');
+    expect(summaryText({ ...full, activities: Array.from({ length: 40 }, () => hike(3)) }).match(/Hike/g)).toHaveLength(30);
+  });
+
   it('holds phase, goals, sessions, lifts, weight, food and reviews, compactly', () => {
     const t = summaryText(full);
     for (const s of ['Phase: Cut · week 5 of 8', 'Goals:', 'Bench 70 × 5 (main)', 'Week of 1 Feb: 4 sessions', '2,310 kcal, 152 g protein', 'trend 84.2 → 82.9 kg (−1.3 kg)', 'Bench press: 50, 51, –, 53', 'Waist: 94 cm', 'Pain of 3 or more', 'accepted', 'Targets now: 2,300 kcal']) expect(t).toContain(s);

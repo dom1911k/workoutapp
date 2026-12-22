@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
+import { ActivitySheet } from '../components/ActivitySheet';
 import { ask } from '../components/Confirm';
 import { DateField, NumberField, ReserveChips, Seg } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Button, Empty, Screen, Section, Skeleton } from '../components/ui';
+import { lengthText, type Activity } from '../engine/activities';
 import { bandsByLevel } from '../engine/gym';
 import { programme, template } from '../engine/programme';
 import type { Gym, Size } from '../engine/types';
+import { activities } from '../lib/activities';
 import { addDays, dayKey, weekStart } from '../lib/day';
 import { db } from '../lib/db';
 import { planFree, planSession, setsLine, setsOf, startSession, discardSession, type SessionRow, type SetRow } from '../lib/session';
@@ -25,10 +28,12 @@ export function HistoryScreen({ nav }: { nav: Nav }) {
     const done = (await doneSessions()).reverse();
     const counts = new Map<string, number>();
     for (const r of (await db.sets.toArray()) as unknown as SetRow[]) if (r.kind !== 'warmup') counts.set(r.sessionId, (counts.get(r.sessionId) ?? 0) + 1);
-    return done.map((s) => ({ s, sets: counts.get(s.id) ?? 0 }));
+    return { sessions: done.map((s) => ({ s, sets: counts.get(s.id) ?? 0 })), other: await activities() };
   }, []);
+  const [edit, setEdit] = useState<Activity | null>(null);
   if (!list) return <Screen title="History" onBack={nav.back}><Skeleton /></Screen>;
-  const weeks = [...new Set(list.map((x) => weekStart(x.s.day)))];
+  const { sessions, other } = list;
+  const weeks = [...new Set([...sessions.map((x) => x.s.day), ...other.map((x) => x.day)].map((d) => weekStart(d)))].sort().reverse();
   return (
     <Screen title="History" onBack={nav.back}>
       <div className="pt-3">
@@ -36,36 +41,52 @@ export function HistoryScreen({ nav }: { nav: Nav }) {
           Log a past session
         </Button>
       </div>
-      {!list.length && (
+      {!weeks.length && (
         <Empty label="Nothing yet" title="Your sessions will be listed here">
           <p>Every finished session, with its size and sets. Tap one to correct a set or delete it.</p>
         </Empty>
       )}
       {weeks.map((w) => {
-        const inWeek = list.filter((x) => weekStart(x.s.day) === w);
+        const inWeek = sessions.filter((x) => weekStart(x.s.day) === w);
+        const also = other.filter((x) => weekStart(x.day) === w);
         return (
-          <Section key={w} label={`Week of ${dayName(w).replace(/^\w+ /, '')}`} right={`${inWeek.length} session${inWeek.length > 1 ? 's' : ''}`}>
+          <Section key={w} label={`Week of ${dayName(w).replace(/^\w+ /, '')}`} right={`${inWeek.length} session${inWeek.length === 1 ? '' : 's'}`}>
             <div>
-              {inWeek.map(({ s, sets }) => (
-                <button key={s.id} onClick={() => nav.open('session', { id: s.id })} className="flex min-h-14 w-full items-baseline gap-3 border-t border-rule py-2 text-left first:border-t-0 active:bg-fill">
-                  <span className="label w-[86px] shrink-0 text-[11px] text-ink-soft">{dayName(s.day)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[17px] font-medium">{s.name}</span>
-                    <span className="block font-mono text-[13px] text-ink-soft">
-                      {SIZE_NAME[s.size]} · {sets} set{sets === 1 ? '' : 's'}
-                      {s.past ? ' · logged later' : ` · ${Math.max(1, Math.round(((s.endedAt ?? s.touchedAt) - s.startedAt) / 60000))} min`}
-                      {s.lighterWeek ? ' · lighter week' : ''}
-                    </span>
-                  </span>
-                </button>
-              ))}
+              {/* §5.8 other activities among the sessions, newest first; they aren't counted with them. */}
+              {[...inWeek.map((x) => ({ day: x.s.day, at: x.s.startedAt, x })), ...also.map((o) => ({ day: o.day, at: o.at, o }))]
+                .sort((a, b) => (a.day === b.day ? b.at - a.at : a.day < b.day ? 1 : -1))
+                .map((r) => ('o' in r ? <ActivityRow key={r.o.id} a={r.o} onClick={() => setEdit(r.o)} /> : <SessionRowButton key={r.x.s.id} {...r.x} onClick={() => nav.open('session', { id: r.x.s.id })} />))}
             </div>
           </Section>
         );
       })}
+      {edit && <ActivitySheet a={edit} onClose={() => setEdit(null)} />}
     </Screen>
   );
 }
+
+function HistoryRow({ day, title, detail, onClick, plain }: { day: string; title: string; detail: string; onClick: () => void; plain?: boolean }) {
+  return (
+    <button onClick={onClick} className="flex min-h-14 w-full items-baseline gap-3 border-t border-rule py-2 text-left first:border-t-0 active:bg-fill">
+      <span className="label w-[86px] shrink-0 text-[11px] text-ink-soft">{dayName(day)}</span>
+      <span className="min-w-0 flex-1">
+        <span className={`block text-[17px] ${plain ? 'italic' : 'font-medium'}`}>{title}</span>
+        <span className="block font-mono text-[13px] text-ink-soft">{detail}</span>
+      </span>
+    </button>
+  );
+}
+
+const SessionRowButton = ({ s, sets, onClick }: { s: SessionRow; sets: number; onClick: () => void }) => (
+  <HistoryRow
+    day={s.day}
+    title={s.name}
+    detail={`${SIZE_NAME[s.size]} · ${sets} set${sets === 1 ? '' : 's'}${s.past ? ' · logged later' : ` · ${Math.max(1, Math.round(((s.endedAt ?? s.touchedAt) - s.startedAt) / 60000))} min`}${s.lighterWeek ? ' · lighter week' : ''}`}
+    onClick={onClick}
+  />
+);
+
+const ActivityRow = ({ a, onClick }: { a: Activity; onClick: () => void }) => <HistoryRow plain day={a.day} title={a.name} detail={`${lengthText(a.mins)} · ${a.felt}`} onClick={onClick} />;
 
 /** One past session: correct a set, delete a set, or delete the session (§5.7). */
 export function SessionScreen({ nav, id }: { nav: Nav; id: string }) {

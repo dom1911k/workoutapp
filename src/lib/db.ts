@@ -72,6 +72,11 @@ export const SCHEMAS: Record<number, Record<string, string>> = {
     catalog: 'id',
     foods: 'id, source, barcode, name, lastUsed',
   },
+  // Stage 6: what's left of a cooked pot (§6.3), and activities such as hikes (§5.8).
+  3: {
+    pots: 'id, cooked',
+    activities: 'id, day',
+  },
 };
 
 export const SCHEMA_VERSION = Math.max(...Object.keys(SCHEMAS).map(Number));
@@ -97,7 +102,7 @@ export function openDb(name = 'rack'): RackDB {
   const d = new Dexie(name);
   for (const v of Object.keys(SCHEMAS).map(Number).sort((a, b) => a - b)) {
     d.version(v).stores(SCHEMAS[v]);
-    // Future versions: d.version(2).stores({...}).upgrade(tx => ...)
+    // A version that changes old rows: d.version(n).stores({...}).upgrade(tx => ...)
   }
   return d as RackDB;
 }

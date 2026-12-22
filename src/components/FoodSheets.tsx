@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useLiveQuery } from '../lib/live';
 import { Camera, ScanLine, Search, Sparkles } from 'lucide-react';
 import { BETWEEN, dayStatus, mealNumbers, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
-import { forAmount, portionOf, portionShare, regram } from '../engine/foods';
+import { forAmount, portionOf, regram } from '../engine/foods';
 import { PLAN_AHEAD_MIN, REALLY_KCAL, REALLY_PROTEIN_G } from '../engine/tuning';
-import { addEntry, anchors as getAnchors, confirmPlanned, copyEntries, deleteEntry, entriesOn, getFood, logSaved, logUsual, mark, saveEntry, saveMeal, savedMeals, usualMeals } from '../lib/food';
+import { addEntry, anchors as getAnchors, confirmPlanned, copyEntries, deleteEntry, entriesOn, getFood, logFromPot, logSaved, logUsual, mark, saveEntry, saveMeal, savedMeals, undoLog, usualMeals } from '../lib/food';
+import { copyLinks, openPots, potsFor, type OpenPot } from '../lib/pots';
 import { lightTap } from '../lib/haptics';
 import { addDays, dayKey } from '../lib/day';
 import { FoodFlow } from './FoodFlow';
@@ -16,6 +17,7 @@ import type { ClaudeAsk } from '../lib/claudeApp';
 import { newId } from '../lib/db';
 import { ask } from './Confirm';
 import { NumberField, Seg, TextField } from './inputs';
+import { logOffer, offerWord, PotLines, PotSheet, type PotChoice } from './PotSheet';
 import { fmtNum } from '../lib/num';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
@@ -24,9 +26,9 @@ import { Button } from './ui';
 /** Everything about one day's food, live. */
 export function useFoodDay(day: string) {
   return useLiveQuery(async () => {
-    const [a, entries, usuals, saved] = await Promise.all([getAnchors(), entriesOn(day), usualMeals(), savedMeals()]);
+    const [a, entries, usuals, saved, pots] = await Promise.all([getAnchors(), entriesOn(day), usualMeals(), savedMeals(), openPots()]);
     const sorted = [...a].sort((x, y) => (x.time < y.time ? -1 : 1));
-    return { anchors: sorted, entries, usuals, saved, ...dayStatus(sorted, entries) };
+    return { anchors: sorted, entries, usuals, saved, pots, ...dayStatus(sorted, entries) };
   }, [day]);
 }
 
@@ -81,7 +83,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [flow, setFlow] = useState<'search' | 'scan' | 'describe' | 'label' | null>(waiting ? (waiting.kind === 'describe' ? 'describe' : 'label') : scan ? 'scan' : null);
   const [fillId, setFillId] = useState<string | null>(null);
-  const [potFor, setPotFor] = useState<SavedMeal | null>(null);
+  const [potFor, setPotFor] = useState<{ m?: SavedMeal; open: OpenPot[] } | null>(null);
   const [planned, setPlanned] = useState<boolean | null>(waiting?.planned ?? null);
   const [n, setN] = useState<{ name: string; kcal?: number; protein?: number }>({ name: '' });
   const same = useLiveQuery(async () => {
@@ -98,7 +100,9 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
   if (!f) return null;
   const usual = usualFor(f.usuals, meal, day);
   const saved = sortSaved(f.saved, meal);
-  const p: Panel = panel ?? (saved.length || same?.length ? 'mine' : 'rough');
+  // §6.3 leftovers: the pots cooked in the last days, to finish first.
+  const left = potsFor(f.pots, day);
+  const p: Panel = panel ?? (left.length || saved.length || same?.length ? 'mine' : 'rough');
   const anchor = f.anchors.find((a) => a.id === meal);
   const isMain = anchor?.main;
   const logged = f.entries.some((e) => e.meal === meal && e.kind === 'food' && !e.planned);
@@ -111,7 +115,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
     onClose();
   };
   const logMeal = async (m: SavedMeal) => {
-    if (m.pot) return setPotFor(m);
+    if (m.pot) return setPotFor({ m, open: left.filter((o) => o.pot.mealId === m.id) });
     const e = await logSaved(m, meal, day, { planned: plan });
     done(`${m.name} ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
   };
@@ -155,10 +159,18 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
         onMeal={(m) => (setFlow(null), void logMeal(m))}
       />
     );
-  if (potFor) return <PotSheet m={potFor} onClose={() => setPotFor(null)} onLog={async (share) => {
-    const e = await logSaved(potFor, meal, day, { share, planned: plan });
-    done(`${e.name} ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
-  }} />;
+  if (potFor)
+    return (
+      <PotSheet
+        {...potFor}
+        day={day}
+        onClose={() => setPotFor(null)}
+        onLog={async ({ share, from, keep }: PotChoice) => {
+          const e = from ? await logFromPot(from, share, meal, day, plan) : await logSaved(potFor.m!, meal, day, { share, keep, planned: plan });
+          done(`${e.name} ${plan ? 'planned' : 'logged'}.`, () => void undoLog(e));
+        }}
+      />
+    );
 
   return (
     <Sheet title={`${plan ? 'Plan' : 'Add to'} ${name.toLowerCase()}`} onClose={onClose}>
@@ -214,6 +226,16 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
       />
       {p === 'mine' && (
         <div>
+          {left.map((o) => (
+            <div key={o.pot.id} className="flex items-center gap-2 border-b border-rule">
+              <button onClick={() => setPotFor({ open: [o] })} className="min-h-14 min-w-0 flex-1 py-2 text-left active:bg-fill">
+                <PotLines o={o} day={day} />
+              </button>
+              <Button kind="solid" className="!min-h-12 shrink-0 !px-3" onClick={() => void logOffer(o, meal, day, plan).then(onClose)}>
+                {offerWord(o)}
+              </Button>
+            </div>
+          ))}
           {same?.map((o) => (
             <button
               key={o.label}
@@ -242,7 +264,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
               <span className="label text-[11px]">{plan ? 'Plan' : 'Log'}</span>
             </button>
           ))}
-          {!saved.length && !same?.length && <p className="text-[15px] text-ink-soft">No saved meals yet. Any logged meal can be saved from its entry, or build one under My meals.</p>}
+          {!saved.length && !same?.length && !left.length && <p className="text-[15px] text-ink-soft">No saved meals yet. Any logged meal can be saved from its entry, or build one under My meals.</p>}
         </div>
       )}
       {p === 'rough' && (
@@ -284,53 +306,6 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
           Skipped {name.toLowerCase()}
         </Button>
       )}
-    </Sheet>
-  );
-}
-
-/** §6.3 my portion of a pot: the usual share first (one tap), or servings, or pot and plate weight. */
-/** "694 kcal · 34 g", for buttons. */
-const short = (n: { kcal?: number; protein?: number }) => [n.kcal !== undefined ? `${fmtNum(n.kcal)} kcal` : '', n.protein !== undefined ? `${Math.round(n.protein)} g` : ''].filter(Boolean).join(' · ');
-
-export function PotSheet({ m, onClose, onLog }: { m: SavedMeal; onClose: () => void; onLog: (share: number) => void }) {
-  const whole = mealNumbers(m.items);
-  const usual = m.pot?.usualShare;
-  const [kind, setKind] = useState<'share' | 'servings' | 'plate'>('share');
-  const [pct, setPct] = useState<number | undefined>(usual ? Math.round(usual * 100) : undefined);
-  const [servings, setServings] = useState<number | undefined>(m.pot?.servings);
-  const [potG, setPotG] = useState<number | undefined>(m.pot?.potG);
-  const [plateG, setPlateG] = useState<number | undefined>(undefined);
-  const share =
-    kind === 'share' ? (pct ? portionShare({ kind: 'share', share: pct / 100 }) : undefined) : kind === 'servings' ? (servings ? portionShare({ kind: 'servings', servings }) : undefined) : potG && plateG ? portionShare({ kind: 'plate', potG, plateG }) : undefined;
-  return (
-    <Sheet title={m.name} onClose={onClose}>
-      <p className="-mt-2 font-mono text-[13.5px] text-ink-soft">whole pot · {numbers(whole)}</p>
-      {usual && (
-        <Button big kind="solid" className="w-full !justify-between" onClick={() => onLog(usual)}>
-          <span className="whitespace-nowrap">Your usual {Math.round(usual * 100)}{'\u00a0'}%</span>
-          <span className="font-normal whitespace-nowrap normal-case">{short(portionOf(whole, usual))}</span>
-        </Button>
-      )}
-      <Seg
-        options={[
-          { value: 'share', label: 'Share' },
-          { value: 'servings', label: 'Servings' },
-          { value: 'plate', label: 'Weigh plate' },
-        ]}
-        value={kind}
-        onChange={setKind}
-      />
-      {kind === 'share' && <NumberField label="My share" unit="% of the pot" decimal={false} value={pct} onChange={setPct} />}
-      {kind === 'servings' && <NumberField label="Servings" unit="in the pot" decimal={false} value={servings} onChange={setServings} />}
-      {kind === 'plate' && (
-        <div className="space-y-1">
-          <NumberField label="Whole pot" unit="g" decimal={false} value={potG} onChange={setPotG} />
-          <NumberField label="My plate" unit="g" decimal={false} value={plateG} onChange={setPlateG} />
-        </div>
-      )}
-      <Button kind={usual ? 'outline' : 'solid'} className="w-full" disabled={!share} onClick={() => share && onLog(share)}>
-        Log {share ? `${Math.round(share * 100)} % · ${numbers(portionOf(whole, share))}` : ''}
-      </Button>
     </Sheet>
   );
 }
@@ -458,7 +433,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           <Button
             kind="outline"
             onClick={async () => {
-              const copy = await addEntry({ ...e, id: undefined, at: undefined, photoId: undefined, day: today, source: 'copy' } as never);
+              const copy = await addEntry({ ...e, id: undefined, at: undefined, photoId: undefined, pots: await copyLinks(e.pots), day: today, source: 'copy' } as never);
               toast(entry.day === today ? 'Copied.' : 'Copied to today.', { undo: () => void deleteEntry(copy.id) });
               onClose();
             }}

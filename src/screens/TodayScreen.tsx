@@ -6,9 +6,11 @@ import { AddSheet, MissingCard, numbers, useFoodDay, UsualRow } from '../compone
 import { FoodFlow } from '../components/FoodFlow';
 import { LowBody, useTooLittle } from '../components/EatCards';
 import { leftSentence, mealTargetText, useDayTargets } from '../components/Targets';
+import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
 import { toast } from '../components/Toast';
 import { dayPicture } from '../engine/targets';
-import { confirmPlanned, saveEntry } from '../lib/food';
+import { confirmPlanned, logFromPot, saveEntry, undoLog } from '../lib/food';
+import { potsFor, type OpenPot } from '../lib/pots';
 import { lightTap } from '../lib/haptics';
 import { Gear } from '../components/Gear';
 import { ActiveCard, OfferCards } from '../components/TrainCards';
@@ -20,6 +22,8 @@ import { askAboutYesterday, nextMeal, totals, usualFor } from '../engine/food';
 import { SNACK_BEFORE_TRAINING_H, TODAY_HOURS, VACATION_SESSION_MIN, WEIGH_IN_UNTIL_HOUR } from '../engine/tuning';
 import { addDays, afterMidnight, dayKey } from '../lib/day';
 import { fmtWeight } from '../lib/num';
+import { activityLine } from '../engine/activities';
+import { activitiesBetween } from '../lib/activities';
 import { trainOverview } from '../lib/overview';
 import { todaySteer } from '../lib/phases';
 import { reachedGoal } from '../lib/goals';
@@ -68,9 +72,11 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
   const s = useLiveQuery(() => todaySteer(fixed ?? Date.now()), [today, fixed]);
   const reached = useLiveQuery(async () => (await reachedGoal(today)) ?? null, [today]);
   const note = useLiveQuery(async () => (await noteCardNow(today)) ?? null, [today]);
+  const other = useLiveQuery(() => activitiesBetween(today, today), [today]);
   const [add, setAdd] = useState<string | null>(null);
   const [scan, setScan] = useState<string | null>(null);
   const [fillId, setFillId] = useState<string | null>(null);
+  const [pot, setPot] = useState<{ o: OpenPot; meal: string } | null>(null);
   // Right after the day turns, the overview can still be yesterday's for a moment.
   if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || reached === undefined || note === undefined) return <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
   if (!o) return null;
@@ -167,6 +173,8 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
       const a = f.anchors.find((x) => x.id === id)!;
       const u = usualFor(f.usuals, id, today);
       const planned = f.entries.filter((e) => e.meal === id && e.planned);
+      // §6.3 a pot cooked in the last days comes first at a main meal, but not at the day's first one.
+      const left = a.main && !planned.length && !u && a.id !== f.anchors[0].id ? potsFor(f.pots, today)[0] : undefined;
       const ahead = picture?.ahead.find((x) => x.anchor.id === id);
       // §10.1 midday: lunch with its target. Evening: what's left today, in one sentence.
       const line = tracking === 'light' && tg.t ? `Protein so far: ${Math.round(t.protein)} of ${tg.t.protein} g.` : picture && tg.t ? (hour >= TODAY_HOURS.evening ? leftSentence(picture, tg.t) : ahead && !picture.comesInLow ? mealTargetText(ahead) : leftSentence(picture, tg.t)) : hour >= TODAY_HOURS.evening && (t.kcal > 0 || t.protein > 0) ? `So far today: ${numbers(t)}.` : undefined;
@@ -201,14 +209,29 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
             ) : u ? (
               <UsualRow u={u} day={today} main={a.main} big={first} />
             ) : (
+              <>
+              {left && (
+                <>
+                  <PotLines o={left} day={today} />
+                  <div className="flex gap-2">
+                    <Button big={first} kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => void logOffer(left, id, today)}>
+                      Ate {offerWord(left).toLowerCase()}
+                    </Button>
+                    <Button big={first} kind="outline" className="flex-1" onClick={() => setPot({ o: left, meal: id })}>
+                      Other
+                    </Button>
+                  </div>
+                </>
+              )}
               <div className="flex gap-2">
-                <Button big={first} kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => setAdd(id)}>
+                <Button big={first && !left} kind={left ? 'outline' : first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => setAdd(id)}>
                   Add {a.name.toLowerCase()}
                 </Button>
-                <Button big={first} kind="outline" className="flex-1" onClick={() => setScan(id)}>
+                <Button big={first && !left} kind="outline" className="flex-1" onClick={() => setScan(id)}>
                   <ScanLine size={18} strokeWidth={1.8} aria-hidden /> Scan
                 </Button>
               </div>
+              </>
             )}
           </div>
         ),
@@ -257,6 +280,9 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
     }
   }
 
+  // §5.8 only noted: no square, no change to the plan.
+  for (const a of other ?? []) done.push(activityLine(a));
+
   const shown = open.slice(0, 3);
   return (
     <Screen title="Today" meta={todayLabel(now)} right={<Gear nav={nav} />}>
@@ -300,6 +326,19 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
             ))}
           </ul>
         </Section>
+      )}
+      {pot && (
+        <PotSheet
+          open={[pot.o]}
+          day={today}
+          onClose={() => setPot(null)}
+          onLog={async ({ share, from }) => {
+            const e = await logFromPot(from!, share, pot.meal, today);
+            lightTap();
+            toast(`${e.name} logged.`, { undo: () => undoLog(e) });
+            setPot(null);
+          }}
+        />
       )}
       {add && <AddSheet day={today} meal={add} onClose={() => setAdd(null)} />}
       {fillId && <FillSheet id={fillId} mealName={mealOf(f.entries.find((e) => e.id === fillId)?.meal ?? '')} onClose={() => setFillId(null)} />}

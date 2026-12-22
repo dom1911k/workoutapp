@@ -14,9 +14,11 @@ import { closeTopSheet } from './components/Sheet';
 import { useLiveQuery } from './lib/live';
 import { startAutoBackup } from './lib/autoBackup';
 import { getMeta } from './lib/db';
+import { tidyPots } from './lib/pots';
 import { activeSession } from './lib/session';
 import { STALE_MS } from './lib/overview';
 import { useSystemTheme } from './lib/theme';
+import { ShoppingScreen } from './screens/ShoppingScreen';
 import { QuickStart } from './screens/QuickStart';
 import { WorkoutScreen } from './screens/WorkoutScreen';
 import { StartScreen } from './screens/StartScreen';
@@ -81,7 +83,8 @@ export type Page =
   | 'aiSettings'
   | 'aiCompare'
   | 'best'
-  | 'measurements';
+  | 'measurements'
+  | 'shopping';
 
 type Params = Record<string, string>;
 interface Entry {
@@ -138,6 +141,7 @@ export function App() {
     void noteMoment().catch(() => undefined);
     // §6.6 a photo estimate cut off when the app closed can be sent again; stray photos go.
     void tidyPhotos().catch(() => undefined);
+    void tidyPots().catch(() => undefined);
     // Brought back from the background on another day: the note check runs then too.
     const resumed = CapApp.addListener('appStateChange', ({ isActive }) => void (isActive && noteMoment().catch(() => undefined)));
     const stops = [startAutoBackup(), startReminders(), () => void resumed.then((h) => h.remove())];
@@ -259,6 +263,7 @@ export function App() {
   else if (page === 'aiCompare') content = <CompareScreen nav={nav} />;
   else if (page === 'best') content = <BestScreen nav={nav} />;
   else if (page === 'measurements') content = <MeasureScreen nav={nav} />;
+  else if (page === 'shopping') content = <ShoppingScreen nav={nav} />;
   else if (tab === 'today') content = <TodayScreen nav={nav} />;
   else if (tab === 'train') content = <TrainScreen nav={nav} />;
   else if (tab === 'eat') content = <EatScreen nav={nav} />;
