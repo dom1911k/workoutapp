@@ -176,7 +176,7 @@ The message is always neutral: "Last session was 16 days ago. Starting a bit lig
 **The way back** (changed 21 December 2026; strength comes back much faster than it was built):
 - **14–27 days off:** after the lighter first session of a lift, if every set reached the planned reps with at least the target reserve, go straight back to the weight from before the break. Otherwise climb back with the usual rules.
 - **28+ days off:** while a lift is below its weight from before the break, allow up to two steps per session as long as the last set had 3 or more in reserve. Never above the weight from before the break this way (at other reps: the same strength, never a heavier weight). Normal rules take over from there.
-- No step back up while pain is logged or after a session below the range, and the cap in rule 11 stays (confirmed 21 December 2026: after 4+ weeks off, a gradual, healthy return matters more than speed. After a 5-week stop the simulation is back at the old weights in week 4 to 5, and that's intended). The reason says what's happening: "Back to your weight from before the break: 42.5 kg."
+- No step back up while pain is logged or after a session below the range, and the cap in rule 11 stays (confirmed 21 December 2026: after 4+ weeks off, a gradual, healthy return matters more than speed. After a 5-week stop the simulation is back at the old weights in week 4 to 5, and that's intended. Two steps a session stays, confirmed 22 December). The reason says what's happening: "Back to your weight from before the break: 42.5 kg."
 
 ### 5.5 Going for a record
 
@@ -492,6 +492,7 @@ Use Dexie (IndexedDB) with versioned migrations. Suggested tables; improve them 
 - **Log entries store a copy of the numbers at that moment** (nutrients, targets, planned weight). Editing a recipe later must not change history.
 - The day starts at **04:00** in the phone's current time zone. Store the local date with every entry, so travelling doesn't shift old days.
 - **Backup:** automatic, daily, to `Documents/Rack/Backups`, last 7 kept. Full export and import as JSON, plus CSV for sets, weigh-ins and food days. Photos are only included if I switch that on. Test that import restores everything, also on a freshly installed app (Android then hides the old backup folder from the app, so use the system file picker).
+  - Settled 22 December 2026: a restore adds the file's photos and keeps the phone's. Photos nothing points to any more are cleared 30 days later, so going back to the before-restore copy brings them back even when photos aren't in backups.
 - A backup that only exists on the phone is lost with the phone. A **"Send backup"** button opens the share menu (Drive, mail). Settings quietly shows "Last copy outside this phone: 34 days ago", and the weekly review mentions it once after 60 days.
 - Ask Android to keep the app's storage permanently, so the system never clears it on its own.
 - Answers tapped in a notification are stored natively first and taken over when the app opens, so nothing gets lost while it's closed.

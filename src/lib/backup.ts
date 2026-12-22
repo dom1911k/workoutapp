@@ -22,6 +22,8 @@ export interface Backup {
 
 /** §11 "Photos are only included if I switch that on". Off by default. */
 export const BACKUP_PHOTOS = 'backupPhotos';
+/** When a backup was last restored: tidyPhotos leaves loose photos alone for a while after it. */
+export const RESTORED_AT = 'restoredAt';
 
 export async function exportAll(d: RackDB, appVersion?: string, now = Date.now()): Promise<Backup> {
   const tables: Record<string, unknown[]> = {};
@@ -60,17 +62,22 @@ export const rowCount = (b: Backup) => Object.values(b.tables).reduce((n, rows) 
 /**
  * Replaces everything with the backup's contents, in one go: if anything fails, nothing
  * changes. Tables the backup doesn't know (it's older) are emptied; tables this version
- * doesn't know (never happens with a parsed backup) are ignored. Photos are replaced only
- * when the backup has them; otherwise the ones on this phone stay.
+ * doesn't know (never happens with a parsed backup) are ignored.
+ *
+ * Photos are the exception: the backup's are added and the phone's stay. The copy made just before
+ * a restore has no photos unless they're switched on, so deleting them here would lose them for
+ * good. tidyPhotos clears the ones nothing points to, RESTORE_KEEPS_PHOTOS_DAYS later.
  */
-export async function importAll(d: RackDB, b: Backup): Promise<void> {
-  const names = b.photos && Array.isArray(b.tables.photos) ? [...BACKUP_TABLES, 'photos'] : BACKUP_TABLES;
-  await d.transaction('rw', names.map((t) => d.table(t)), async () => {
-    for (const t of names) {
+export async function importAll(d: RackDB, b: Backup, now = Date.now()): Promise<void> {
+  const photos = b.photos && Array.isArray(b.tables.photos) ? b.tables.photos : [];
+  await d.transaction('rw', [...BACKUP_TABLES, 'photos'].map((t) => d.table(t)), async () => {
+    for (const t of BACKUP_TABLES) {
       await d.table(t).clear();
       const rows = b.tables[t];
       if (rows?.length) await d.table(t).bulkAdd(rows);
     }
+    if (photos.length) await d.table('photos').bulkPut(photos);
+    await d.meta.put({ key: RESTORED_AT, value: now });
   });
 }
 

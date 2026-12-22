@@ -347,7 +347,7 @@ class RackPlugin : Plugin() {
      */
     @PluginMethod
     fun pickPhoto(call: PluginCall) {
-        val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES)
+        val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*") // without a type it offers videos too
         else Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
         try {
             startActivityForResult(call, i, "photoPicked")

@@ -90,7 +90,8 @@ describe('version 2 (Stage 2)', () => {
     const b = fresh();
     await b.table('photos').put({ id: 'old', day: '2026-12-01', at: 1, data: 'BBBB' });
     await importAll(b, parseBackup(JSON.stringify(backup)));
-    expect((await b.table('photos').toArray()).map((p) => p.id)).toEqual(['p1']);
+    // Added to the ones on the phone: those are cleared later if nothing points to them (tidyPhotos).
+    expect((await b.table('photos').toArray()).map((p) => p.id).sort()).toEqual(['old', 'p1']);
   });
 });
 
@@ -109,7 +110,10 @@ describe('backup and import', () => {
 
     const b = fresh(); // the new phone
     await b.table('weighIns').add({ id: 'old', day: '2020-01-01', kg: 99 }); // replaced, not merged
-    await importAll(b, parseBackup(text));
+    await importAll(b, parseBackup(text), 1_766_000_000_000);
+    // The one thing a restore adds: when it happened (tidyPhotos needs it).
+    expect((await b.table('meta').get('restoredAt'))?.value).toBe(1_766_000_000_000);
+    await b.table('meta').delete('restoredAt');
     for (const t of BACKUP_TABLES) {
       expect(await b.table(t).toArray(), t).toEqual(await a.table(t).toArray());
     }

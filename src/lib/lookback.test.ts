@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { presetGym } from '../engine/gym';
 import { SUMMARY_ASK, wordCount } from '../engine/lookback';
 import { SUMMARY } from '../engine/tuning';
+import { exportAll, importAll } from './backup';
 import { addDays } from './day';
-import { db, getMeta } from './db';
+import { db, getMeta, setMeta } from './db';
 import { allNotes, closeNoteCard, deleteNote, measureDue, measures, noteCardNow, noteMoment, saveBodyPhoto, saveNote, saveWaist, summaryNow } from './lookback';
 import { changePhase, ensurePhases, startPause } from './phases';
 import { tidyPhotos } from './photos';
@@ -90,6 +91,44 @@ describe('§7 waist and progress photos', () => {
   });
 });
 
+describe('§11 progress photos survive a restore and going back to the copy made before it', () => {
+  const HOUR = 3_600_000;
+  it('photos not in backups: the file has none, so the ones on the phone wait for 30 days', async () => {
+    const older = await exportAll(db);
+    await saveBodyPhoto('front', MON, { data: 'AAAA' });
+    const beforeRestore = await exportAll(db);
+    await importAll(db, older);
+    await tidyPhotos(Date.now() + HOUR, MON); // the next start
+    await importAll(db, beforeRestore);
+    await tidyPhotos(Date.now() + HOUR, MON);
+    const [front] = await measures('front');
+    expect(await db.photos.get(front.photoId!)).toMatchObject({ data: 'AAAA' });
+  });
+
+  it('a file with photos adds its own and leaves the newer ones', async () => {
+    await saveBodyPhoto('front', START, { data: 'OLD' });
+    await setMeta('backupPhotos', true);
+    const older = await exportAll(db);
+    await setMeta('backupPhotos', false);
+    await saveBodyPhoto('front', MON, { data: 'NEW' });
+    const beforeRestore = await exportAll(db);
+    await importAll(db, older);
+    await importAll(db, beforeRestore);
+    const fronts = await measures('front');
+    expect(await Promise.all(fronts.map(async (m) => ((await db.photos.get(m.photoId!)) as { data?: string } | undefined)?.data))).toEqual(['OLD', 'NEW']);
+  });
+
+  it('after the 30 days, photos nothing points to are cleared as usual', async () => {
+    const empty = await exportAll(db);
+    await saveBodyPhoto('front', MON, { data: 'AAAA' });
+    await importAll(db, empty);
+    await tidyPhotos(Date.now() + 29 * 24 * HOUR, MON);
+    expect(await db.photos.count()).toBe(1);
+    await tidyPhotos(Date.now() + 31 * 24 * HOUR, MON);
+    expect(await db.photos.count()).toBe(0);
+  });
+});
+
 describe('§11 the summary for Claude', () => {
   it('question first, then the 4 weeks, well under the limit', async () => {
     for (let k = 0; k < 28; k += 2) await db.weighIns.put({ id: `w${k}`, day: addDays('2027-01-25', k), kg: 86 - k * 0.05 } as never);
@@ -116,5 +155,10 @@ describe('§11 the summary for Claude', () => {
     expect(t).toContain('Week of 15 Feb (so far, 3 days)');
     expect(t).toContain('18 Jan to 17 Feb 2027');
     expect(t.split('\n')[0]).toBe(SUMMARY_ASK(4));
+  });
+
+  it('this week on a pause that goes on past today counts only the days so far', async () => {
+    await startPause('vacation', { until: '2027-02-28', level: 'meals' }, '2027-02-16');
+    expect(await summaryNow('2027-02-18')).toContain('Week of 15 Feb (so far, 4 days): 0 sessions, 3 days paused, 0 of 1 days complete');
   });
 });

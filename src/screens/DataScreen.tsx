@@ -5,6 +5,7 @@ import { ask } from '../components/Confirm';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, Screen, Section } from '../components/ui';
 import { backupNow, outsideCopyText, whenText } from '../lib/autoBackup';
+import { RESTORE_KEEPS_PHOTOS_DAYS } from '../engine/tuning';
 import { BACKUP_PHOTOS, backupFileName, exportAll, importAll, parseBackup, rowCount } from '../lib/backup';
 import { Seg } from '../components/inputs';
 import { useLiveQuery } from '../lib/live';
@@ -75,7 +76,7 @@ export function DataScreen({ nav }: { nav: Nav }) {
         text: (
           <>
             It holds {rowCount(b)} entries, from {from}. Everything in Rack now is replaced by it.
-            {isNative && ' What you have now is saved first, as a before-restore file in the same folder.'}
+            {isNative && ` What you have now is saved first, as a before-restore file in the same folder. Restore that file within ${RESTORE_KEEPS_PHOTOS_DAYS} days to go back, photos included.`}
           </>
         ),
         action: 'Restore',

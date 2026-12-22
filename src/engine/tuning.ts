@@ -14,6 +14,9 @@ export const DAY_START_HOUR = 4;
 
 /** Daily backups kept in Documents/Rack/Backups. Older ones are deleted. */
 export const BACKUPS_KEPT = 7;
+/** After a restore, photos nothing points to any more wait this long before they're cleared, so
+ * going back to the copy made just before it brings them back too (my choice). */
+export const RESTORE_KEEPS_PHOTOS_DAYS = 30;
 /** The weekly review mentions it once when the last copy outside the phone is older than this. */
 export const OUTSIDE_COPY_REMIND_DAYS = 60;
 

@@ -1,10 +1,11 @@
 import { listName } from '../engine/ai';
 import { mealNumbers, roughGuess, type Entry, type Fill, type MealItem, type PlateSize, type ProteinLevel } from '../engine/food';
-import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY, AI_STALE_SENDING_MIN } from '../engine/tuning';
+import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY, AI_STALE_SENDING_MIN, RESTORE_KEEPS_PHOTOS_DAYS } from '../engine/tuning';
 import { estimateMeal } from './ai';
+import { RESTORED_AT } from './backup';
 import { claudeCleanup, forgetAsk, mealMessage, pastedMeal, rememberAsk, sendToClaude, type Sent } from './claudeApp';
 import { addDays, dayKey } from './day';
-import { db, newId } from './db';
+import { db, getMeta, newId } from './db';
 import { demo } from './demo';
 import { addEntry, deleteEntry, saveEntry } from './food';
 import { isNative, Rack } from './native';
@@ -133,7 +134,8 @@ export async function removePhoto(e: Entry): Promise<void> {
 
 /**
  * At start: a request still "sending" from before was cut off when the app closed, so it can be
- * sent again. And photos nothing points to any more (their entry was deleted) are removed.
+ * sent again. And photos nothing points to any more (their entry was deleted) are removed, except
+ * in the weeks after a restore.
  */
 export async function tidyPhotos(now = Date.now(), today = dayKey(now)): Promise<void> {
   // The copy shared with the Claude app (Part B) isn't needed after a restart.
@@ -142,6 +144,8 @@ export async function tidyPhotos(now = Date.now(), today = dayKey(now)): Promise
   for (const e of recent) {
     if (e.fill?.state === 'sending' && now - (e.fill.sentAt ?? 0) > AI_STALE_SENDING_MIN * 60_000) await saveEntry({ ...e, fill: { ...e.fill, state: 'waiting' } });
   }
+  // A backup was restored lately: going back to the copy from before it needs these photos.
+  if (now - (await getMeta<number>(RESTORED_AT, 0)) < RESTORE_KEEPS_PHOTOS_DAYS * 86_400_000) return;
   const used = new Set<string>();
   await db.foodLog.each((r) => {
     const e = r as unknown as Entry;
