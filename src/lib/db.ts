@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { deviceId, recordChanges, type StampRow } from './stamps';
 
 /**
  * Everything Rack keeps lives in this one database on the phone.
@@ -77,6 +78,12 @@ export const SCHEMAS: Record<number, Record<string, string>> = {
     pots: 'id, cooked',
     activities: 'id, day',
   },
+  // Stage 7: sync with the laptop (§11.1). When each row was last changed and where, and this
+  // device's own notes about Drive. Both stay on the device.
+  4: {
+    stamps: 'id, at',
+    syncState: 'key',
+  },
 };
 
 export const SCHEMA_VERSION = Math.max(...Object.keys(SCHEMAS).map(Number));
@@ -87,7 +94,7 @@ export const TABLES = [...new Set(Object.values(SCHEMAS).flatMap((v) => Object.k
  * imported again. Everything I logged keeps its own copy of the numbers anyway. And photos, unless
  * I switch them on (§11; see BACKUP_PHOTOS in backup.ts).
  */
-export const LOCAL_ONLY = ['catalog', 'photos'];
+export const LOCAL_ONLY = ['catalog', 'photos', 'stamps', 'syncState'];
 export const BACKUP_TABLES = TABLES.filter((t) => !LOCAL_ONLY.includes(t));
 
 export type RackDB = Dexie & {
@@ -95,11 +102,14 @@ export type RackDB = Dexie & {
   days: Table<DayRow, string>;
   exercisePrefs: Table<ExerciseKeyed, string>;
   exerciseNotes: Table<ExerciseKeyed, string>;
+  stamps: Table<StampRow, string>;
+  syncState: Table<Meta, string>;
 } & Record<string, Table<Row, string>>;
 
 /** Opens (or creates) the database with every version, oldest first. */
-export function openDb(name = 'rack'): RackDB {
+export function openDb(name = 'rack', device = deviceId()): RackDB {
   const d = new Dexie(name);
+  recordChanges(d, BACKUP_TABLES, device);
   for (const v of Object.keys(SCHEMAS).map(Number).sort((a, b) => a - b)) {
     d.version(v).stores(SCHEMAS[v]);
     // A version that changes old rows: d.version(n).stores({...}).upgrade(tx => ...)

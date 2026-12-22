@@ -1,5 +1,6 @@
 import type { RackDB } from './db';
 import { BACKUP_TABLES, SCHEMA_VERSION } from './db';
+import { stampRestored } from './syncDb';
 
 /**
  * A backup is every table, as JSON, in one file. The same format is used for the automatic
@@ -70,7 +71,7 @@ export const rowCount = (b: Backup) => Object.values(b.tables).reduce((n, rows) 
  */
 export async function importAll(d: RackDB, b: Backup, now = Date.now()): Promise<void> {
   const photos = b.photos && Array.isArray(b.tables.photos) ? b.tables.photos : [];
-  await d.transaction('rw', [...BACKUP_TABLES, 'photos'].map((t) => d.table(t)), async () => {
+  await d.transaction('rw', [...BACKUP_TABLES, 'photos', 'stamps', 'syncState'].map((t) => d.table(t)), async () => {
     for (const t of BACKUP_TABLES) {
       await d.table(t).clear();
       const rows = b.tables[t];
@@ -78,6 +79,7 @@ export async function importAll(d: RackDB, b: Backup, now = Date.now()): Promise
     }
     if (photos.length) await d.table('photos').bulkPut(photos);
     await d.meta.put({ key: RESTORED_AT, value: now });
+    await stampRestored(d, b.exportedAt);
   });
 }
 
