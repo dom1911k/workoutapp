@@ -254,6 +254,8 @@ export async function cookedPot(day: string, meal: string, name: string, share: 
   const m = ((await db.meals.toArray()) as unknown as SavedMeal[]).find((x) => x.name.startsWith(name))!;
   return logSaved(m, meal, day, { share, keep });
 }
+/** Takes a meal out of the diary again, so a script can log it another way. */
+export const clearMeal = (day: string, meal: string) => db.foodLog.where('day').equals(day).filter((e) => (e as unknown as { meal: string }).meal === meal).delete();
 export const activity = (day: string, name: string, mins: number, felt: Felt) => saveActivity({ day, at: Date.parse(`${day}T15:00:00Z`), name, mins, felt });
 
 // ---- Stage 5: looking back ----

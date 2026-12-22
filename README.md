@@ -17,7 +17,8 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 2 | Eat | done |
 | 3 | Steer | done |
 | 4 | AI helper (plus “Ask in the Claude app”) | done |
-| 5 | Look back | this build |
+| 5 | Look back | done |
+| 6 | Leftovers, shopping list, other activities, home screen widget | this build |
 
 ## Install on the phone
 

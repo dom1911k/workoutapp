@@ -83,8 +83,8 @@ function itemsOn(o: WidgetInput, day: string, today: boolean): WidgetItem[] {
 
   const plan = planLine({ today: day, days: today && o.restToday ? [] : o.days, time: o.time, next: o.next, trainedToday: today && o.trainedToday });
   const training = plan.training && !(today && (o.trainedToday || o.restToday));
-  const session = item({ id: 'train', label: o.time && o.days.length ? `Training · ${o.time}` : 'Training', title: o.next, button: 'Start', link: 'rack://workout' });
-  if (training && o.time && o.days.length) out.push({ ...session, from: Math.max(DAY_FROM, mins(o.time) - WIDGET.sessionBeforeMin), until: Math.min(DAY_UNTIL, mins(o.time) + WIDGET.sessionAfterMin) });
+  const session = item({ id: 'train', label: 'Training', title: o.next, button: 'Start', link: 'rack://workout' });
+  if (training && o.time && o.days.length) out.push({ ...session, label: `Next · ${o.time}`, from: Math.max(DAY_FROM, mins(o.time) - WIDGET.sessionBeforeMin), until: Math.min(DAY_UNTIL, mins(o.time) + WIDGET.sessionAfterMin) });
 
   if (o.tracking !== 'off') {
     const sorted = [...o.anchors].sort((a, b) => mins(a.time) - mins(b.time));

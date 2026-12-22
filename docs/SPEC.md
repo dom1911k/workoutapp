@@ -214,6 +214,12 @@ The message is always neutral: "Last session was 16 days ago. Starting a bit lig
 - End screen: what went up, any records, what's next. Calm, one screen, no confetti.
 - I can log or correct past sessions.
 
+### 5.8 Other activities (settled 22 December 2026)
+
+A hike, a swim, a bike tour: what, how long, and how hard it felt (easy, medium, hard), for today or an earlier day. It's in Train, in the history and in the summary for Claude.
+
+**It's only noted.** It adds no calories back (6.2), fills no square of the week, and doesn't move the next session. If I'm active a lot, that shows in my weight, and the weekly review learns it from there.
+
 ---
 
 ## 6. Food
@@ -256,6 +262,8 @@ This replaces MyFitnessPal for me, so the basics I know from there have to be he
 
 Long-pressing the app icon offers *Scan*, *Usual breakfast* and *Start workout*. Scanning must open the camera straight away, with no screen in between.
 
+The **home screen widget** is in 10.7.
+
 Every entry is *exact* or *estimate* (shown with a small "~").
 
 **Is a day complete? The app works that out, I don't have to close the day.** Breakfast, lunch and dinner are main meals by default, and I can change that. A day is *complete* when every main meal is logged or marked as skipped. Planned meals I haven't confirmed and photos I haven't estimated count as missing. If one or two are missing, ask once the next morning in a single card: "Yesterday's dinner is missing: *Add*, *Skipped*, *Don't know*". "Don't know" makes the day *partial*. A day without any entries is *not tracked*. **Only complete days count in averages and calculations.**
@@ -272,6 +280,8 @@ I cook for two or three and eat a share, so this has to be good:
 - Anything I already logged can be turned into a saved meal, and several diary entries can be combined into one.
 - Duplicate and adjust a meal, scale it up or down, swap one ingredient.
 - Start with empty templates for dishes I actually cook, and let me fill in amounts: tofu stir-fry with rice, Korean beef and rice, rice-cooker salmon rice with butter, oven potatoes with salmon, whole tomato rice, kimchi tuna rice, tabbouleh.
+- **Leftovers** (settled 22 December 2026): when I log the first portion of a pot, I can say what's kept for later: nothing, all the rest, or a part. We're two or three at the table, so "what I didn't eat" isn't what's left. For the next 3 days, Today offers it at main meals after the first one of the day: **"Ate the rest"** is one tap. Up to 1.5 times my usual portion it's offered as the rest, above that as my usual portion. "It's gone" and "Not 60%?" correct it. After the 3 days it stays under Eat until it's empty (it may be in the freezer).
+- **Shopping list** (settled 22 December 2026): the ingredients of my usual meals and of the dishes I pick, for the next 3, 5 or 7 days from tomorrow, added up. Raw and cooked amounts are never added together. It doesn't know what's in the cupboard: I tick that off.
 - **Grams and millilitres only. Never cups, ounces or pounds, anywhere.**
 
 ### 6.4 Where the food data comes from
@@ -481,13 +491,27 @@ Plain words in the app, gym terms only behind a small "?":
 
 **"Logbook"** (chosen on 16 December 2026 instead of the Japan Quest look, so the app has a look of its own; see `docs/mockups.html`): a printed training log. Black ink on off-white paper, white on near-black at night. Ruled lines and numbered sections instead of cards. Numbers, labels, tabs and buttons in IBM Plex Mono, text and titles in IBM Plex Sans. Square corners, no shadows, no decorative icons. One loud colour, signal orange, always as a fill with black text on it. Plates are drawn in the colours of my own plates: 15 kg yellow, 10 kg green, 5 kg red, 2.5 kg blue, 1.25 kg black (changeable in my gym). Orange marks only the one next thing on a screen; other confirmations are solid ink. Icon: a black barbell drawing on signal orange. Dark mode from the start, since I may train in the evening. Workout screen: very large numbers, high contrast, touch targets of at least 56 dp, 48 dp elsewhere. A short vibration confirms a logged set or meal. App text in English. Metric only, 24-hour clock, weeks start Monday.
 
+### 10.7 Home screen widget (settled 22 December 2026)
+
+Today's next thing, with one button, following the clock and also while Rack is closed:
+
+1. The weigh-in, until noon.
+2. The session, from an hour before its planned time until 2 hours after.
+3. The next meal: "Ate it" for a usual or planned meal, "Add" otherwise.
+4. The session, if it's still open today. Then "Nothing due now" and what's next.
+
+- **Every button opens Rack**, like the app icon's shortcuts. "Ate it" logs the meal there, with Undo. Nothing is logged unseen from the home screen, where a pocket can tap.
+- On a pause it says so, expects nothing and has no button.
+- No weight and no calories on it: anybody can see a home screen.
+- The plan covers 5 days without opening Rack. After that it says "Open Rack".
+
 ---
 
 ## 11. Data
 
 Use Dexie (IndexedDB) with versioned migrations. Suggested tables; improve them if you have a good reason:
 
-`profile`, `equipmentProfiles`, `exercises`, `exercisePrefs`, `programmes`, `sessions`, `sets`, `readiness`, `painLogs`, `injuries`, `pastRecords`, `notesThatWorked`, `foods` (source: bls / off / mine), `meals` (saved meals and recipes), `usualMeals`, `foodLog`, `aiUsage`, `days` (complete / partial / not tracked / paused), `pauses`, `exerciseNotes`, `weighIns`, `measurements`, `photos`, `phases`, `goals`, `reviews`, `changes`.
+`profile`, `equipmentProfiles`, `exercises`, `exercisePrefs`, `programmes`, `sessions`, `sets`, `readiness`, `painLogs`, `injuries`, `pastRecords`, `notesThatWorked`, `foods` (source: bls / off / mine), `meals` (saved meals and recipes), `usualMeals`, `foodLog`, `aiUsage`, `days` (complete / partial / not tracked / paused), `pauses`, `exerciseNotes`, `weighIns`, `measurements`, `photos`, `phases`, `goals`, `reviews`, `changes`, `pots` (cooked pots with something left), `activities`.
 
 - **Log entries store a copy of the numbers at that moment** (nutrients, targets, planned weight). Editing a recipe later must not change history.
 - The day starts at **04:00** in the phone's current time zone. Store the local date with every entry, so travelling doesn't shift old days.
@@ -561,6 +585,10 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 **Stage 5: look back.** My best times in full, charts, phase timeline, measurements and photos, summary for Claude. Optional: read weight from Health Connect if my scale supports it. Test that on my phone before building it in. (Settled 21 December 2026: my scale is a manual one that writes nowhere, so this isn't built.)
 
 **Then stop.** 4 weeks of use with bug fixes only. Put new ideas, yours and mine, into `docs/IDEAS.md` instead of building them, and remind me of this if I ask for features in that time. Start that file with: home screen widget, other activities such as hikes, leftovers from a cooked pot, shopping list.
+
+*Settled 22 December 2026:* I'm on vacation until mid January and can't use the app until then, so I overruled the stop and asked for the next round. The 4 weeks start when I'm back.
+
+**Stage 6: the four ideas above.** Leftovers (6.3), shopping list (6.3), other activities (5.8), home screen widget (10.7).
 
 ## 14. Not in scope
 

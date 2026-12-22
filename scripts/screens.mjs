@@ -918,6 +918,29 @@ async function countTaps() {
   await page.locator('[role=dialog] textarea').first().fill('Trained before work, ate at 12 and 19.');
   await press(/^Save$/);
   await done('A note on what worked', '–', async () => (await counts()).notes > before.notes, 'plus typing');
+
+  // Stage 6 (no budgets in §10.3 either): a pot cooked the day before, the shopping list, a swim.
+  await page.evaluate(async () => {
+    await window.rackDemo.cookedPot('2026-12-16', 'dinner', 'Tofu', 0.4, 'rest');
+    await window.rackDemo.activity('2026-12-13', 'Swim', 45, 'medium');
+  });
+  await page.evaluate((d) => window.rackDemo.clearMeal(d, 'dinner'), day);
+  await open('19:40');
+  before = await counts();
+  await press(/^Ate the rest$/);
+  await done('The rest of yesterday’s pot', '–', async () => (await counts()).food > before.food);
+  await open('21:10');
+  await press('Eat');
+  await press(/^Shopping list/);
+  steps[steps.length - 1] = 'Shopping list';
+  await done('Shopping list from the usual meals', '–', async () => (await page.getByRole('checkbox').count()) > 0);
+  await open('21:12');
+  before = await counts();
+  await press('Train');
+  await press(/^Other activity/);
+  steps[steps.length - 1] = 'Other activity';
+  await press(/^Save$/);
+  await done('Another swim like last time', '–', async () => (await counts()).activities > before.activities, 'the last one is filled in');
   await ctx.close();
 
   const md = [

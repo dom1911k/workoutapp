@@ -18,3 +18,6 @@ Made by `npm run taps` (also part of `npm run screens`) with made-up data in the
 | Progress photos, front and side | – | 5 | – | Progress → Add photos → Front → Side → Done | the camera itself isn’t counted |
 | Copy summary for Claude | – | 2 | – | Progress → Copy summary for Claude | then paste it in Claude |
 | A note on what worked | – | 4 | – | Train → My best times → Add a note → Save | plus typing |
+| The rest of yesterday’s pot | – | 1 | – | Ate the rest |  |
+| Shopping list from the usual meals | – | 2 | – | Eat → Shopping list |  |
+| Another swim like last time | – | 3 | – | Train → Other activity → Save | the last one is filled in |
