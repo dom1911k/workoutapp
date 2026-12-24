@@ -3,7 +3,6 @@ import { App as CapApp } from '@capacitor/app';
 import Dexie from 'dexie';
 import { parseSync, rhythm, type Kind } from '../engine/sync';
 import { backupNow } from './autoBackup';
-import { blsText, takeBls } from './catalog';
 import { RESTORED_AT } from './backup';
 import { db, getMeta, SCHEMA_VERSION, setMeta } from './db';
 import { DriveError, driveRemote, type Remote, type Why } from './drive';
@@ -48,7 +47,7 @@ export const useSync = () =>
 export const showSync = set;
 
 const drive = driveRemote((refused) => googleToken({ refused }));
-const round = (from: Remote = drive) => syncRound(db, from, KIND, { text: blsText, take: takeBls });
+const round = (from: Remote = drive) => syncRound(db, from, KIND);
 const problemOf = (e: unknown): SyncStatus['problem'] => (e instanceof DriveError ? { why: e.why, text: e.message } : { why: 'other', text: `Sync didn’t work (${(e as Error).message}).` });
 const problemText = (p: Round['problem']): SyncStatus['problem'] =>
   p === 'newer'

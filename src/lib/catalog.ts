@@ -1,85 +1,25 @@
-import { BLS_MIN_FOODS, blsColumns, blsNutrients, blsRow, type BlsColumns, type BlsRow } from '../engine/bls';
+import { blsNutrients, type BlsRow } from '../engine/bls';
 import type { SavedMeal } from '../engine/food';
 import type { Food } from '../engine/foods';
 import { prepare, type Index, type Searchable } from '../engine/search';
-import { db, getMeta, setMeta } from './db';
-import { openXlsx } from './xlsx';
+import { db } from './db';
 
 /**
- * The food database on the phone (§6.4): imported once from the BLS file, kept in its own
- * table, not in backups. Plus the index that search runs on: my foods, my meals, scanned packs
+ * The food database (§6.4), which is part of the app: src/data/bls-4.0.json, made by
+ * scripts/food-data.mjs. Plus the index that search runs on: my foods, my meals, scanned packs
  * and the database together.
  */
 
-export interface BlsInfo {
-  count: number;
-  importedAt: number;
-  fileName?: string;
-}
-
-export const blsInfo = () => getMeta<BlsInfo | null>('blsInfo', null);
-
 let rows: Promise<BlsRow[]> | undefined;
-/** All foods of the database, loaded once per app start. Empty until it's imported. */
+/** All foods of the database, loaded once per app start, when they're first needed. */
 export function blsFoods(): Promise<BlsRow[]> {
-  rows ??= db.catalog.get('bls').then((c) => ((c as { foods?: BlsRow[] } | undefined)?.foods ?? []));
+  rows ??= import('../data/bls-4.0.json?raw').then((m) => JSON.parse(m.default) as BlsRow[]);
   return rows;
 }
 
-async function keepBls(foods: BlsRow[], info: BlsInfo) {
-  await db.catalog.put({ id: 'bls', version: '4.0', foods } as never);
-  await setMeta('blsInfo', info);
-  rows = Promise.resolve(foods);
-}
-
-/**
- * §11.1 the food database as one file for Drive, so the laptop doesn't need the import. It's
- * public data and never changes, so it's sent once.
- */
-export async function blsText(): Promise<string | undefined> {
-  const info = await blsInfo();
-  const foods = await blsFoods();
-  return info && foods.length ? JSON.stringify({ app: 'rack-foods', info, foods }) : undefined;
-}
-export async function takeBls(text: string): Promise<boolean> {
-  try {
-    const f = JSON.parse(text) as { app?: string; info: BlsInfo; foods: BlsRow[] };
-    if (f.app !== 'rack-foods' || !(f.foods.length >= BLS_MIN_FOODS)) return false;
-    await keepBls(f.foods, f.info);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Reads the BLS main file (BLS_4_0_Daten_2025_DE.xlsx). Finds the sheet with the food data by
- * its columns, keeps 8 values per food, and replaces any earlier import in one go.
- */
-export async function importBls(file: Blob & { name?: string }, progress: (foods: number) => void): Promise<number> {
-  const wb = await openXlsx(file);
-  for (const sheet of wb.sheets) {
-    let cols: BlsColumns | undefined;
-    let looked = 0;
-    const found: BlsRow[] = [];
-    for await (const r of wb.rows(sheet.path)) {
-      if (!cols) {
-        cols = blsColumns(r);
-        if (!cols && ++looked > 20) break;
-        continue;
-      }
-      const f = blsRow(r, cols);
-      if (f) {
-        found.push(f);
-        if (found.length % 250 === 0) progress(found.length);
-      }
-    }
-    if (!cols) continue;
-    if (found.length < BLS_MIN_FOODS) throw new Error(`Only ${found.length} foods found. Pick the main file, BLS_4_0_Daten_2025_DE.xlsx, not the code list.`);
-    await keepBls(found, { count: found.length, importedAt: Date.now(), fileName: file.name });
-    return found.length;
-  }
-  throw new Error('This isn’t the food database file. Pick BLS_4_0_Daten_2025_DE.xlsx from the download.');
+/** Up to 0.9.1 the database was imported by hand. That copy only takes up space now. */
+export async function clearOldImport() {
+  if (await db.catalog.count()) await db.catalog.clear();
 }
 
 /** A food from the database as a food row. */
@@ -112,7 +52,7 @@ export async function searchIndex(): Promise<Index<Pick>> {
   return prepare(items);
 }
 
-/** One food of the database by its code, if the database is on the phone. */
+/** One food of the database by its code. */
 export async function blsByCode(code: string): Promise<Food | undefined> {
   const r = (await blsFoods()).find((x) => x[0] === code);
   return r ? blsFood(r) : undefined;

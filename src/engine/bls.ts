@@ -4,9 +4,9 @@
  * Licence: Creative Commons Attribution 4.0 (CC BY 4.0), so the Max Rubner-Institut is named
  * wherever the data shows up (the search sheet and Settings, Food data).
  *
- * The main file can only be downloaded by hand (the site checks for a browser first), so
- * Rack reads it on the phone: you pick BLS_4_0_Daten_2025_DE.xlsx once, and these functions
- * pick out the few columns we keep. Per 100 g edible part.
+ * scripts/food-data.mjs turns the official file (BLS_4_0_Daten_2025_DE.xlsx, from
+ * https://www.blsdb.de/download) into src/data/bls-4.0.json, which is part of the app. These
+ * functions pick out the few columns we keep. Per 100 g edible part.
  *
  * The file's layout (from its documentation): columns A–C are code, German name, English
  * name; then three columns per nutrient: the value, where it comes from, and a reference.
@@ -90,6 +90,3 @@ export function blsNutrients(r: BlsRow): Partial<Record<BlsField, number>> {
   });
   return out;
 }
-
-/** At least this many foods, or the picked file isn't the BLS main file. */
-export const BLS_MIN_FOODS = 5000;

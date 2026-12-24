@@ -1,6 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { BLS_FIELDS, BLS_MIN_FOODS, blsColumns, blsNutrients, blsRow, blsValue } from '../engine/bls';
+import { BLS_FIELDS, blsColumns, blsNutrients, blsRow, blsValue } from '../engine/bls';
 import { column, xlsxRows } from './xlsx';
 
 /** A minimal .xlsx: a zip with a workbook, its links, shared strings and one sheet. */
@@ -177,13 +177,12 @@ describe('the food database file (BLS 4.0)', () => {
     expect(blsRow(row('C352000', 'Reis', 'Rice', ['-', '-']), c)).toBeUndefined();
   });
 
-  it('a whole file, read the way the phone reads it', async () => {
+  it('a whole file, from the heading to the food', async () => {
     const b = makeXlsx([['BLS 4.0, Stand 2025'], HEADER, row('E111100', 'Hühnerei roh', 'Chicken egg raw', [574, 137, 75, '12,5', '9,3', '1,3', 0, '0,6', '2,8', '-', '0,37'])]);
     const rows = await collect(b);
     const at = rows.findIndex((r) => blsColumns(r));
     const c = blsColumns(rows[at])!;
     const egg = blsRow(rows[at + 1], c)!;
     expect(blsNutrients(egg)).toMatchObject({ kcal: 137, protein: 12.5, fat: 9.3, salt: 0.37 });
-    expect(BLS_MIN_FOODS).toBeGreaterThan(1000);
   });
 });

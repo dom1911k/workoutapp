@@ -1,20 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import type { BlsRow } from './bls';
 import { distance, fold, prepare, prepOf, search, stemOf, type Searchable } from './search';
 
 /**
- * The real names of all 7,140 foods in BLS 4.0 (code, German, English), from the official code
- * list (Max Rubner-Institut, CC BY 4.0). Names only: the nutrients come from the file you import.
+ * All 7,140 foods of BLS 4.0, from the very file that's in the app.
  */
-const BLS: Searchable[] = gunzipSync(readFileSync(new URL('./__fixtures__/bls-names.tsv.gz', import.meta.url)))
-  .toString('utf8')
-  .trim()
-  .split('\n')
-  .map((line) => {
-    const [code, de, en] = line.split('\t');
-    return { id: `bls:${code}`, kind: 'bls' as const, code, names: [de, en] };
-  });
+const BLS: Searchable[] = (JSON.parse(readFileSync(new URL('../data/bls-4.0.json', import.meta.url), 'utf8')) as BlsRow[]).map(([code, de, en]) => ({ id: `bls:${code}`, kind: 'bls' as const, code, names: [de, en] }));
 const index = prepare(BLS);
 const top = (q: string, n = 3) => search(index, q, { limit: n }).map((h) => h.item.code);
 

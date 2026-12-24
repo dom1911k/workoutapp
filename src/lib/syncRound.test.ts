@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { FOODS_FILE, type Kind } from '../engine/sync';
+import type { Kind } from '../engine/sync';
 import { openDb, SCHEMA_VERSION, type RackDB } from './db';
 import { DriveError, driveProblem, driveRemote, unzip, zip, type Remote, type RemoteFile } from './drive';
 import { SYNC_ON } from './syncDb';
-import { syncRound, type Foods } from './syncRound';
+import { syncRound } from './syncRound';
 
 /** A pretend Drive: a list of files, counting what's loaded and written. */
 function pretendDrive() {
@@ -28,8 +28,7 @@ const device = async (name: string) => {
   await d.syncState.put({ key: SYNC_ON, value: true });
   return d;
 };
-const noFoods: Foods = { text: async () => undefined, take: async () => false };
-const run = (d: RackDB, drive: Remote, kind: Kind = 'phone', foods = noFoods) => syncRound(d, drive, kind, foods);
+const run = (d: RackDB, drive: Remote, kind: Kind = 'phone') => syncRound(d, drive, kind);
 
 describe('§11.1 one sync', () => {
   it('phone to laptop and back; when nothing changed, nothing is loaded or written', async () => {
@@ -106,20 +105,6 @@ describe('§11.1 one sync', () => {
     expect(count).toEqual(before);
   });
 
-  it('the food database goes to Drive once, and to a laptop without it', async () => {
-    const { drive, files } = pretendDrive();
-    const [p, l] = [await device('aaa'), await device('bbb')];
-    await p.table('catalog').put({ id: 'bls', foods: [1] } as never);
-    await run(p, drive, 'phone', { ...noFoods, text: async () => 'foods' });
-    await run(p, drive, 'phone', { ...noFoods, text: async () => Promise.reject(new Error('sent twice')) });
-    expect([...files.values()].filter((f) => f.name === FOODS_FILE)).toHaveLength(1);
-    const got: string[] = [];
-    await run(l, drive, 'laptop', { ...noFoods, take: async (t) => (got.push(t), true) });
-    expect(got).toEqual(['foods']);
-    // Not usable (nothing was kept): it isn't loaded again every time.
-    await run(l, drive, 'laptop', { ...noFoods, take: async (t) => (got.push(t), false) });
-    expect(got).toHaveLength(1);
-  });
 });
 
 describe('§11.1 talking to Google Drive', () => {

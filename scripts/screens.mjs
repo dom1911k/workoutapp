@@ -113,7 +113,7 @@ async function seed5(page) {
   await page.evaluate(() => window.rackDemo.vacation('2026-11-23', '2026-11-30'));
   await page.clock.setFixedTime(at('2026-11-30', '08:00'));
   await page.evaluate(() => window.rackDemo.back('2026-11-30'));
-  await page.evaluate(() => window.rackDemo.eatSetup('2026-10-05', '2026-12-20', { catalog: false }));
+  await page.evaluate(() => window.rackDemo.eatSetup('2026-10-05', '2026-12-20'));
   await page.evaluate(() => window.rackDemo.lookBack());
 }
 
@@ -126,7 +126,7 @@ const closeSheets = async (page) => {
 };
 
 try {
-  for (const scheme of ONLY ? [] : ['light', 'dark']) {
+  for (const scheme of ONLY && ONLY !== '1' ? [] : ['light', 'dark']) {
     // Quick start, on a fresh phone.
     {
       const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
@@ -164,14 +164,11 @@ try {
       await page.evaluate(() => window.rackDemo.setup('2026-12-02'));
       for (const [d, kg] of WEIGHTS) await page.evaluate(([d, kg]) => window.rackDemo.weigh(d, kg), [d, kg]);
       for (const d of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']) await page.evaluate((d) => window.rackDemo.food(d, { lunch: 'skipped', dinner: true }), d);
-      await page.evaluate(() => window.rackDemo.eatSetup('2026-12-13', '2026-12-16', { catalog: false }));
+      await page.evaluate(() => window.rackDemo.eatSetup('2026-12-13', '2026-12-16'));
       await page.clock.setFixedTime(at('2026-12-17', '12:10'));
       await page.goto(url);
       await page.waitForSelector('main h1');
       await shots(page, 'today-too-little', scheme, 1);
-      await tap(page, 'Settings');
-      await tap(page, 'Food data');
-      await shots(page, 'food-data-empty', scheme, 2);
       await ctx.close();
     }
 
@@ -311,8 +308,8 @@ try {
       ['session', [/^Train$/, /^History/, /Lower A/], 2],
       ['exercises', [/^Train$/, /^Exercises/], 1],
       ['exercise', [/^Train$/, /^Exercises/, /^Bench press$/], 2],
-      ['records', [/^Train$/, /^Earlier records/], 1],
-      ['record-sheet', [/^Train$/, /^Earlier records/, /^120 × 5/], 1],
+      ['records', [/^Settings$/, /^Earlier records/], 1],
+      ['record-sheet', [/^Settings$/, /^Earlier records/, /^120 × 5/], 1],
       ['log-past', [/^Train$/, /^History/, /^Log a past session/], 1],
       ['training-settings', [/^Train$/, /^Programme and days/], 2],
       ['settings', [/^Settings$/], 2],
@@ -411,7 +408,7 @@ try {
   }
 
   // Stage 3: a Cut from the start, with its expected band on the weight chart; then 6 days of nothing.
-  for (const scheme of ONLY ? [] : ['light', 'dark']) {
+  for (const scheme of ONLY && ONLY !== '3' ? [] : ['light', 'dark']) {
     const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
     await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
     const page = await ctx.newPage();
@@ -1025,6 +1022,7 @@ async function countTaps() {
   steps = [];
   await press(/^Ask in the Claude app$/);
   await press(/^Paste Claude’s answer$/);
+  await page.getByRole('button', { name: 'Log it' }).waitFor().catch(() => undefined); // the food database loads first
   await done('Photo of a meal, in the Claude app', '6 + sending in Claude', async () => (await page.getByRole('button', { name: 'Log it' }).count()) > 0, 'from the photo taken to the list on screen (before it: Eat → Add to → Photo)');
   await open('20:50');
   await page.evaluate((t) => (window.rackDemoClip = t), CLAUDE_DESCRIBED);

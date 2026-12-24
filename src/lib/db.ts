@@ -68,7 +68,7 @@ export const SCHEMAS: Record<number, Record<string, string>> = {
     reviews: 'id, week',
     changes: 'id, at, kind',
   },
-  // Stage 2: the food database you import (public data, kept out of backups), and recent foods.
+  // Stage 2: `catalog` held the imported food database. Empty since 0.9.2: it's part of the app. And recent foods.
   2: {
     catalog: 'id',
     foods: 'id, source, barcode, name, lastUsed',
@@ -89,11 +89,7 @@ export const SCHEMAS: Record<number, Record<string, string>> = {
 export const SCHEMA_VERSION = Math.max(...Object.keys(SCHEMAS).map(Number));
 /** Every table, from all versions together. */
 export const TABLES = [...new Set(Object.values(SCHEMAS).flatMap((v) => Object.keys(v)))];
-/**
- * Not in backups: the food database (7,000 foods of public data, about 1 MB), which can be
- * imported again. Everything I logged keeps its own copy of the numbers anyway. And photos, unless
- * I switch them on (§11; see BACKUP_PHOTOS in backup.ts).
- */
+/** Not in backups: what's about this device only, and photos, unless I switch them on (§11; see BACKUP_PHOTOS in backup.ts). */
 export const LOCAL_ONLY = ['catalog', 'photos', 'stamps', 'syncState'];
 export const BACKUP_TABLES = TABLES.filter((t) => !LOCAL_ONLY.includes(t));
 

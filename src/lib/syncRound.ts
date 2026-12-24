@@ -1,4 +1,4 @@
-import { fileName, FOODS_FILE, isSyncFile, parseSync, type Kind } from '../engine/sync';
+import { fileName, isSyncFile, parseSync, type Kind } from '../engine/sync';
 import { SCHEMA_VERSION, type RackDB } from './db';
 import type { Remote, RemoteFile } from './drive';
 import { clockOf } from './stamps';
@@ -23,11 +23,6 @@ export interface Round {
   /** A file from a newer Rack (this one needs the update first), or one that can't be read. */
   problem?: 'newer' | 'damaged';
 }
-/** The food database, for a laptop that doesn't have it. */
-export interface Foods {
-  text(): Promise<string | undefined>;
-  take(text: string): Promise<boolean>;
-}
 
 const get = async <T>(d: RackDB, key: string, or: T) => ((await d.syncState.get(key))?.value as T | undefined) ?? or;
 const set = (d: RackDB, key: string, value: unknown) => d.syncState.put({ key, value });
@@ -38,7 +33,7 @@ export const othersIn = (files: RemoteFile[], me: string) => files.filter((f) =>
 
 export const sentUpTo = async (d: RackDB) => (await get<{ upTo: number } | null>(d, 'mine', null))?.upTo ?? 0;
 
-export async function syncRound(d: RackDB, drive: Remote, kind: Kind, foods: Foods): Promise<Round> {
+export async function syncRound(d: RackDB, drive: Remote, kind: Kind): Promise<Round> {
   const me = clockOf(d).dev;
   const files = await drive.list();
   const out: Round = { changed: 0, sent: false, others: othersIn(files, me).map(otherOf) };
@@ -67,20 +62,6 @@ export async function syncRound(d: RackDB, drive: Remote, kind: Kind, foods: Foo
     await drive.write(fileName(kind, me), JSON.stringify(file), own?.id);
     await set(d, 'mine', { upTo });
     out.sent = true;
-  }
-
-  const catalog = files.find((f) => f.name === FOODS_FILE);
-  // Only by its key: the food database is big, and this is asked at every sync.
-  const here = !!(await d.table('catalog').where(':id').equals('bls').count());
-  if (catalog && !here && seen[catalog.id] !== catalog.md5) {
-    await foods.take(await drive.read(catalog.id));
-    // One that can't be used isn't loaded again and again.
-    seen[catalog.id] = catalog.md5;
-    await set(d, 'seen', seen);
-  }
-  if (!catalog && here) {
-    const text = await foods.text();
-    if (text) await drive.write(FOODS_FILE, text);
   }
   return out;
 }

@@ -5,8 +5,7 @@ import { stampRestored } from './syncDb';
 /**
  * A backup is every table, as JSON, in one file. The same format is used for the automatic
  * daily backups, "Send backup" and the full export. The AI key is never in it (it lives in
- * the phone's keystore, not in the database). The imported food database isn't in it either
- * (see LOCAL_ONLY in db.ts), and photos are in it only when I switch that on (§11).
+ * the phone's keystore, not in the database), and photos are in it only when I switch that on (§11).
  */
 export interface Backup {
   app: 'rack';

@@ -60,10 +60,11 @@ Then for every release:
 
 ## Food database
 
-Search works offline from the German food database BLS 4.0 (Max Rubner-Institut, licence CC BY
-4.0). It can only be downloaded by hand, so it's imported once on the phone: download
-`BLS_4_0_Daten_2025_DE.xlsx` from https://doi.org/10.25826/Data20251217-134202-0, then
-**Settings → Food data → Choose the file**. Scanned packs come from Open Food Facts (ODbL).
+Search works offline from the German food database, which is part of the app: Max Rubner-Institut
+(2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, https://doi.org/10.25826/Data20251217-134202-0,
+licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `src/data/bls-4.0.json` is
+shortened to the names and 8 of the 138 values per food; `scripts/food-data.mjs` makes it from the
+official file. Scanned packs come from Open Food Facts (ODbL).
 
 ## Restore a backup
 

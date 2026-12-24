@@ -116,7 +116,6 @@ export type Kind = 'phone' | 'laptop';
 /** Each device writes only its own file, so two devices can never overwrite each other. */
 export const fileName = (kind: Kind, device: string) => `${kind}-${device}.json.gz`;
 export const isSyncFile = (name: string) => /^(phone|laptop)-[a-z0-9]+\.json\.gz$/.test(name);
-export const FOODS_FILE = 'food-database.json.gz';
 export const FOLDER = 'Rack';
 
 /**

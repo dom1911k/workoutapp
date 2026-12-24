@@ -1,9 +1,7 @@
 /**
- * Reads the rows of an Excel file (.xlsx) on the phone, without any library: an .xlsx is a zip
- * of XML files. Only what the food database import needs: the first sheet, as text, one row
- * at a time, so a 400-column sheet never has to sit in memory as a whole.
- *
- * Uses the browser's own unzip (DecompressionStream), which the Android WebView and Node have.
+ * Reads the rows of an Excel file (.xlsx) without any library: an .xlsx is a zip of XML files.
+ * Only for scripts/food-data.mjs, not part of the app: the first sheet, as text, one row at a
+ * time, so a 400-column sheet never has to sit in memory as a whole.
  */
 
 interface ZipEntry {

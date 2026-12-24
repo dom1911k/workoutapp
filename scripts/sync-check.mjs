@@ -204,12 +204,6 @@ try {
     await m.session('upper-a');
     await m.food(day, { lunch: 'wrap' });
     await m.eatSetup(day, day);
-    // As big as the real food database (7,140 foods).
-    const { db, setMeta } = await import('/src/lib/db.ts');
-    const { foods } = await db.catalog.get('bls');
-    while (foods.length < 7140) foods.push([`X${foods.length}`, `Lebensmittel ${foods.length}, roh`, `Food ${foods.length} raw`, 100 + (foods.length % 300), 5.1, 12.3, 3.4, 1.2, 2.3, 0.4, 0.1]);
-    await db.catalog.put({ id: 'bls', version: '4.0', foods });
-    await setMeta('blsInfo', { count: foods.length, importedAt: Date.now() });
   });
   errors.length = 0; // filling in days of data within a second sets off the guard in lib/live.ts
   await phone.reload();
@@ -219,7 +213,7 @@ try {
   await click(phone, 'Connect Google Drive');
   await until('Phone: sync is on', () => phone.getByText('Last sync').count(), { must: true });
   const names = () => [...google.files.values()].map((f) => f.name.replace(/^(phone|laptop)-\w+\./, '$1-….')).sort();
-  check('Drive holds one folder, the phone’s file and the food database', JSON.stringify(names()) === JSON.stringify(['Rack', 'food-database.json.gz', 'phone-….json.gz']), names().join(', '));
+  check('Drive holds one folder and the phone’s file', JSON.stringify(names()) === JSON.stringify(['Rack', 'phone-….json.gz']), names().join(', '));
   const sent = () => [...google.files.values()].map((f) => (f.data ? gunzipSync(f.data).toString() : '')).join('');
   check('No photos or key in what’s sent', !/"photos"|"progressPhotos"|aiKey|sk-ant/.test(sent()));
 
@@ -236,7 +230,6 @@ try {
   await click(lap, 'Sign in with Google');
   await until('Laptop: opens with the phone’s data', () => lap.getByRole('heading', { name: 'Today' }).count(), { must: true });
   for (const t of TABLES) check(`Same ${t} on both`, (await same(t)) && (await table(lap, t)).length > 0, `${(await table(phone, t)).length} and ${(await table(lap, t)).length}`);
-  await until('Laptop: has the food database', async () => (await table(lap, 'catalog')).length > 0);
   await shot(lap, 'today');
 
   // Food logged on the laptop.
@@ -360,6 +353,16 @@ try {
   await until('Laptop: opens without internet, with the workout', async () => (await lap.getByText('Finish here').count()) + (await lap.getByRole('button', { name: /Back to your workout/ }).count()) > 0);
   await until('Laptop: says it isn’t synced', () => lap.getByText(/Not synced/).count());
   await shot(lap, 'opened-offline');
+  if (await lap.getByText('Finish here').count()) await click(lap, 'Back');
+  await click(lap, 'Eat');
+  await click(lap, /^Add to/);
+  await click(lap, 'Search');
+  await lap.getByPlaceholder('Reis, Skyr').fill('Magerquark');
+  await until('Laptop: finds food without internet', () => lap.getByText('66 kcal').count());
+  await shot(lap, 'search-offline');
+  await lap.keyboard.press('Escape');
+  await lap.waitForTimeout(150);
+  await lap.keyboard.press('Escape');
   await lapCtx.setOffline(false);
   await until('Laptop: synced again by itself', () => lap.getByText(/^Synced \d/).count(), { nudged: [lap] });
 

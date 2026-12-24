@@ -10,7 +10,7 @@ import { RESTORE_KEEPS_PHOTOS_DAYS } from '../engine/tuning';
 
 export const SITE = 'dom1911k.github.io/workoutapp';
 
-const SENT = 'Training, food, weight, measurements, goals and settings, and the food database once.';
+const SENT = 'Training, food, weight, measurements, goals and settings.';
 const NOT_SENT = 'Photos, the AI key, and backups. They stay on this phone.';
 
 /** Only for a device that joins with its own data, e.g. a new phone after the quick start. */

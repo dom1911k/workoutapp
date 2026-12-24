@@ -12,13 +12,12 @@ import { failureText, readLabelWithAi, useAi } from '../lib/ai';
 import { Asking, ClaudeButton, ClaudeWait } from './AiSheets';
 import { forgetAsk, labelMessage, pastedLabel, rememberAsk, sendToClaude, type Sent } from '../lib/claudeApp';
 import { search, type Hit, type Prep } from '../engine/search';
-import { blsInfo, searchIndex, type Pick } from '../lib/catalog';
+import { searchIndex, type Pick } from '../lib/catalog';
 import { newId } from '../lib/db';
 import { demo } from '../lib/demo';
 import { deleteEntry, favouriteFoods, getFood, logFood, prepChoices, recentFoods, rememberPrep, saveFood, usedFood } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { isNative, Rack } from '../lib/native';
-import { openFromAnywhere } from '../lib/navBus';
 import { fmtNum } from '../lib/num';
 import { lookupBarcode, OFF_CREDIT, searchOnline } from '../lib/off';
 import { NumberField, Seg, TextField } from './inputs';
@@ -141,7 +140,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
 
   return (
     <Sheet title={step.s === 'amount' ? step.food.name : TITLE[step.s]} onClose={close}>
-      {step.s === 'search' && <SearchPanel onPick={pick} onScan={() => void scan()} onNew={(name) => setStep({ s: 'form', start: { name } })} target={target} onClose={onClose} meals={!!onMeal} />}
+      {step.s === 'search' && <SearchPanel onPick={pick} onScan={() => void scan()} onNew={(name) => setStep({ s: 'form', start: { name } })} target={target} meals={!!onMeal} />}
       {step.s === 'scanning' && <p className="py-6 text-center font-mono text-[14px] text-ink-soft">Looking it up …</p>}
       {step.s === 'amount' && (
         <AmountPanel
@@ -238,13 +237,12 @@ export function PrepTag({ prep }: { prep?: Prep }) {
   return <span className="ml-1.5 inline-block border border-ink px-1 align-[2px] font-mono text-[10.5px] font-semibold tracking-[0.06em] uppercase">{prep === 'raw' ? 'raw/dry' : 'cooked'}</span>;
 }
 
-function SearchPanel({ onPick, onScan, onNew, target, onClose, meals }: { onPick: (h: Hit<Pick>, prefer: Record<string, Prep>) => void; onScan: () => void; onNew: (name: string) => void; target: FoodTarget; onClose: () => void; meals: boolean }) {
+function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit<Pick>, prefer: Record<string, Prep>) => void; onScan: () => void; onNew: (name: string) => void; target: FoodTarget; meals: boolean }) {
   const [q, setQ] = useState('');
   const [index, setIndex] = useState<Awaited<ReturnType<typeof searchIndex>>>();
   const prefer = useLiveQuery(prepChoices, []);
   const recents = useLiveQuery(() => recentFoods(10), []);
   const favs = useLiveQuery(favouriteFoods, []);
-  const info = useLiveQuery(blsInfo, []);
   const [online, setOnline] = useState<{ q: string; foods: Food[]; result: string } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -279,15 +277,6 @@ function SearchPanel({ onPick, onScan, onNew, target, onClose, meals }: { onPick
           </Button>
         )}
       </div>
-
-      {info === null && (
-        <Box>
-          The food database (7,140 foods) isn’t on this {laptop ? 'laptop' : 'phone'} yet, so only your own foods and scanned packs are found.{' '}
-          <button className="font-semibold underline underline-offset-4" onClick={() => (onClose(), openFromAnywhere({ page: 'foodData' }))}>
-            Import it once
-          </button>
-        </Box>
-      )}
 
       {q.trim() ? (
         <div>

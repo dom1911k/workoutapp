@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
@@ -11,7 +11,7 @@ import type { DayStatus } from '../engine/food';
 import { inQuiet, reminderTime } from '../engine/reminder';
 import { dayTargets, restingNeed, weekAverage } from '../engine/targets';
 import { ACTIVITY_FACTOR, ACTIVITY_DEFAULT, PROTEIN_PER_KG, REMINDER } from '../engine/tuning';
-import { blsInfo, importBls } from '../lib/catalog';
+import { blsFoods } from '../lib/catalog';
 import { addDays, dayKey, weekStart } from '../lib/day';
 import { db } from '../lib/db';
 import { anchors as getAnchors } from '../lib/food';
@@ -90,95 +90,24 @@ export function FoodWeekScreen({ nav }: { nav: Nav }) {
   );
 }
 
-/**
- * §6.4 the food database. It can only be downloaded by hand, so it's imported here from the
- * file, once. Credits for both sources live here too.
- */
+/** §6.4 where the food data comes from, with the credits for both sources. */
 export function FoodDataScreen({ nav }: { nav: Nav }) {
   const info = useLiveQuery(async () => ({
-    bls: await blsInfo(),
     scanned: await db.foods.where('source').equals('off').count(),
     mine: await db.foods.where('source').equals('mine').count(),
   }), []);
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  if (!info) return <Screen title="Food data" onBack={nav.back}><Skeleton /></Screen>;
-  const pick = () => {
-    setError(null);
-    input.current?.click();
-  };
-  const run = async (f: File) => {
-    setBusy(0);
-    try {
-      const n = await importBls(f, setBusy);
-      toast(`${fmtNum(n)} foods imported. Search works offline now.`, 3000);
-    } catch (e) {
-      setError((e as Error).message || 'Couldn’t read that file. Pick BLS_4_0_Daten_2025_DE.xlsx from the download.');
-    } finally {
-      setBusy(null);
-    }
-  };
+  const [count, setCount] = useState<number>();
+  useEffect(() => void blsFoods().then((f) => setCount(f.length)), []);
+  if (!info || !count) return <Screen title="Food data" onBack={nav.back}><Skeleton /></Screen>;
   return (
-    <Screen title="Food data" subtitle="Search works offline from the German food database (BLS). Packs you scan come from Open Food Facts." onBack={nav.back}>
-      <input
-        ref={input}
-        type="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) void run(f);
-        }}
-      />
-      {error && (
-        <Section>
-          <Box warn>
-            <p role="alert">{error}</p>
-          </Box>
-        </Section>
-      )}
-      {busy !== null && (
-        <Section label="Reading the file">
-          <p className="font-mono text-[17px]" aria-live="polite">
-            {busy ? `${fmtNum(busy)} foods so far…` : 'Opening…'}
-          </p>
-          <p className="text-[14px] text-ink-soft">Takes a little while. Keep Rack open.</p>
-        </Section>
-      )}
-      {info.bls ? (
-        <Section n="01" label="Food database" right="on this phone">
-          <div>
-            <KV k="Foods">{fmtNum(info.bls.count)}</KV>
-            <KV k="Imported">{new Date(info.bls.importedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</KV>
-            {info.bls.fileName && <KV k="File">{info.bls.fileName}</KV>}
-          </div>
-          <p className="text-[14px] leading-snug text-ink-soft">Not part of backups. On a new phone, import the file again.</p>
-          <Button kind="outline" className="w-full" disabled={busy !== null} onClick={pick}>
-            Import again
-          </Button>
-        </Section>
-      ) : (
-        <Section n="01" label="Get the food database" right="once">
-          <ol className="list-decimal space-y-2 pl-5 text-[16px] leading-snug">
-            <li>
-              Open the{' '}
-              <a href={BLS_DOI} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">
-                download page
-              </a>{' '}
-              in any browser, on the phone or a computer. It checks you’re a person first.
-            </li>
-            <li>
-              Download <b className="font-mono text-[14px]">BLS_4_0_Daten_2025_DE.xlsx</b>. From a computer, put it on the phone (Google Drive or a cable).
-            </li>
-            <li>Pick it here. Rack keeps the few columns it needs.</li>
-          </ol>
-          <Button kind="solid" className="w-full" disabled={busy !== null} onClick={pick}>
-            Choose the file
-          </Button>
-        </Section>
-      )}
+    <Screen title="Food data" subtitle="The German food database (BLS) is part of Rack, so search works offline. Packs you scan come from Open Food Facts." onBack={nav.back}>
+      <Section n="01" label="Food database" right="built in">
+        <div>
+          <KV k="Foods">{fmtNum(count)}</KV>
+          <KV k="Version">BLS 4.0, December 2025</KV>
+          <KV k="Per food">Calories, protein, carbs, fat, fibre, sugar, saturated fat and salt. The original has 138 values.</KV>
+        </div>
+      </Section>
       <Section n="02" label="Your foods">
         <div>
           <KV k="Scanned">{info.scanned === 1 ? '1 pack' : `${info.scanned} packs`}, kept on the phone</KV>

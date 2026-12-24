@@ -16,7 +16,7 @@ export interface StampRow {
   gone?: true;
 }
 
-/** Settings that belong to one device: they're not sent. */
+/** Settings that belong to one device: they're not sent. (blsInfo: from the food import up to 0.9.1.) */
 export const LOCAL_META = new Set(['blsInfo', 'backupPhotos', 'restoredAt', 'notifAsked']);
 
 export const stampId = (table: string, key: string) => `${table}/${key}`;

@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   answerExample,
@@ -30,6 +29,7 @@ import {
   type Candidate,
   type CompareRow,
 } from './ai';
+import { blsNutrients, type BlsRow } from './bls';
 import type { Entry } from './food';
 import { prepare, search, type Searchable } from './search';
 
@@ -87,16 +87,11 @@ describe('the request (§6.6)', () => {
   });
 });
 
-/** The real BLS names, with made-up but realistic calories for the foods this test needs. */
-const KCAL: Record<string, number> = { C352000: 349, C352032: 131, T410100: 202, T410132: 212, G520100: 12, G520132: 14, Q630000: 741 };
-const BLS: (Searchable & { food: Candidate['food'] })[] = gunzipSync(readFileSync(new URL('./__fixtures__/bls-names.tsv.gz', import.meta.url)))
-  .toString('utf8')
-  .trim()
-  .split('\n')
-  .map((line) => {
-    const [code, de, en] = line.split('\t');
-    return { id: `bls:${code}`, kind: 'bls' as const, code, names: [de, en], food: { id: `bls:${code}`, name: de, per100: { kcal: KCAL[code], protein: 2 } } };
-  });
+/** The food database that's in the app. */
+const BLS: (Searchable & { food: Candidate['food'] })[] = (JSON.parse(readFileSync(new URL('../data/bls-4.0.json', import.meta.url), 'utf8')) as BlsRow[]).map((r) => {
+  const [code, de, en] = r;
+  return { id: `bls:${code}`, kind: 'bls' as const, code, names: [de, en], food: { id: `bls:${code}`, name: de, per100: blsNutrients(r) } };
+});
 const index = prepare(BLS);
 const find = (it: AiItem): Candidate[] => search(index, it.de, { limit: 6 }).map((h) => ({ food: h.item.food, prep: h.prep }));
 
@@ -105,7 +100,7 @@ describe('matching to the database (§6.6 "calories come from my foods or the BL
   const p = proposalFrom(a, find, { photo: false, model: 'claude-sonnet-5-5', meals: [] });
 
   it('cooked rice gets the cooked rice, not the dry one', () => {
-    expect(p.items[0]).toMatchObject({ name: 'Reis poliert, gekocht', grams: 200, foodId: 'bls:C352032', prep: 'cooked', kcal: 262 });
+    expect(p.items[0]).toMatchObject({ name: 'Reis poliert, gekocht', grams: 200, foodId: 'bls:C352032', prep: 'cooked', kcal: 234 });
   });
   it('cooked salmon skips "Lachs roh" even without a raw/cooked pair', () => {
     expect(p.items[1].name).not.toBe('Lachs roh');
@@ -115,7 +110,7 @@ describe('matching to the database (§6.6 "calories come from my foods or the BL
     expect(p.name).toMatch(/^cooked rice, /);
   });
   it('butter is the butter', () => {
-    expect(p.items[2]).toMatchObject({ foodId: 'bls:Q630000', grams: 10, kcal: 74 });
+    expect(p.items[2]).toMatchObject({ foodId: 'bls:Q630000', grams: 10, kcal: 75 });
   });
   it('a food the database doesn\'t have keeps the AI number, marked', () => {
     expect(p.items[4]).toMatchObject({ name: 'gochujang', grams: 15, kcal: 35, guess: true });
