@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -16,6 +18,7 @@ const ALLOWED = [
   "img-src 'self' data: blob:",
   "connect-src 'self' https://www.googleapis.com https://accounts.google.com https://world.openfoodfacts.org https://search.openfoodfacts.org",
   'frame-src https://accounts.google.com',
+  "worker-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');
@@ -27,6 +30,16 @@ const website: Plugin = {
     { tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' },
     { tag: 'link', attrs: { rel: 'icon', href: `data:image/svg+xml,${encodeURIComponent(ICON)}` }, injectTo: 'head' },
   ],
+  // src/sw.js, so the website opens without internet: it's told which files belong to this version.
+  generateBundle(_options, bundle) {
+    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/')).sort();
+    const main = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry)!.fileName;
+    const source = readFileSync(new URL('src/sw.js', import.meta.url), 'utf8')
+      .replace('__FILES__', JSON.stringify(files.map((f) => `./${f}`)))
+      .replace('__MAIN__', main)
+      .replace('__BUILD__', createHash('sha256').update(files.join()).digest('hex').slice(0, 10));
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+  },
 };
 
 // `vite build` makes the phone app's files, `vite build --mode web` the website's.

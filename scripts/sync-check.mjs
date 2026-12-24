@@ -333,6 +333,17 @@ try {
   await click(lap, 'Sign in');
   await until('Laptop: signed in again', () => lap.getByText(/^Synced \d/).count());
 
+  // The website opened without internet: the program from the browser's copy, the data from its database.
+  await lap.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => undefined), new Promise((ok) => setTimeout(ok, 4000))]));
+  await lapCtx.setOffline(true);
+  await lap.goto('about:blank');
+  await lap.goto('http://localhost:5301/').catch(() => undefined);
+  await until('Laptop: opens without internet, with the workout', async () => (await lap.getByText('Finish here').count()) + (await lap.getByRole('button', { name: /Back to your workout/ }).count()) > 0);
+  await until('Laptop: says it isn’t synced', () => lap.getByText(/Not synced/).count());
+  await shot(lap, 'opened-offline');
+  await lapCtx.setOffline(false);
+  await until('Laptop: synced again by itself', () => lap.getByText(/^Synced \d/).count(), { nudged: [lap] });
+
   // A second tab, and the same meal logged on both at the same time.
   const calls = google.calls.length;
   await lap.waitForTimeout(1500);

@@ -9,13 +9,10 @@ The four ideas the spec started this list with were built in Stage 6 (December 2
 from a cooked pot, shopping list, other activities, home screen widget.
 
 **Rack on the work laptop**, synced through my Google Drive, was built in Stage 7 (December 2026;
-spec, section 11.1).
+spec, section 11.1). It opens without internet since 0.8.1.
 
 ## Added along the way
 
-- **Opening the website without internet** (left out in Stage 7). An open page keeps working and
-  saves, but opening it needs the network. The browser can keep a copy of the program for that; the
-  catch is that updates then arrive one visit late.
 - **Locking the files in Drive with a password** (left out in Stage 7). Google couldn't read them
   then, but a forgotten password would make them useless, and it has to be typed on each new device.
 - **Measurements due, on Today** (left out in Stage 5). Progress says when the waist or photos
