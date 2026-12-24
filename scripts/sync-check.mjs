@@ -131,7 +131,7 @@ async function android(who) {
         { name: 'Updater', methods: ['check', 'current', 'download', 'install', 'state'].map((name) => ({ name, rtype: 'promise' })).concat([{ name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }]) },
       ],
       nativePromise: async (plugin, method, o) => (window.native.push([method, o]), method === 'driveToken' ? window.pretendDriveToken(o) : (answers[method] ?? {})),
-      nativeCallback: () => 'id',
+      nativeCallback: (_plugin, _method, o, heard) => ((window.heard ??= {})[o?.eventName] = heard, 'id'),
     };
   });
   phoneCtx.setDefaultTimeout(5000);
@@ -307,7 +307,7 @@ try {
   await click(lap, /^Done/);
   await phone.evaluate(async () => {
     const f = await import('/src/lib/food.ts');
-    await f.saveWeighIn(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), 86.9);
+    await f.saveWeighIn(new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10), 86.9);
   });
   await until('Laptop: says it isn’t synced, and that the set is kept', () => lap.getByText(/Not synced\..*not sent yet/).count());
   await shot(lap, 'offline');
@@ -379,6 +379,46 @@ try {
   await nudge(phone);
   await phone.waitForTimeout(1500);
   check('Old phone: its data didn’t change by that', (await same('weighIns')) && (await table(phone, 'weighIns')).length === 2);
+
+  // What sync costs the phone's battery: how often it asks, with the clock running faster.
+  let looks = 0;
+  let loads = 0;
+  fresh.on('request', (r) => {
+    if (!r.url().includes('googleapis.com') || r.method() === 'OPTIONS') return;
+    if (/\/drive\/v3\/files\?/.test(r.url())) looks++;
+    else loads++;
+  });
+  const asks = () => fresh.evaluate(() => window.native.filter(([m]) => m === 'driveToken').length);
+  const showAs = (state) =>
+    fresh.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      if (state === 'visible') window.heard?.resume?.();
+    }, state);
+  const minutes = async (m) => {
+    [looks, loads] = [0, 0];
+    const before = await asks();
+    for (let i = 0; i < m * 12; i++) {
+      await fresh.clock.runFor(5000);
+      await new Promise((r) => setTimeout(r, 12));
+    }
+    return { looks, loads, asks: (await asks()) - before };
+  };
+  await fresh.clock.install();
+  await fresh.reload();
+  await fresh.waitForSelector('main h1');
+  const open = await minutes(15);
+  check(`Phone open for 15 minutes, the laptop just used: asks Drive ${open.looks} times`, open.looks >= 12 && open.looks <= 20, JSON.stringify(open));
+  const quiet = await minutes(15);
+  check(`15 more minutes, the laptop quiet: ${quiet.looks} times, loads nothing, ${quiet.asks} times for the sign-in`, quiet.looks <= 5 && !quiet.loads && quiet.asks <= 1, JSON.stringify(quiet));
+  await showAs('hidden');
+  const hidden = await minutes(15);
+  check(`15 minutes in the background: ${hidden.looks} times`, !hidden.looks && !hidden.loads, JSON.stringify(hidden));
+  looks = 0;
+  await showAs('visible');
+  await fresh.clock.runFor(1000);
+  await new Promise((r) => setTimeout(r, 500));
+  check(`Back on screen: looks once (${looks})`, looks === 1);
   await newCtx.close();
   check('No errors in either browser', !errors.length, errors.join(' | '));
 } catch (e) {

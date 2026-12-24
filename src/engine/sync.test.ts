@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doubles, fileName, isSyncFile, newer, news, nextAt, parseSync, type Stamped } from './sync';
+import { doubles, fileName, isSyncFile, newer, news, nextAt, parseSync, rhythm, type Stamped } from './sync';
 
 const row = (key: string, r: Record<string, unknown>, at: number, dev: string): Stamped => ({ key, row: r, stamp: { at, dev } });
 
@@ -64,5 +64,27 @@ describe('§11.1 reading a file from Drive', () => {
   it('knows its own files by name', () => {
     expect(isSyncFile(fileName('phone', 'ab12cd34'))).toBe(true);
     expect(isSyncFile('phone-holiday.jpg')).toBe(false);
+  });
+});
+
+describe('§11.1 the phone’s battery', () => {
+  const now = Date.parse('2027-01-20T18:00:00Z');
+  const min = 60_000;
+  /** How often the phone looks in an hour of Rack open and nothing new. */
+  const hour = (lastOther: number) => {
+    let n = 1;
+    for (let t = 0; t < 60 * min; n++) t += rhythm('phone', lastOther, n, now + t).lookMs;
+    return n;
+  };
+  it('while the laptop is in use, the phone looks every 20 seconds and sends after 3', () => {
+    expect(rhythm('phone', now - 4 * min, 40, now)).toEqual({ lookMs: 20_000, sendMs: 3000 });
+  });
+  it('with the laptop quiet, it waits twice as long each time, up to 5 minutes', () => {
+    expect([1, 2, 3, 4, 5, 50].map((n) => rhythm('phone', now - 6 * min, n, now).lookMs / 1000)).toEqual([20, 40, 80, 160, 300, 300]);
+    expect(rhythm('phone', 0, 0, now).sendMs).toBe(15_000);
+    expect(hour(0)).toBeLessThanOrEqual(16); // it was 180
+  });
+  it('the laptop always looks every 20 seconds', () => {
+    expect(rhythm('laptop', 0, 99, now)).toEqual({ lookMs: 20_000, sendMs: 3000 });
   });
 });

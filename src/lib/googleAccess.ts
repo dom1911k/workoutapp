@@ -34,6 +34,7 @@ interface Access {
   until: number;
 }
 let access: Access | undefined;
+let phoneToken: string | undefined;
 const keep = (a: Access | undefined) => {
   access = a;
   if (a) sessionStorage.setItem(KEPT, JSON.stringify(a));
@@ -105,11 +106,14 @@ async function rememberAccount(token: string) {
  */
 export async function googleToken(o: { ask?: boolean; refused?: string } = {}): Promise<string> {
   if (isNative) {
+    // Google Play services isn't asked each time: this one is good until Drive refuses it.
+    if (!o.ask && phoneToken && phoneToken !== o.refused) return phoneToken;
+    phoneToken = undefined;
     const r = await Rack.driveToken({ ask: !!o.ask, refused: o.refused }).catch((e: Error & { code?: string }) => {
       throw new DriveError(e.code === 'OFFLINE' ? 'offline' : e.code === 'SETUP' ? 'setup' : 'signin', e.message);
     });
     if (!r.token) throw new DriveError('signin', r.cancelled ? 'Nothing was allowed, so sync is off.' : 'Google wants you to allow Rack’s Drive folder again.');
-    return r.token;
+    return (phoneToken = r.token);
   }
   const a = kept();
   if (a && a.token !== o.refused) return a.token;
@@ -119,6 +123,7 @@ export async function googleToken(o: { ask?: boolean; refused?: string } = {}): 
 }
 
 export const forgetGoogle = () => {
+  phoneToken = undefined;
   keep(undefined);
   localStorage.removeItem(HINT);
 };

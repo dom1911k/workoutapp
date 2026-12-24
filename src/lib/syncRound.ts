@@ -70,7 +70,8 @@ export async function syncRound(d: RackDB, drive: Remote, kind: Kind, foods: Foo
   }
 
   const catalog = files.find((f) => f.name === FOODS_FILE);
-  const here = !!(await d.table('catalog').get('bls'));
+  // Only by its key: the food database is big, and this is asked at every sync.
+  const here = !!(await d.table('catalog').where(':id').equals('bls').count());
   if (catalog && !here && seen[catalog.id] !== catalog.md5) {
     await foods.take(await drive.read(catalog.id));
     // One that can't be used isn't loaded again and again.

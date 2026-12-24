@@ -1,3 +1,5 @@
+import { SYNC } from './tuning';
+
 /**
  * §11.1 sync between the phone and the laptop through my own Google Drive. The rules, without
  * Drive and without the database.
@@ -116,3 +118,13 @@ export const fileName = (kind: Kind, device: string) => `${kind}-${device}.json.
 export const isSyncFile = (name: string) => /^(phone|laptop)-[a-z0-9]+\.json\.gz$/.test(name);
 export const FOODS_FILE = 'food-database.json.gz';
 export const FOLDER = 'Rack';
+
+/**
+ * When the phone looks at Drive next, and how long it gathers its own changes. `lastOther` is when
+ * the laptop last sent something, `quietLooks` how many looks in a row brought nothing, the one at opening included. Asking
+ * wakes the phone's radio, so it's rare when nobody is at the laptop. The laptop always asks often.
+ */
+export function rhythm(kind: Kind, lastOther: number, quietLooks: number, now: number): { lookMs: number; sendMs: number } {
+  if (kind === 'laptop' || now - lastOther < SYNC.inUseMs) return { lookMs: SYNC.everyMs, sendMs: SYNC.afterChangeMs };
+  return { lookMs: Math.min(SYNC.everyMs * 2 ** Math.max(0, quietLooks - 1), SYNC.quietEveryMs), sendMs: SYNC.quietAfterChangeMs };
+}

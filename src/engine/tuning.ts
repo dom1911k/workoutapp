@@ -584,8 +584,10 @@ export const WIDGET = { sessionBeforeMin: 60, sessionAfterMin: 120, days: 5 } as
 
 /**
  * §11.1 sync with the laptop: sent this long after the last change (one set or meal is a few
- * writes), and Drive is asked for news this often while Rack is on screen. Google has no cost for
- * it and allows far more. A sign-in on the laptop is renewed when it has less than a minute left.
- * My choices.
+ * writes), and Drive is asked for news this often while Rack is on screen. To spare the phone's
+ * battery, that's only so while the laptop is in use (it sent something in the last 5 minutes,
+ * longer than any rest between sets) or was just connected. Otherwise the phone waits twice as long after each look without news, up to 5 minutes, and
+ * gathers its own changes for 15 seconds. A sign-in on the laptop is renewed when it has less than
+ * a minute left. My choices.
  */
-export const SYNC = { afterChangeMs: 3000, everyMs: 20_000, tokenSpareMs: 60_000 } as const;
+export const SYNC = { afterChangeMs: 3000, everyMs: 20_000, inUseMs: 300_000, quietEveryMs: 300_000, quietAfterChangeMs: 15_000, tokenSpareMs: 60_000 } as const;

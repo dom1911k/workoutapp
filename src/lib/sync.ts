@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import Dexie from 'dexie';
-import { parseSync, type Kind } from '../engine/sync';
-import { SYNC } from '../engine/tuning';
+import { parseSync, rhythm, type Kind } from '../engine/sync';
 import { backupNow } from './autoBackup';
 import { blsText, takeBls } from './catalog';
 import { RESTORED_AT } from './backup';
@@ -61,10 +60,30 @@ const problemText = (p: Round['problem']): SyncStatus['problem'] =>
 async function finished(r: Round) {
   localStorage.setItem(LAST_SYNC, String(Date.now()));
   set({ at: Date.now(), others: r.others, problem: problemText(r.problem) });
+  quietLooks = r.changed ? 0 : quietLooks + 1;
   // Meals logged on the laptop keep the phone's reminders quiet, and new meal times move them.
   if (r.changed) await syncReminders();
 }
 
+// ---- The rhythm: often while the other device is in use, rarely otherwise ----
+
+const visible = () => document.visibilityState === 'visible';
+let quietLooks = 0;
+/** Just connected here: the other device is about to be, too. */
+let joined = 0;
+let looking: ReturnType<typeof setTimeout> | undefined;
+let sending: ReturnType<typeof setTimeout> | undefined;
+const pace = () => rhythm(KIND, Math.max(joined, ...status.others.map((o) => o.at)), quietLooks, Date.now());
+/** The next sync by itself: soon if something here isn't sent yet, otherwise a look for news. Never in the background. */
+function plan() {
+  clearTimeout(looking);
+  clearTimeout(sending);
+  if (!status.on || !started) return;
+  if (visible()) looking = setTimeout(() => void syncNow(), pace().lookMs);
+  if (status.unsent && !status.problem) sending = setTimeout(() => void syncNow(), pace().sendMs);
+}
+
+let started = false;
 let running: Promise<void> | undefined;
 let again = false;
 /** One sync. If one is running, another follows right after it. Never throws: problems are shown. */
@@ -77,6 +96,7 @@ export function syncNow(): Promise<void> {
       // Two tabs with Rack open: one at a time.
       await navigator.locks.request('rack-sync', async () => finished(await round()));
     } catch (e) {
+      quietLooks++;
       set({ problem: problemOf(e) });
       // Loaded ahead of the click on "Sign in", so the browser lets Google's window open.
       if (!isNative && status.problem?.why === 'signin') void loadGoogle().catch(() => undefined);
@@ -87,6 +107,7 @@ export function syncNow(): Promise<void> {
   running = go().finally(() => {
     running = undefined;
     if (again) (again = false), void syncNow();
+    else plan();
   });
   return running;
 }
@@ -134,8 +155,10 @@ export async function switchOn(replace: (others: Other[]) => Promise<boolean>): 
   const r = await navigator.locks.request('rack-sync', () => round(from));
   await db.syncState.put({ key: SYNC_ON, value: true });
   set({ on: true });
+  joined = Date.now();
   await finished(r);
   await count();
+  plan();
   return true;
 }
 
@@ -143,6 +166,7 @@ export async function switchOn(replace: (others: Other[]) => Promise<boolean>): 
 export async function switchOff(): Promise<void> {
   await db.syncState.delete(SYNC_ON);
   set({ on: false, problem: undefined });
+  plan();
 }
 
 /** Everything of Rack off this laptop: the data, the sign-in, the device's name. Drive and the phone keep theirs. */
@@ -165,34 +189,39 @@ export async function readSync(): Promise<boolean> {
 
 /** Keeps this device and Drive in step while Rack is open. Returns the cleanup. */
 export function startSync(): () => void {
+  started = true;
   void readSync().then(syncNow);
   let counting: ReturnType<typeof setTimeout> | undefined;
-  let sending: ReturnType<typeof setTimeout> | undefined;
   const changed = () => {
     if (!status.on || running) return;
     clearTimeout(counting);
     counting = setTimeout(async () => {
       await count();
       clearTimeout(sending);
-      if (status.unsent) sending = setTimeout(() => void syncNow(), SYNC.afterChangeMs);
+      if (status.unsent) sending = setTimeout(() => void syncNow(), pace().sendMs);
     }, 200);
   };
-  const seen = () => (document.visibilityState === 'visible' ? void syncNow() : status.unsent && void syncNow());
+  // Back on screen: one look, also when Android reports it twice. Off screen: what isn't sent yet goes now.
+  const seen = () => {
+    quietLooks = 0;
+    if (visible()) return void (running || syncNow());
+    clearTimeout(looking);
+    if (status.unsent) void syncNow();
+  };
   // Closing the laptop's tab with something not sent: the browser asks first.
   const leaving = (e: BeforeUnloadEvent) => {
     if (status.on && status.unsent) e.preventDefault();
   };
-  const every = setInterval(() => document.visibilityState === 'visible' && void syncNow(), SYNC.everyMs);
   const online = () => void syncNow();
   Dexie.on('storagemutated', changed);
   document.addEventListener('visibilitychange', seen);
   window.addEventListener('online', online);
   if (!isNative) window.addEventListener('beforeunload', leaving);
-  const sub = CapApp.addListener('resume', online);
+  const sub = CapApp.addListener('resume', () => visible() && void (running || syncNow()));
   return () => {
+    started = false;
     clearTimeout(counting);
-    clearTimeout(sending);
-    clearInterval(every);
+    plan();
     Dexie.on('storagemutated').unsubscribe(changed);
     document.removeEventListener('visibilitychange', seen);
     window.removeEventListener('online', online);
