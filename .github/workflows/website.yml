@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
     steps:
       # Not switched on yet: only a note after a release, but a run by hand goes on and fails in red.
       - id: pages
@@ -55,6 +55,13 @@ jobs:
         if: steps.pages.outputs.on
         with:
           path: dist-web
-      - id: deploy
+      # GitHub sometimes doesn't find the upload in the first second (24 December 2026): one more try.
+      - id: first
         if: steps.pages.outputs.on
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - run: sleep 20
+        if: steps.first.outcome == 'failure'
+      - id: second
+        if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v4
