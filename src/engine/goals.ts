@@ -178,8 +178,11 @@ export interface GoalData {
   lift?: { day: string; max: number }[];
   /** Weight: the trend per weigh-in, oldest first. */
   weight?: { day: string; kg: number; trend: number }[];
-  /** Sessions per week, oldest first, the current week last (it may be unfinished). */
-  sessions?: number[];
+  /**
+   * Sessions per week, oldest first, the current week last (it may be unfinished). Undefined for a
+   * week that doesn't count: one with paused days (§6.7), or from before the first workout.
+   */
+  sessions?: (number | undefined)[];
   /** Average protein a day over the last 2 weeks (days with food logged). */
   protein?: number;
   /** Share of main meals at regular times over the last 2 weeks. */
@@ -284,8 +287,9 @@ export function progress(g: Goal, d: GoalData): Progress {
       .map((n, i) => ({ n, from: addDays(monday, -7 * (w.length - 1 - i)) }))
       .slice(0, -1)
       .filter((x) => x.from >= g.since)
-      .slice(-4)
-      .map((x) => x.n);
+      .map((x) => x.n)
+      .filter((n): n is number => n !== undefined)
+      .slice(-4);
     const avg = full.length ? full.reduce((s, x) => s + x, 0) / full.length : undefined;
     return { ...base, now: avg === undefined ? undefined : Math.round(avg * 10) / 10, target: g.target, holding: g.role === 'hold' ? avg === undefined || avg >= (g.target ?? 0) - 0.5 : undefined, reached: false };
   }

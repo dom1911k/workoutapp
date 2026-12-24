@@ -164,7 +164,7 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
       body: (first) => (
         <div className="space-y-2">
           <OfferCards o={o} />
-          {snack && <p className="text-[16px] leading-snug">Nothing eaten for {SNACK_BEFORE_TRAINING_H}+ hours. A small snack first makes the session easier.</p>}
+          {snack && <p className="text-[16px] leading-snug">Nothing logged for {SNACK_BEFORE_TRAINING_H}+ hours. If you haven’t eaten, a small snack first makes the session easier.</p>}
           <Button big kind={first ? 'primary' : 'solid'} className="w-full" onClick={() => nav.open('start', { t: o.next.id })}>
             Start {o.next.name}
           </Button>

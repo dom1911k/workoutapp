@@ -1,4 +1,5 @@
 import { addDays, daysBetween } from '../lib/day';
+import { fmtChange } from '../lib/num';
 import { PHASE_NAMES, weightBand, type Tracking } from './phases';
 import { round10 } from './targets';
 import { KCAL_PER_KG, REVIEW, SIZE_MINUTES } from './tuning';
@@ -20,6 +21,8 @@ export interface ReviewWeek {
   activeDays: number;
   /** Change of the smoothed weight trend over the week, in % of bodyweight. Undefined: too few weigh-ins. */
   trendPct?: number;
+  /** Some of the week's weigh-ins fall in the first 7 days after a pause, which aren't judged (§6.7). */
+  afterPause?: boolean;
   /** Only this week: averages on complete days. */
   avgKcal?: number;
   avgProtein?: number;
@@ -134,9 +137,10 @@ export function reviewCards(i: ReviewInput): ReviewCards {
 
   let weight: string;
   const band = weightBand(i.phase.type);
-  if (w.trendPct === undefined) weight = `${w.weighIns} weigh-in${w.weighIns === 1 ? '' : 's'} this week: not enough to say where the trend is going.`;
+  if (w.trendPct === undefined && w.afterPause) weight = `${w.weighIns} weigh-in${w.weighIns === 1 ? '' : 's'} this week. The first week back isn’t judged: a break shifts a lot of water.`;
+  else if (w.trendPct === undefined) weight = `${w.weighIns} weigh-in${w.weighIns === 1 ? '' : 's'} this week: not enough to say where the trend is going.`;
   else {
-    const kgw = i.kg ? ` (${w.trendPct > 0 ? '+' : w.trendPct < 0 ? '−' : ''}${Math.abs((w.trendPct * i.kg) / 100).toFixed(1)} kg)` : '';
+    const kgw = i.kg ? ` (${fmtChange((w.trendPct * i.kg) / 100)} kg)` : '';
     const where = !band ? 'Re-entry doesn’t judge it.' : w.trendPct < band[0] ? 'Below the expected band.' : w.trendPct > band[1] ? 'Above the expected band.' : 'Inside the expected band.';
     weight = `Trend ${pct(w.trendPct)} this week${kgw}. ${where}`;
   }

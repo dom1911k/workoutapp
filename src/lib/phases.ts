@@ -27,9 +27,18 @@ import { getSettings, inLighterWeek, reentryWeeksForGap } from './training';
  * and writes the rows, and does each change in one place so every screen behaves the same.
  */
 
-export const allPhases = async () => (await db.phases.toArray()) as unknown as Phase[];
+/** All phases. A return's Re-entry (not one put in between, which has a fixed end) knows its first workout. */
+export async function allPhases(): Promise<Phase[]> {
+  const rows = (await db.phases.toArray()) as unknown as Phase[];
+  return Promise.all(rows.map(async (p) => (p.type === 'reentry' && p.start && !p.resumes ? { ...p, firstWorkout: await firstWorkout(p.start) } : p)));
+}
+/** The first real workout from this day on. Band sessions on vacation don't count (§5.4). */
+async function firstWorkout(from: string): Promise<string | null> {
+  const real = (s: unknown) => !(s as { lightOnly?: boolean }).lightOnly && (s as { status: string }).status !== 'discarded';
+  return ((await db.sessions.where('day').aboveOrEqual(from).filter(real).first()) as { day: string } | undefined)?.day ?? null;
+}
 export const allPauses = async () => (await db.pauses.toArray()) as unknown as Pause[];
-const putPhase = (p: Phase) => db.phases.put(p as never);
+export const putPhase = ({ firstWorkout: _, ...p }: Phase) => db.phases.put(p as never);
 const putPause = (p: Pause) => db.pauses.put(p as never);
 
 export interface Steer {

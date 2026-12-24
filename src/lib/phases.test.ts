@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { presetGym } from '../engine/gym';
 import { db, setMeta } from './db';
-import { allPauses, allPhases, answerEnd, answerGap, changePhase, endPause, ensurePhases, gapNow, insertPhase, planOf, startPause, steer, usedToday } from './phases';
+import { allPauses, allPhases, answerEnd, answerGap, changePhase, endPause, endQuestionNow, ensurePhases, gapNow, insertPhase, planOf, startPause, startPhases, steer, updatePhase, usedToday } from './phases';
 import { addEntry } from './food';
 import { defaultSettings, saveGym, saveSettings } from './training';
 import { endQuestion } from '../engine/phases';
@@ -13,7 +13,10 @@ beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()));
   await saveGym(presetGym(), true);
   await saveSettings({ ...defaultSettings(START), reentryStart: START, returnDay: START, reentryWeeks: 3 });
+  await workout(START);
 });
+
+const workout = (day: string, more: object = {}) => db.sessions.put({ id: `s-${day}`, day, status: 'done', startedAt: 0, items: [], ...more } as never);
 
 describe('§2 phases in storage', () => {
   it('Stage 2 settings become a Re-entry and the suggested plan, once', async () => {
@@ -62,6 +65,7 @@ describe('§2 phases in storage', () => {
   it('a vacation holds the phase; back home it carries on with the same week', async () => {
     await ensurePhases(START);
     await changePhase({ type: 'cut', weeks: 8 }, '2027-02-01');
+    await workout('2027-02-08');
     await startPause('vacation', { until: '2027-02-19', level: 'meals' }, '2027-02-12');
     const away = await steer('2027-02-15');
     expect(away.label).toBe('Paused · away until 19 Feb');
@@ -94,6 +98,42 @@ describe('§2 phases in storage', () => {
     expect(q.reason).toBe('end');
     await answerEnd('next', q, day);
     expect((await steer(day)).label).toBe('Maintain · week 1 of 2');
+  });
+});
+
+describe('§5.4 a return’s easier weeks count from the first workout', () => {
+  const later = '2027-02-01';
+  beforeEach(() => db.sessions.clear());
+  it('set up, then four weeks without training: still week 1, and no question about what comes next', async () => {
+    await startPhases(3, START);
+    expect((await steer(later)).label).toBe('Re-entry · week 1 of 3');
+    expect((await steer(later)).training).toEqual({ type: 'reentry', week: 1, weeks: 3 });
+    expect(await endQuestionNow(later)).toBeUndefined();
+  });
+  it('from the first workout on, three full weeks', async () => {
+    await startPhases(3, START);
+    await workout('2027-01-20', { lightOnly: true });
+    await workout('2027-01-21', { status: 'discarded' });
+    await workout(later, { status: 'active' });
+    expect((await steer(later)).label).toBe('Re-entry · week 1 of 3');
+    expect((await steer('2027-02-08')).label).toBe('Re-entry · week 2 of 3');
+    expect(await endQuestionNow('2027-02-20')).toBeUndefined();
+    expect((await endQuestionNow('2027-02-21'))?.reason).toBe('end');
+  });
+  it('“Not logging” doesn’t use them up either', async () => {
+    await startPhases(3, START);
+    await db.weighIns.put({ id: 'w', day: START, at: 0, kg: 85 } as never);
+    await answerGap('not-logging', (await gapNow(later))!, later);
+    expect((await steer(later)).label).toBe('Re-entry · week 1 of 3');
+  });
+  it('never writes the first workout into the phase', async () => {
+    await startPhases(3, START);
+    await workout(later);
+    const p = (await steer(later)).now!.phase;
+    expect(p.firstWorkout).toBe(later);
+    await updatePhase(p.id, { why: 'back' });
+    await changePhase({ type: 'maintain' }, '2027-02-10');
+    for (const row of await db.phases.toArray()) expect(row).not.toHaveProperty('firstWorkout');
   });
 });
 

@@ -137,4 +137,8 @@ describe('§8 the cards', () => {
     expect(c.food).toMatch(/No complete days/);
     expect(c.weight).toMatch(/not enough to say/);
   });
+  it('the first week back says why the weight isn’t judged, and nothing is “−0.0 kg”', () => {
+    expect(reviewCards(base({ weeks: [wk({ weighIns: 5, trendPct: undefined, afterPause: true })] })).weight).toBe('5 weigh-ins this week. The first week back isn’t judged: a break shifts a lot of water.');
+    expect(reviewCards(base({ weeks: [wk({ trendPct: -0.03 })] })).weight).toContain('(0.0 kg)');
+  });
 });

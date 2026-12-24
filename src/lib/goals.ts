@@ -1,13 +1,13 @@
 import { active, conflicts, presetGoals, progress, type Conflict, type Goal, type GoalData, type Progress } from '../engine/goals';
 import type { Anchor, Entry } from '../engine/food';
-import type { Phase } from '../engine/phases';
+import { pauseOn, type Phase } from '../engine/phases';
 import { bestOf, bestRecord, currentLevel } from '../engine/strength';
 import { REGULAR_MEAL_MIN } from '../engine/tuning';
 import { trend } from '../engine/weight';
 import { addDays, dayKey, weekStart } from './day';
 import { db, newId } from './db';
 import { anchors as getAnchors } from './food';
-import { steer } from './phases';
+import { allPauses, steer } from './phases';
 import { doneSessions, exerciseById, pastRecords, toHistory } from './training';
 
 /**
@@ -59,12 +59,14 @@ const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
 
 /** What progress needs: lift levels, the weight trend, sessions a week, protein and meal times. */
 export async function goalData(goals: Goal[], today = dayKey()): Promise<Record<string, GoalData>> {
-  const sessions = await doneSessions();
+  const [sessions, pauses] = await Promise.all([doneSessions(), allPauses()]);
   const weighIns = trend((await db.weighIns.toArray()) as unknown as { day: string; kg: number }[]);
   // Sessions per week, oldest first, this week last.
   const monday = weekStart(today);
   const perWeek = [5, 4, 3, 2, 1, 0].map((k) => {
     const from = addDays(monday, -7 * k);
+    const week = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(from, i));
+    if (!sessions.length || from < sessions[0].day || week.some((d) => pauseOn(pauses, d))) return undefined;
     return sessions.filter((s) => s.day >= from && s.day <= addDays(from, 6)).length;
   });
   // Protein and meal times over the last 2 weeks.

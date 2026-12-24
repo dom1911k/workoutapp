@@ -59,7 +59,7 @@ Exactly one phase is active at a time. It sets the calorie and protein targets, 
 - With Light or Off there are no calorie averages, so the learned maintenance (section 7) stays frozen. If the weight trend then leaves its band for 3 weeks, the review suggests 2 weeks of Full tracking instead of guessing a new target.
 - **Changing phase** shows a before/after of what changes (calories, protein, sets, rep ranges) and asks once. Nothing is lost; old phases stay in a timeline.
 - **At the planned end** the app asks: extend, move on, or take 2 weeks at maintenance first. It suggests a maintenance break after 10 weeks of cutting.
-- **Suggested first plan:** Re-entry 3 weeks → Cut 8 weeks → Maintain 2 weeks → I choose. Show this as a proposal I can edit.
+- **Suggested first plan:** Re-entry 3 weeks → Cut 8 weeks → Maintain 2 weeks → I choose. Show this as a proposal I can edit. The weeks of the first Re-entry count from the first workout (added 24 December 2026), so they can't run out between setting Rack up and training.
 
 ## 3. Goals
 

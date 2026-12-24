@@ -207,7 +207,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
             ))}
           </div>
           <p className="text-[14px] text-ink-soft">
-            You start with {reentryWeeksFor(layoff) === 1 ? '1 easier week' : `${reentryWeeksFor(layoff)} easier weeks`} (Re-entry), finding today’s weights from scratch. Then a suggested plan: Cut 8 weeks, Maintain 2. You can change it any time.
+            You start with {reentryWeeksFor(layoff) === 1 ? '1 easier week' : `${reentryWeeksFor(layoff)} easier weeks`} (Re-entry), finding today’s weights from scratch. They count from your first workout. Then a suggested plan: Cut 8 weeks, Maintain 2. You can change it any time.
           </p>
         </Row>
         <Row label="Days you’d like to train">

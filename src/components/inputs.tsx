@@ -66,7 +66,7 @@ export function ReserveChips({ value, onChange, label = 'How many more could you
             role="radio"
             aria-checked={on}
             onClick={() => onChange(n)}
-            className={`flex min-h-14 flex-1 items-center justify-center border-[1.5px] font-mono text-[22px] font-medium ${on ? 'border-accent bg-accent text-on-accent' : 'border-ink active:bg-fill'}`}
+            className={`flex min-h-14 flex-1 items-center justify-center border-[1.5px] font-mono text-[22px] font-medium ${on ? 'border-ink bg-ink text-bg' : 'border-ink active:bg-fill'}`}
           >
             {n === 5 ? '5+' : n}
           </button>

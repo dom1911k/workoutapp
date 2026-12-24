@@ -108,6 +108,8 @@ export async function food(day: string, o: { breakfast?: boolean; lunch?: 'wrap'
 }
 
 export const weigh = (day: string, kg: number) => saveWeighIn(day, kg);
+/** One meal, logged now (scripts/four-weeks.mjs). */
+export const meal = (day: string, id: string, name: string, kcal: number, protein: number) => addEntry({ day, meal: id, at: Date.now(), kind: 'food', name, kcal, protein, source: 'saved' });
 export const today = () => dayKey();
 export const queue = (id = 'upper-lower') => programme(id).sessions.map((s) => s.id);
 export async function openSession(templateId: string) {

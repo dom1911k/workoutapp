@@ -379,7 +379,7 @@ h1.ex{font-size:36px;padding:2px 0 10px;border-bottom:0}
 .ruler{display:block;margin-bottom:4px}.ruler text{font:500 11px 'Plex Mono';fill:var(--soft)}
 .chips{display:flex;gap:6px}
 .chips span{flex:1;height:56px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font:500 22px 'Plex Mono'}
-.chips span.on{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.chips span.on{background:var(--ink);color:var(--bg)}
 /* eat */
 .totals{gap:8px}
 .tl{display:flex;justify-content:space-between;align-items:baseline;font:400 14.5px 'Plex Sans';color:var(--soft)}.tl b{font:600 15px 'Plex Mono';color:var(--ink)}

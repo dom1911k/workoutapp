@@ -153,6 +153,7 @@ export function weekOf(d: Data, first: string, today: string): ReviewWeek {
     weighIns: d.weigh.filter((w) => w.day >= first && w.day <= addDays(first, 6) && !pauseOn(d.pauses, w.day)).length,
     completeDays: done.length,
     activeDays: 7 - all.filter((x) => x.paused).length,
+    afterPause: d.weigh.some((w) => w.day >= first && w.day <= addDays(first, 6) && notJudged(d.pauses, w.day, AFTER_PAUSE_NOT_JUDGED_DAYS)),
     trendPct: weekTrendPct(points, first, (x) => !!pauseOn(d.pauses, x) || notJudged(d.pauses, x, AFTER_PAUSE_NOT_JUDGED_DAYS)),
     avgKcal: done.length ? Math.round(done.reduce((s, x) => s + x.kcal, 0) / done.length) : undefined,
     avgProtein: meals.length ? Math.round(meals.reduce((s, x) => s + x.protein, 0) / meals.length) : undefined,

@@ -19,3 +19,9 @@ export const fmtKg = (n: number) => String(Math.round(n * 100) / 100);
 
 /** Body weight: always one decimal, "85.4". */
 export const fmtWeight = (n: number) => n.toFixed(1);
+
+/** A change in body weight: "+0.5", "−0.4", and plain "0.0" when it rounds to nothing. */
+export function fmtChange(n: number): string {
+  const t = Math.abs(n).toFixed(1);
+  return t === '0.0' ? t : `${n > 0 ? '+' : '−'}${t}`;
+}

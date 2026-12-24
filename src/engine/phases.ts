@@ -32,6 +32,12 @@ export interface Phase {
   kcalAdjust?: number;
   /** An inserted Re-entry or maintenance break: the phase that continues after it. */
   resumes?: string;
+  /**
+   * §5.4 a return's Re-entry: the day of its first workout, `null` while there's none. Its weeks
+   * count from there, so easier weeks can't run out before I've trained. Worked out when the
+   * phases are read (lib/phases.ts), never stored.
+   */
+  firstWorkout?: string | null;
   /** Planned phases: their place in the plan. */
   order?: number;
   /** Part of the suggested first plan I haven't changed or confirmed yet. */
@@ -97,10 +103,10 @@ export function phaseOn(phases: Phase[], day: string): Phase | undefined {
 
 /** Days that counted for a phase, up to and including `through`: its own days, not paused. */
 export function activeDays(p: Phase, phases: Phase[], pauses: Pause[], through: string): number {
-  if (!p.start || p.start > through) return 0;
+  if (!p.start || p.start > through || p.firstWorkout === null) return 0;
   const last = p.end !== undefined && addDays(p.end, -1) < through ? addDays(p.end, -1) : through;
   let n = 0;
-  for (let d = p.start; d <= last; d = addDays(d, 1)) if (!pauseOn(pauses, d) && phaseOn(phases, d)?.id === p.id) n++;
+  for (let d = p.firstWorkout ?? p.start; d <= last; d = addDays(d, 1)) if (!pauseOn(pauses, d) && phaseOn(phases, d)?.id === p.id) n++;
   return n;
 }
 

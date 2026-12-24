@@ -10,7 +10,7 @@ import { useWeight } from '../components/WeighIn';
 import { LIBRARY } from '../engine/library';
 import { timelineRows, wayBack, wayBackLine, wordCount } from '../engine/lookback';
 import { trendChange, type TrendPoint } from '../engine/weight';
-import { fmtKg, fmtNum, fmtWeight } from '../lib/num';
+import { fmtChange, fmtKg, fmtNum, fmtWeight } from '../lib/num';
 import { dayKey } from '../lib/day';
 import { expectedWords, PHASE_NAMES, planned } from '../engine/phases';
 import { burnOf } from '../engine/targets';
@@ -72,7 +72,7 @@ export function ProgressScreen({ nav }: { nav: Nav }) {
           <Seg options={RANGES} value={range} onChange={setRange} className="flex-1" />
         </div>
       )}
-      <Section n="01" label="Weight" right={w.collecting ?? (week !== undefined ? `${week > 0 ? '+' : ''}${fmtWeight(week)} kg in 7 days` : undefined)}>
+      <Section n="01" label="Weight" right={w.collecting ?? (week !== undefined ? `${fmtChange(week)} kg in 7 days` : undefined)}>
         {!w.all.length ? (
           <p className="text-[16px] leading-snug text-ink-soft">The trend starts with your first weigh-in. It’s on Today every morning until noon.</p>
         ) : (

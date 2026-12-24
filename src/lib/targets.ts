@@ -4,7 +4,7 @@ import { TOO_LITTLE_QUIET_DAYS } from '../engine/tuning';
 import { trend } from '../engine/weight';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta, newId, setMeta } from './db';
-import { steer } from './phases';
+import { putPhase, steer } from './phases';
 import { getProfile } from './training';
 
 /**
@@ -74,7 +74,7 @@ export async function changeProtein(perKg: number | undefined, why: string): Pro
   const st = await steer();
   const ph = st.now?.phase;
   if (!ph) return 'tomorrow';
-  await db.phases.put({ ...ph, proteinPerKg: perKg } as never);
+  await putPhase({ ...ph, proteinPerKg: perKg });
   await logChange('protein', ph.proteinPerKg, perKg, why);
   return retarget();
 }

@@ -13,6 +13,7 @@
     "screens": "node scripts/screens.mjs",
     "taps": "ONLY=taps SCALE=1 node scripts/screens.mjs",
     "synccheck": "node scripts/sync-check.mjs",
+    "fourweeks": "node scripts/four-weeks.mjs",
     "mockups": "node scripts/mockups.mjs",
     "simulation": "SIMULATION_TABLE=docs/simulation.md vitest run src/engine/simulate.test.ts"
   },
