@@ -29,8 +29,8 @@ export function RecordsScreen({ nav }: { nav: Nav }) {
   const byLift = [...new Set(recs.map((r) => r.exerciseId))];
   return (
     <Screen title="Earlier records" subtitle="From before Rack. Never used as today’s weights: they only give a careful first guess and show the way back." onBack={nav.back}>
-      <div className="pt-3">
-        <Button kind="solid" className="w-full" onClick={() => setEdit({ exerciseId: 'bench', exact: false })}>
+      <div>
+        <Button className="w-full" onClick={() => setEdit({ exerciseId: 'bench', exact: false })}>
           Add a record
         </Button>
       </div>
@@ -45,16 +45,16 @@ export function RecordsScreen({ nav }: { nav: Nav }) {
             {recs
               .filter((r) => r.exerciseId === id)
               .map((r) => (
-                <button key={r.id} onClick={() => setEdit(r)} className="flex min-h-12 w-full items-baseline gap-3 border-t border-rule py-2 text-left first:border-t-0 active:bg-fill">
-                  <span className="font-mono text-[18px] font-medium">
+                <button key={r.id} onClick={() => setEdit(r)} className="flex min-h-14 w-full items-center gap-3 border-t border-line py-2 text-left first:border-t-0 active:opacity-60">
+                  <span className="text-[18px] font-bold">
                     {fmtKg(r.weight)} × {r.reps}
                   </span>
-                  <span className="min-w-0 flex-1 text-[14.5px] text-ink-soft">
+                  <span className="min-w-0 flex-1 text-[15px] text-soft">
                     {r.when}
                     {r.exact ? '' : ', from memory'}
                     {r.bodyweight ? `, at ${fmtKg(r.bodyweight)} kg` : ''}
                   </span>
-                  <span className="shrink-0 font-mono text-[12.5px] text-ink-soft">max ~{fmtKg(Math.round(estimatedMax(r.weight, r.reps) ?? 0))}</span>
+                  <span className="shrink-0 text-[14px] text-soft">max ~{fmtKg(Math.round(estimatedMax(r.weight, r.reps) ?? 0))}</span>
                 </button>
               ))}
           </div>
@@ -72,7 +72,7 @@ function RecordSheet({ rec, lifts, onClose }: { rec: Partial<Rec>; lifts: Exerci
     <Sheet title={rec.id ? 'Earlier record' : 'Add a record'} onClose={onClose}>
       <div className="space-y-2">
         <div className="label">Lift</div>
-        <select value={r.exerciseId} onChange={(e) => setR({ ...r, exerciseId: e.target.value })} className="min-h-12 w-full border-[1.5px] border-ink bg-bg px-2 text-[16px]">
+        <select value={r.exerciseId} onChange={(e) => setR({ ...r, exerciseId: e.target.value })} className="field min-h-13 w-full px-[18px] text-[16px] font-semibold">
           {lifts.map((e) => (
             <option key={e.id} value={e.id}>
               {e.name}
@@ -80,7 +80,7 @@ function RecordSheet({ rec, lifts, onClose }: { rec: Partial<Rec>; lifts: Exerci
           ))}
         </select>
       </div>
-      <div className="flex gap-4">
+      <div className="flex gap-2">
         <NumberField stack className="flex-1" label="Weight" unit="kg" value={r.weight} onChange={(weight) => setR({ ...r, weight })} />
         <NumberField stack className="w-28" label="Reps" decimal={false} value={r.reps} onChange={(reps) => setR({ ...r, reps })} />
       </div>
@@ -94,11 +94,11 @@ function RecordSheet({ rec, lifts, onClose }: { rec: Partial<Rec>; lifts: Exerci
         value={r.exact ? 1 : 0}
         onChange={(v) => setR({ ...r, exact: !!v })}
       />
-      {(r.reps ?? 0) > 12 && <p className="text-[14px] text-ink-soft">Sets over 12 reps are kept but don’t count towards the estimated max: too far from a heavy set to say much.</p>}
+      {(r.reps ?? 0) > 12 && <p className="text-[15px] text-soft">Sets over 12 reps are kept but don’t count towards the estimated max: too far from a heavy set to say much.</p>}
       <div className="flex gap-2">
         {rec.id && (
           <Button
-            kind="outline"
+            kind="fill"
             className="flex-1"
             onClick={async () => {
               await db.pastRecords.delete(rec.id!);
@@ -110,7 +110,6 @@ function RecordSheet({ rec, lifts, onClose }: { rec: Partial<Rec>; lifts: Exerci
           </Button>
         )}
         <Button
-          kind="solid"
           className="flex-1"
           disabled={!ok}
           onClick={async () => {

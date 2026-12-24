@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Bandage } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
+import { BigButton, GreenHeader, GreenPage, GreenPill } from '../components/Green';
 import { Seg } from '../components/inputs';
 import { HurtsSheet } from '../components/HurtsSheet';
 import { OfferCards } from '../components/TrainCards';
-import { Box, Button, Screen, Section, Skeleton } from '../components/ui';
+import { Box, Button, Skeleton } from '../components/ui';
 import { template } from '../engine/programme';
 import { lowDay, READY, type Level, type Readiness } from '../engine/queue';
 import { SIZE_MINUTES } from '../engine/tuning';
@@ -15,20 +17,26 @@ import { trainOverview } from '../lib/overview';
 import { planSession, startSession, type PlanItem, type SessionRow } from '../lib/session';
 import { injuries } from '../lib/training';
 
-const SIZES: { value: Size; label: string }[] = [
-  { value: 'full', label: 'Full' },
-  { value: 'short', label: 'Short' },
-  { value: 'minimum', label: 'Minimum' },
-];
+const SIZES = (['full', 'short', 'minimum'] as Size[]).map((v) => ({
+  value: v,
+  label: v === 'full' ? 'Full' : v === 'short' ? 'Short' : 'Minimum',
+  sub: `${SIZE_MINUTES[v][0]}–${SIZE_MINUTES[v][1]} min`,
+}));
 
-/** The work sets in a few characters: "3 × 8 · 35 kg", "3 × 30 s", "finding the weight". */
+/** The check-in in one line: what isn't "ok" is named. */
+function feeling(r: Readiness) {
+  const words = (['sleep', 'energy', 'soreness'] as const).filter((k) => r[k] !== 'ok').map((k) => `${k} ${r[k]}`);
+  return words.length ? words.join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Feeling ok today';
+}
+
+/** The work sets in a few characters: "3 × 8, 35 kg", "3 × 30 s", "finding the weight". */
 function firstWork(i: PlanItem) {
   const w = i.sets.find((s) => s.kind !== 'warmup');
   const n = i.sets.filter((s) => s.kind !== 'warmup').length;
   if (!w) return '';
   if (i.mode === 'calibrate') return 'finding the weight';
   if (i.mode === 'find') return `find a weight for ${i.reps[0]}–${i.reps[1]}`;
-  const load = w.weight !== undefined && (i.load === 'barbell' || i.load === 'dumbbell') ? ` · ${fmtKg(w.weight)} kg` : '';
+  const load = w.weight !== undefined && (i.load === 'barbell' || i.load === 'dumbbell') ? `, ${fmtKg(w.weight)} kg` : '';
   return `${n} × ${w.reps}${i.seconds ? ' s' : ''}${load}`;
 }
 
@@ -46,6 +54,7 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
   const [plan, setPlan] = useState<SessionRow | null>(null);
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [change, setChange] = useState(false);
   const shortNext = useLiveQuery(() => getMeta<boolean>('shortNext', false), []);
   // §6.7 after being ill, the first session back is a Short one.
   const chosen = size ?? (shortNext && o?.settings.size === 'full' ? 'short' : o?.settings.size) ?? 'full';
@@ -59,7 +68,7 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
     };
   }, [t?.id, fewer, hurts, o?.phase, o?.lighterWeek]);
 
-  if (!o || !t) return <Screen title="" onBack={nav.back}><Skeleton /></Screen>;
+  if (!o || !t) return <GreenPage footer={null}><Skeleton /></GreenPage>;
   if (o.active) {
     nav.replace('workout', { id: o.active.id });
     return null;
@@ -78,8 +87,8 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
   };
 
   const level = (k: keyof Readiness, label: string) => (
-    <div className="flex items-center gap-3">
-      <span className="label w-20 shrink-0 text-ink-soft">{label}</span>
+    <div className="flex items-center gap-2">
+      <span className="w-20 shrink-0 text-[16px] font-semibold">{label}</span>
       <Seg<Level>
         className="flex-1"
         options={[
@@ -94,64 +103,81 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
   );
 
   return (
-    <Screen title={t.name} meta={o.phase} onBack={nav.back}>
-      <Section n="01" label="How are you today?" right="all ok? just start">
-        {level('sleep', 'Sleep')}
-        {level('energy', 'Energy')}
-        {level('soreness', 'Soreness')}
-        <Button kind="outline" className="w-full" onClick={() => setSheet(true)}>
-          Something hurts
-        </Button>
-        {hurts ? <p className="text-[14px] text-ink-soft">Exercises that load what hurts are left out today.</p> : null}
-        {low && (
-          <Box className="space-y-2">
-            <p>Two of three are low. A Short session or one set fewer is enough today, and still counts.</p>
-            <div className="flex gap-2">
-              <Button kind={chosen === 'short' ? 'solid' : 'outline'} className="flex-1" onClick={() => setSize('short')}>
-                Short
-              </Button>
-              <Button kind={fewer ? 'solid' : 'outline'} className="flex-1" onClick={() => setFewer(!fewer)}>
-                One set fewer
-              </Button>
+    <GreenPage
+      header={<GreenHeader onBack={nav.back} title="Get ready" sub={o.phase} />}
+      footer={
+        <BigButton disabled={!plan || busy} onClick={() => void start()}>
+          Start {t.name}
+        </BigButton>
+      }
+    >
+      <h1 className="text-[38px] leading-[1.08] tracking-[-0.04em]">{t.name}</h1>
+      <Seg options={SIZES} value={chosen} onChange={setSize} />
+      <OfferCards o={o} />
+      {o.sameMuscles.length > 0 && t.id === o.next.id && (
+        <Box>Yesterday already worked your {o.sameMuscles.slice(0, 3).join(', ')}. A rest day or the Short version would spare them. Your call.</Box>
+      )}
+      {!plan ? (
+        <Skeleton blocks={['h-64']} />
+      ) : (
+        <ol className="surface space-y-2.5 py-2.5 pr-[18px] pl-3">
+          {blocks.map((b) => {
+            const inBlock = items.filter((i) => i.block === b);
+            return (
+              // Two exercises done in turns are joined by a bar at the side.
+              <li key={b} className="relative pl-[15px]" aria-label={inBlock.length > 1 ? 'In turns' : undefined}>
+                {inBlock.length > 1 && <span className="absolute inset-y-1 left-0 w-[5px] rounded-full bg-accent" aria-hidden />}
+                {inBlock.map((i) => (
+                  <div key={i.key} className="flex min-h-[38px] items-center gap-3 py-1">
+                    <span className="min-w-0 flex-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">{i.name}</span>
+                    <span className="shrink-0 text-[15px] font-semibold text-soft">{firstWork(i)}</span>
+                  </div>
+                ))}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <div className="surface rows px-[18px]">
+        <div className="space-y-2.5 py-2">
+          <div className="-mr-2.5 flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[17px] leading-snug font-bold tracking-[-0.012em]">{feeling(r)}</p>
+              <p className="text-[15px] leading-snug text-soft">{fewer ? 'one set fewer today' : 'sleep, energy, soreness'}</p>
             </div>
-          </Box>
-        )}
-        {o.sameMuscles.length > 0 && t.id === o.next.id && (
-          <Box>Yesterday already worked your {o.sameMuscles.slice(0, 3).join(', ')}. A rest day or the Short version would spare them. Your call.</Box>
-        )}
-        <OfferCards o={o} />
-      </Section>
-
-      <Section n="02" label="Size" right={`about ${SIZE_MINUTES[chosen][0]}–${SIZE_MINUTES[chosen][1]} min`}>
-        <Seg options={SIZES} value={chosen} onChange={setSize} />
-        {!plan ? (
-          <Skeleton blocks={['h-24']} />
-        ) : (
-          <ol>
-            {blocks.map((b, n) => {
-              const inBlock = items.filter((i) => i.block === b);
-              return inBlock.map((i, k) => (
-                <li key={i.key} className="flex items-baseline gap-2.5 border-t border-rule py-2 first:border-t-0">
-                  <span className="label w-7 shrink-0 text-[11px] text-ink-soft">{inBlock.length > 1 ? `${String.fromCharCode(65 + blocks.slice(0, n).filter((x) => items.filter((i2) => i2.block === x).length > 1).length)}${k + 1}` : String(n + 1).padStart(2, '0')}</span>
-                  <span className="min-w-0 flex-1 text-[16px] leading-snug">{i.name}</span>
-                  <span className="shrink-0 font-mono text-[13px] text-ink-soft">{firstWork(i)}</span>
-                </li>
-              ));
-            })}
-          </ol>
-        )}
-        <p className="text-[14px] text-ink-soft">First 3–5 minutes of bands and easy movement for today’s lifts. The warm-up sets then come by themselves.</p>
-      </Section>
-
-      <div className="h-20" aria-hidden />
-      {/* The main button stays in reach at the bottom (§10.4), above the tabs. */}
-      <div className="fixed right-0 left-(--side) z-20 mx-auto max-w-xl bg-bg px-[18px] pt-2 wide:max-w-2xl wide:pb-3" style={{ bottom: 'calc(var(--tabs) + env(safe-area-inset-bottom))' }}>
-        <Button big className="w-full" disabled={!plan || busy} onClick={() => void start()}>
-          Start {chosen === 'full' ? '' : chosen === 'short' ? 'short ' : 'minimum '}
-          {t.name}
-        </Button>
+            <GreenPill onClick={() => setChange(!change)}>{change ? 'Close' : 'Change'}</GreenPill>
+          </div>
+          {change && (
+            <div className="space-y-2 pb-1.5">
+              {level('sleep', 'Sleep')}
+              {level('energy', 'Energy')}
+              {level('soreness', 'Soreness')}
+            </div>
+          )}
+          {low && (
+            <Box className="mb-1.5 space-y-2.5">
+              <p>Two of three are low. A Short session or one set fewer is enough today, and still counts.</p>
+              <div className="flex gap-2">
+                <Button kind={chosen === 'short' ? 'primary' : 'fill'} className="flex-1 !px-2" onClick={() => setSize('short')}>
+                  Short
+                </Button>
+                <Button kind={fewer ? 'primary' : 'fill'} className="flex-1 !px-2" onClick={() => setFewer(!fewer)}>
+                  One set fewer
+                </Button>
+              </div>
+            </Box>
+          )}
+        </div>
+        <button onClick={() => setSheet(true)} className="flex min-h-14 w-full items-center gap-2.5 py-2 text-left active:opacity-60">
+          <Bandage size={22} strokeWidth={2} className="shrink-0" aria-hidden />
+          <span className="text-[17px] leading-snug font-bold tracking-[-0.012em]">
+            Something hurts
+            {hurts ? <span className="block text-[15px] font-medium tracking-normal text-soft">Exercises that load what hurts are left out today.</span> : null}
+          </span>
+        </button>
       </div>
+      <p className="px-[18px] text-[15px] leading-snug text-soft">First, 3–5 minutes of bands and easy movement.</p>
       {sheet && <HurtsSheet onClose={() => setSheet(false)} />}
-    </Screen>
+    </GreenPage>
   );
 }

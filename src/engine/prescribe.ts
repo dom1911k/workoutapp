@@ -373,7 +373,8 @@ export function prescribe(i: PrescribeInput): Prescription {
   const row = phaseRow(phase, role, e);
   // Review rule 7 (a Cut where the main lifts fall): one accessory set fewer, at least 2.
   if (i.fewerAccessories && role === 'accessory') row.sets = Math.max(2, row.sets - 1);
-  const history = [...i.history].sort((a, b) => (a.day < b.day ? 1 : -1));
+  // Stopped after the warm-up sets: that says nothing about this lift, so it doesn't count as "last time".
+  const history = i.history.filter((h) => h.sets.some((s) => s.kind !== 'warmup')).sort((a, b) => (a.day < b.day ? 1 : -1));
   const sameRole = history.filter((h) => h.role === role && !h.light && !h.lighterWeek);
   const last = sameRole[0];
   const base: [number, number] = row.reps;

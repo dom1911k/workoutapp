@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ArrowRight, Flag, ListPlus, Plus, SkipForward, Undo2, type LucideIcon } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import { AREA_JOINTS, AREAS, painAction, painAdvice, RED_FLAG_TEXT, repeatedArea, type Area, type PainReport } from '../engine/pain';
 import { swapOptions } from '../engine/programme';
@@ -6,13 +7,13 @@ import { PATTERN_NAMES } from '../engine/library';
 import { canDo } from '../engine/gym';
 import type { Exercise, Joint, Pref, Size, Slot } from '../engine/types';
 import { db, getMeta, newId, setMeta } from '../lib/db';
-import { addExercise, doNext, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
+import { addExercise, addSet, doNext, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
 import { chooseForGood, exerciseById, fillContext, saveSetupNote, setPref, setupNote, type PainStop } from '../lib/training';
 import { SIZE_MINUTES } from '../engine/tuning';
 import { Seg, TextField } from './inputs';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
-import { Box, Button } from './ui';
+import { Box, Button, Choice, List, Tick } from './ui';
 
 /** The slot an item fills, or one made from its movement in a free session. */
 const slotOf = (item: PlanItem, e?: Exercise): Slot => item.slot ?? { key: '', label: e ? PATTERN_NAMES[e.pattern] : '', patterns: e ? [e.pattern] : [], role: item.role };
@@ -54,9 +55,9 @@ export function PainSheet({ session, item, onClose, onSwap, onFinish }: { sessio
     return (
       <Sheet title="Stop now" onClose={onClose}>
         <Box warn>
-          <b className="font-semibold">{RED_FLAG_TEXT}</b>
+          {RED_FLAG_TEXT}
         </Box>
-        <Button big kind="solid" className="w-full" onClick={onFinish}>
+        <Button big  className="w-full" onClick={onFinish}>
           End the workout
         </Button>
       </Sheet>
@@ -69,11 +70,11 @@ export function PainSheet({ session, item, onClose, onSwap, onFinish }: { sessio
         {result.repeat && <Box warn>The same area three times in three weeks. Worth seeing a doctor or physio; the app keeps offering exercises that spare it.</Box>}
         <div className="flex gap-2">
           {result.action === 'swap' && (
-            <Button kind="solid" className="flex-1" onClick={() => onSwap(AREA_JOINTS[p.area!])}>
+            <Button className="flex-1" onClick={() => onSwap(AREA_JOINTS[p.area!])}>
               See alternatives
             </Button>
           )}
-          <Button kind={result.action === 'swap' ? 'outline' : 'solid'} className="flex-1" onClick={onClose}>
+          <Button kind={result.action === 'swap' ? 'fill' : 'primary'} className="flex-1" onClick={onClose}>
             {result.action === 'swap' ? 'Not now' : 'Got it'}
           </Button>
         </div>
@@ -84,33 +85,21 @@ export function PainSheet({ session, item, onClose, onSwap, onFinish }: { sessio
     <Sheet title="Something hurts" onClose={onClose}>
       <div className="space-y-2">
         <div className="label">Where</div>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           {AREAS.map((a) => (
-            <button
-              key={a.id}
-              aria-pressed={p.area === a.id}
-              onClick={() => setP({ ...p, area: a.id })}
-              className={`min-h-12 border-[1.5px] px-3 text-left text-[15px] ${p.area === a.id ? 'border-ink bg-ink text-bg' : 'border-rule active:bg-fill'}`}
-            >
+            <Choice key={a.id} on={p.area === a.id} onClick={() => setP({ ...p, area: a.id })}>
               {a.name}
-            </button>
+            </Choice>
           ))}
         </div>
       </div>
       <div className="space-y-2">
-        <div className="label flex justify-between">
-          <span>How much, 0–10</span>
-        </div>
+        <div className="label">How much, 0–10</div>
         <div className="grid grid-cols-6 gap-1.5">
           {Array.from({ length: 11 }, (_, n) => (
-            <button
-              key={n}
-              aria-pressed={p.level === n}
-              onClick={() => setP({ ...p, level: n })}
-              className={`min-h-12 border-[1.5px] font-mono text-[18px] ${p.level === n ? 'border-ink bg-ink text-bg' : 'border-ink active:bg-fill'}`}
-            >
+            <Choice key={n} className="!px-0 !text-[18px] !font-bold" on={p.level === n} onClick={() => setP({ ...p, level: n })}>
               {n}
-            </button>
+            </Choice>
           ))}
         </div>
       </div>
@@ -122,14 +111,14 @@ export function PainSheet({ session, item, onClose, onSwap, onFinish }: { sessio
         value={p.sharp ? 1 : 0}
         onChange={(v) => setP({ ...p, sharp: !!v })}
       />
-      <button aria-pressed={p.numb} onClick={() => setP({ ...p, numb: !p.numb })} className="flex min-h-12 w-full items-center gap-3 text-left text-[16px] active:bg-fill">
-        <i className={`h-6 w-6 border-[1.5px] border-ink ${p.numb ? 'bg-ink' : ''}`} aria-hidden />
+      <button aria-pressed={p.numb} onClick={() => setP({ ...p, numb: !p.numb })} className="flex min-h-14 w-full items-center gap-3 px-1 text-left text-[16px] font-semibold">
+        <Tick on={!!p.numb} />
         Numbness or tingling
       </button>
-      <Button big kind="solid" className="w-full" disabled={!ready} onClick={() => void save()}>
+      <Button big  className="w-full" disabled={!ready} onClick={() => void save()}>
         Save
       </Button>
-      <button onClick={() => setRed(true)} className="min-h-12 w-full border-[1.5px] border-danger px-3 text-left text-[15px] text-danger active:bg-fill">
+      <button onClick={() => setRed(true)} className="min-h-14 w-full rounded-[28px] bg-fill px-[18px] text-left text-[16px] leading-tight font-semibold text-danger active:brightness-90">
         Chest pain, fainting or unusual breathlessness
       </button>
     </Sheet>
@@ -152,23 +141,25 @@ export function SwapSheet({ session, item, avoid = [], onClose }: { session: Ses
   };
   return (
     <Sheet title={`Instead of ${item.name.toLowerCase()}`} onClose={onClose}>
-      {avoid.length > 0 && <p className="text-[15px] text-ink-soft">Only exercises that spare the painful spot.</p>}
-      {options && !options.length && <p className="text-[16px]">Nothing else fits this slot with this gym. Skip it for today instead.</p>}
-      <div>
-        {options?.map((e) => (
-          <div key={e.id} className="flex items-center gap-2 border-b border-rule py-2">
-            <span className="min-w-0 flex-1 text-[17px] leading-snug">{e.name}</span>
-            <Button kind="outline" className="!min-h-12 !px-3" onClick={() => void swap(e.id, false)}>
-              Today
-            </Button>
-            {item.slot && (
-              <Button kind="outline" className="!min-h-12 !px-3" onClick={() => void swap(e.id, true)}>
-                For good
+      {avoid.length > 0 && <p className="text-[15px] text-soft">Only exercises that spare the painful spot.</p>}
+      {options && !options.length && <p className="text-[16px]">Nothing else fits here with this gym. Skip it for today instead, under More.</p>}
+      {!!options?.length && (
+        <List>
+          {options.map((e) => (
+            <div key={e.id} className="flex items-center gap-2 py-2.5">
+              <span className="min-w-0 flex-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">{e.name}</span>
+              <Button kind="fill" className="!px-4" onClick={() => void swap(e.id, false)}>
+                Today
               </Button>
-            )}
-          </div>
-        ))}
-      </div>
+              {item.slot && (
+                <Button kind="fill" className="!px-4" onClick={() => void swap(e.id, true)}>
+                  For good
+                </Button>
+              )}
+            </div>
+          ))}
+        </List>
+      )}
     </Sheet>
   );
 }
@@ -183,7 +174,6 @@ export function NoteSheet({ session, item, onClose }: { session: SessionRow; ite
       <TextField label="Set-up, shown every time" placeholder="Pins at hole 7, bench on 3, narrow grip" multiline value={setup ?? saved ?? ''} onChange={setSetup} />
       <TextField label="Today only" placeholder="Left shoulder a bit tight" multiline value={today} onChange={setToday} />
       <Button
-        kind="solid"
         className="w-full"
         onClick={async () => {
           if (setup !== null) await saveSetupNote(item.exerciseId, setup);
@@ -197,15 +187,63 @@ export function NoteSheet({ session, item, onClose }: { session: SessionRow; ite
   );
 }
 
-/** Size, doing another exercise next, Undo, Finish here. */
+/** A row of the More sheet: an icon, what it does and, where it helps, what for. */
+const Act = ({ icon: Icon, children, sub, onClick }: { icon: LucideIcon; children: ReactNode; sub?: string; onClick: () => void }) => (
+  <button onClick={onClick} className="flex min-h-15 w-full items-center gap-3.5 py-2 text-left active:opacity-60">
+    <Icon size={22} strokeWidth={2} className="shrink-0" aria-hidden />
+    <span className="min-w-0 flex-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">
+      {children}
+      {sub && <span className="block text-[15px] font-medium tracking-normal text-soft">{sub}</span>}
+    </span>
+  </button>
+);
+
+/** More: one more set, skip, undo, the size, another exercise first, finish. */
 export function MenuSheet({ session, sets, item, onClose, onUndo, onFinish, onAdd }: { session: SessionRow; sets: SetRow[]; item?: PlanItem; onClose: () => void; onUndo: () => void; onFinish: () => void; onAdd: () => void }) {
   const later = visibleItems(session, sets).filter((i) => !i.skipped && !i.ended && i.key !== item?.key && order(session, sets).some((x) => x.item.key === i.key && !isDone(sets, x)));
+  const skip = async () => {
+    const started = sets.some((r) => r.itemKey === item!.key);
+    await updateItem(session, item!.key, started ? { ended: true } : { skipped: true });
+    toast(`${item!.name} skipped.`, { undo: async () => void updateItem((await db.sessions.get(session.id)) as unknown as SessionRow, item!.key, { ended: false, skipped: false }) });
+    onClose();
+  };
   return (
-    <Sheet title={session.name} onClose={onClose}>
+    <Sheet title="More" onClose={onClose}>
+      <List>
+        {item && (
+          <Act
+            icon={Plus}
+            sub={item.name}
+            onClick={async () => {
+              await addSet(session, item.key);
+              toast('One more set added.');
+              onClose();
+            }}
+          >
+            One more set
+          </Act>
+        )}
+        {item && (
+          <Act icon={SkipForward} sub={sets.some((r) => r.itemKey === item.key) ? 'The sets you did are kept' : undefined} onClick={() => void skip()}>
+            Skip this exercise
+          </Act>
+        )}
+        {sets.length > 0 && (
+          <Act icon={Undo2} onClick={() => (onUndo(), onClose())}>
+            Undo last set
+          </Act>
+        )}
+        <Act icon={ListPlus} onClick={() => (onClose(), onAdd())}>
+          Add an exercise
+        </Act>
+        <Act icon={Flag} sub="What you did is saved and counts" onClick={() => (onClose(), onFinish())}>
+          Finish
+        </Act>
+      </List>
       <div className="space-y-2">
-        <div className="label">Size</div>
+        <h3 className="px-1 text-[17px]">Size</h3>
         <Seg<Size>
-          options={(['full', 'short', 'minimum'] as Size[]).map((v) => ({ value: v, label: v === 'full' ? 'Full' : v === 'short' ? 'Short' : 'Minimum' }))}
+          options={(['full', 'short', 'minimum'] as Size[]).map((v) => ({ value: v, label: v === 'full' ? 'Full' : v === 'short' ? 'Short' : 'Minimum', sub: `${SIZE_MINUTES[v][0]}–${SIZE_MINUTES[v][1]} min` }))}
           value={session.size}
           onChange={async (size) => {
             await db.sessions.put({ ...session, size } as never);
@@ -214,34 +252,24 @@ export function MenuSheet({ session, sets, item, onClose, onUndo, onFinish, onAd
         />
       </div>
       {later.length > 0 && (
-        <div className="space-y-1">
-          <div className="label">Do next instead</div>
-          {later.map((i) => (
-            <button
-              key={i.key}
-              onClick={async () => {
-                await doNext(session, i.key);
-                onClose();
-              }}
-              className="flex min-h-12 w-full items-center border-b border-rule text-left text-[17px] active:bg-fill"
-            >
-              {i.name}
-            </button>
-          ))}
+        <div className="space-y-2">
+          <h3 className="px-1 text-[17px]">Do next instead</h3>
+          <List>
+            {later.map((i) => (
+              <Act
+                key={i.key}
+                icon={ArrowRight}
+                onClick={async () => {
+                  await doNext(session, i.key);
+                  onClose();
+                }}
+              >
+                {i.name}
+              </Act>
+            ))}
+          </List>
         </div>
       )}
-      <Button kind="outline" className="w-full" onClick={() => (onClose(), onAdd())}>
-        Add an exercise
-      </Button>
-      <div className="flex gap-2">
-        <Button kind="outline" className="flex-1" disabled={!sets.length} onClick={() => (onUndo(), onClose())}>
-          Undo last set
-        </Button>
-        <Button kind="solid" className="flex-1" onClick={() => (onClose(), onFinish())}>
-          Finish here
-        </Button>
-      </div>
-      <p className="text-[14px] text-ink-soft">Finishing early is fine: everything you did is saved and counts.</p>
     </Sheet>
   );
 }
@@ -254,9 +282,9 @@ export function PrefRow({ item, session, onSwap }: { item: PlanItem; session: Se
     if (p === 'dont' || p === 'cant') onSwap();
   };
   return (
-    <div className="space-y-1.5 border-t border-rule pt-2 pb-2.5">
-      <div className="label text-[11px] text-ink-soft">New exercise · how do you feel about it?</div>
-      <div className="grid grid-cols-4 gap-1">
+    <section className="surface space-y-2.5 px-3 py-3.5">
+      <h2 className="px-1.5 text-[16px] leading-snug tracking-[-0.012em]">New exercise. How do you feel about it?</h2>
+      <div className="grid grid-cols-4 gap-1.5">
         {(
           [
             ['like', 'Like it'],
@@ -265,12 +293,12 @@ export function PrefRow({ item, session, onSwap }: { item: PlanItem; session: Se
             ['cant', 'Can’t now'],
           ] as [Pref, string][]
         ).map(([p, label]) => (
-          <button key={p} onClick={() => void choose(p)} className="min-h-12 border border-ink px-1 text-[13px] leading-tight active:bg-fill">
+          <button key={p} onClick={() => void choose(p)} className="min-h-14 rounded-[28px] bg-fill px-1.5 text-[15px] leading-tight font-semibold active:brightness-90">
             {label}
           </button>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -286,21 +314,25 @@ export function AddExerciseSheet({ session, onClose }: { session: SessionRow; on
   return (
     <Sheet title="Add an exercise" onClose={onClose}>
       <TextField placeholder="Search: bench, row, band …" value={q} onChange={setQ} />
-      <div>
-        {shown.slice(0, 40).map((e) => (
-          <button
-            key={e.id}
-            onClick={async () => {
-              await addExercise(session, e.id, e.main ? 'heavy' : 'accessory');
-              onClose();
-            }}
-            className="flex min-h-12 w-full items-baseline gap-3 border-b border-rule py-2 text-left active:bg-fill"
-          >
-            <span className="flex-1 text-[17px]">{e.name}</span>
-            <span className="font-mono text-[12.5px] text-ink-soft">{PATTERN_NAMES[e.pattern].toLowerCase()}</span>
-          </button>
-        ))}
-      </div>
+      {shown.length > 0 ? (
+        <List>
+          {shown.slice(0, 40).map((e) => (
+            <button
+              key={e.id}
+              onClick={async () => {
+                await addExercise(session, e.id, e.main ? 'heavy' : 'accessory');
+                onClose();
+              }}
+              className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:opacity-60"
+            >
+              <span className="min-w-0 flex-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">{e.name}</span>
+              <span className="shrink-0 text-[15px] text-soft">{PATTERN_NAMES[e.pattern].toLowerCase()}</span>
+            </button>
+          ))}
+        </List>
+      ) : (
+        list && <p className="px-1 text-[16px] text-soft">No exercise like that with this gym.</p>
+      )}
     </Sheet>
   );
 }

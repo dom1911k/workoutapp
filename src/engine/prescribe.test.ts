@@ -115,6 +115,18 @@ describe('progression rules (§5.4)', () => {
     expect(p.reason).toBe('All sets hit 6 reps with 2 left, so +2.5 kg.');
   });
 
+  it('a session stopped after the warm-up sets counts as if it never was', () => {
+    const real = session('2027-01-15', { reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[52.5, 5, 2]] });
+    const stopped = { ...session('2027-01-17', { reps: M, kind: 'heavy', sets: [] }), sets: [{ kind: 'warmup' as const, weight: 12.5, reps: 10 }] };
+    for (const [id, history] of [['bench', [real]], ['bench', []], ['pull-up', []], ['push-up', []]] as const) {
+      if (!libraryExercise(id)) continue;
+      const p = prescribe(input({ exercise: ex(id), history: [...history, { ...stopped, exerciseId: id }] }));
+      expect(p).toEqual(prescribe(input({ exercise: ex(id), history: [...history] })));
+      expect(p.reason).not.toMatch(/Infinity|NaN/);
+    }
+    expect(work(prescribe(input({ exercise: ex('bench'), history: [real, stopped] })))[0].weight).toBe(52.5);
+  });
+
   it('rule 1: a lower-body barbell lift may take two steps', () => {
     const p = prescribe(input({ exercise: ex('squat'), history: [session('2027-01-17', { exerciseId: 'squat', reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[60, 6, 3]] })] }));
     expect(work(p)[0].weight).toBe(65);

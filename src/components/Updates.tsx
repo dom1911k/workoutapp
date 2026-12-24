@@ -14,7 +14,7 @@ const dayAndTime = (t: number) =>
     : `${new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${hhmm(t)}`;
 
 /** Download and install one available update. */
-function UpdateBody({ u, onClose }: { u: UpdateInfo; onClose: () => void }) {
+function UpdateBody({ u, onClose, go, kind = 'primary' }: { u: UpdateInfo; onClose: () => void; go?: boolean; kind?: 'primary' | 'fill' }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const busy = progress !== null && progress < 1;
@@ -36,23 +36,27 @@ function UpdateBody({ u, onClose }: { u: UpdateInfo; onClose: () => void }) {
     }
   };
 
+  // Opened with "Update": it's already on its way.
+  useEffect(() => {
+    if (go) void start();
+  }, []);
+
   return (
     <div className="space-y-3">
       <p className="text-[16px] leading-snug">
-        Version <b className="font-mono font-semibold">{u.version}</b> is ready (you have <span className="font-mono">{u.current}</span>),{' '}
-        <span className="font-mono">{(u.size / 1e6).toFixed(1)} MB</span>.
+        Version <b>{u.version}</b> is ready (you have {u.current}), {(u.size / 1e6).toFixed(1)} MB.
       </p>
       {progress !== null && (
-        <div className="h-1.5 overflow-hidden bg-fill" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
-          <div className="h-full bg-accent transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
+        <div className="h-2 overflow-hidden rounded-full bg-fill" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
+          <div className="h-full rounded-full bg-bar transition-all" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
       )}
-      {msg && <p className="text-[14px] leading-snug text-ink">{msg}</p>}
+      {msg && <p className="text-[15px] leading-snug text-ink">{msg}</p>}
       <div className="flex gap-2">
-        <Button className="flex-1" onClick={() => void start()} disabled={busy}>
+        <Button kind={kind} className="flex-1" onClick={() => void start()} disabled={busy}>
           {busy ? `${Math.round((progress ?? 0) * 100)}%` : 'Update'}
         </Button>
-        <Button kind="outline" className="flex-1" onClick={onClose}>
+        <Button kind="fill" className="flex-1" onClick={onClose}>
           Later
         </Button>
       </div>
@@ -89,26 +93,27 @@ export function UpdateCard() {
 
   return (
     <Section label="App updates" right={demo ? 'v0.1.0' : version === 'web' ? 'browser preview' : version && `v${version}`}>
-      <p className="text-[15px] leading-relaxed text-ink-soft">
+      <p className="text-[15px] leading-relaxed text-soft">
         Rack looks for a new version each time you open it, and installs it from here. Everything you logged is kept.
         {checkedAt && !demo && ` Last looked ${dayAndTime(checkedAt)}.`}
       </p>
       {!update && (
-        <Button kind="outline" className="w-full" onClick={() => void check()} disabled={!updatesSupported() || state === 'checking'}>
+        <Button kind="fill" className="w-full" onClick={() => void check()} disabled={!updatesSupported() || state === 'checking'}>
           {state === 'checking' ? 'Checking…' : 'Check for an update'}
         </Button>
       )}
-      {!updatesSupported() && !demo && <p className="text-[14px] text-ink-soft">Only works on the phone, not in this browser preview.</p>}
-      {state === 'none' && <p className="text-[15px] text-ink-soft">This is the newest version.</p>}
-      {state === 'error' && <p className="text-[15px] text-ink-soft">Couldn’t reach GitHub. Check the internet connection and try again.</p>}
+      {!updatesSupported() && !demo && <p className="text-[15px] text-soft">Only works on the phone, not in this browser preview.</p>}
+      {state === 'none' && <p className="text-[15px] text-soft">This is the newest version.</p>}
+      {state === 'error' && <p className="text-[15px] text-soft">Couldn’t reach GitHub. Check the internet connection and try again.</p>}
       {update && <UpdateBody u={update} onClose={() => setUpdate(null)} />}
     </Section>
   );
 }
 
-/** Quiet card on Today when the automatic check finds a new version (on open and on return). */
+/** One thin line on Today when the automatic check finds a new version (on open and on return). */
 export function UpdateNotice() {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [open, setOpen] = useState<null | 'more' | 'go'>(null);
 
   useEffect(() => {
     const check = () => void autoCheck().then((u) => u && setUpdate(u));
@@ -120,9 +125,20 @@ export function UpdateNotice() {
   }, []);
 
   if (!update) return null;
+  if (!open)
+    return (
+      <div className="surface flex min-h-14 items-center gap-2 pr-1 pl-[18px]">
+        <button onClick={() => setOpen('more')} className="min-h-12 min-w-0 flex-1 text-left text-[16px] leading-snug font-semibold active:opacity-60">
+          Version {update.version} is ready
+        </button>
+        <Button kind="fill" className="!min-h-12 shrink-0" onClick={() => setOpen('go')}>
+          Update
+        </Button>
+      </div>
+    );
   return (
     <Section label="New version">
-      <UpdateBody u={update} onClose={() => setUpdate(null)} />
+      <UpdateBody u={update} go={open === 'go'} kind="fill" onClose={() => setUpdate(null)} />
       <Button
         kind="quiet"
         className="w-full"

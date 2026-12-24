@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react';
+import { Activity, Archive, Bell, Clock, CookingPot, Database, Dumbbell, Flag, History, House, Laptop, LayoutGrid, ListOrdered, NotebookPen, Smartphone, Sparkles, Target, User, Zap } from 'lucide-react';
 import type { Nav } from '../App';
 import { toast } from '../components/Toast';
-import { RowButton, Screen, Section } from '../components/ui';
+import { Heading, Screen, Tile } from '../components/ui';
 import { UpdateCard } from '../components/Updates';
 import { laptop } from '../lib/mode';
 import { isNative, Rack } from '../lib/native';
@@ -13,41 +15,52 @@ async function addWidget() {
   if (!r.supported) toast(by, 5000);
 }
 
-/** §10.2 Settings: me, gyms, phase, exercises, meal times, reminders, targets, data and backup, updates. Rare things under More. */
+/** §10.2 Settings: tiles in four groups, the update on top. */
 export function SettingsScreen({ nav }: { nav: Nav }) {
+  const to = (page: Parameters<Nav['open']>[0]) => () => nav.open(page);
   return (
     <Screen title="Settings" onBack={nav.back}>
       {!laptop && <UpdateCard />}
-      {laptop && <RowButton title="Sync" detail="With the phone, and removing your data from here" onClick={() => nav.open('sync')} />}
-      <RowButton title="You" detail="Height, born in, sex, how active" onClick={() => nav.open('me')} />
-      <RowButton title="Gyms and equipment" detail="Bar, plates, dumbbells, bands, travel profile" onClick={() => nav.open('gyms')} />
-      <RowButton title="Phase" detail="Cut, Maintain, Build or Peak, the plan, a pause" onClick={() => nav.open('phase')} />
-      <RowButton title="Goals" detail="One main goal and two others" onClick={() => nav.open('goals')} />
-      <RowButton title="Weekly review" detail="Which day, and the past reviews" onClick={() => nav.open('reviewSettings')} />
-      <RowButton title="Training" detail="Programme, days, what hurts" onClick={() => nav.open('trainingSettings')} />
-      <RowButton title="Exercises" detail="Likes, set-up notes, your own" onClick={() => nav.open('exercises')} />
-      <RowButton title="Earlier records" detail="Your best times from before" onClick={() => nav.open('records')} />
-      <RowButton title="Meal times" detail="When you eat, and which meals count" onClick={() => nav.open('mealTimes')} />
-      {!laptop && <RowButton title="Reminders" detail="A quiet nudge if a meal isn’t logged" onClick={() => nav.open('reminders')} />}
-      {!laptop && <RowButton title="Home screen widget" detail="What’s next today, with one button" onClick={() => void addWidget()} />}
-      <RowButton title="Targets" detail="Calories from your phase, protein per kg" onClick={() => nav.open('eating')} />
-      <RowButton title="My meals" detail="Saved meals, usual meals, cooking a pot" onClick={() => nav.open('meals')} />
-      <RowButton title="Food data" detail="Food database, scanned packs, sources" onClick={() => nav.open('foodData')} />
-      {!laptop && (
-        <>
-          <RowButton title="AI helper" detail="Optional: your key, the model, this month’s cost" onClick={() => nav.open('aiSettings')} />
-          <RowButton title="Laptop" detail="Train and log food there, through your Drive" onClick={() => nav.open('sync')} />
-          <RowButton title="Data and backup" detail="Daily backup, send a copy, restore" onClick={() => nav.open('data')} />
-          <Section label="More">
-            <RowButton title="Phone tests" detail="Rest timer, barcode scanner, label reading" onClick={() => nav.open('phoneTests')} />
-          </Section>
-        </>
-      )}
-      {laptop && (
-        <Section label="On the phone">
-          <p className="text-[15px] leading-snug text-ink-soft">Backups, reminders, the widget, photos, scanning and the AI helper are in the app on your phone.</p>
-        </Section>
-      )}
+      <Group label="You and your plan">
+        <Tile icon={User} onClick={to('me')}>You</Tile>
+        <Tile icon={Flag} onClick={to('phase')}>Phase</Tile>
+        <Tile icon={Target} onClick={to('goals')}>Goals</Tile>
+        <Tile icon={NotebookPen} onClick={to('reviewSettings')}>Weekly review</Tile>
+      </Group>
+      <Group label="Training">
+        <Tile icon={ListOrdered} onClick={to('trainingSettings')}>Programme</Tile>
+        <Tile icon={Dumbbell} onClick={to('exercises')}>Exercises</Tile>
+        <Tile icon={House} onClick={to('gyms')}>Gyms</Tile>
+        <Tile icon={History} onClick={to('records')}>Earlier records</Tile>
+      </Group>
+      <Group label="Food">
+        <Tile icon={Clock} onClick={to('mealTimes')}>Meal times</Tile>
+        {!laptop && <Tile icon={Bell} onClick={to('reminders')}>Reminders</Tile>}
+        <Tile icon={Zap} onClick={to('eating')}>Targets</Tile>
+        <Tile icon={CookingPot} onClick={to('meals')}>My meals</Tile>
+        <Tile icon={Database} onClick={to('foodData')}>Food data</Tile>
+      </Group>
+      <Group label="App">
+        {laptop ? (
+          <Tile icon={Smartphone} onClick={to('sync')}>Sync</Tile>
+        ) : (
+          <>
+            <Tile icon={LayoutGrid} onClick={() => void addWidget()}>Widget</Tile>
+            <Tile icon={Sparkles} onClick={to('aiSettings')}>AI helper</Tile>
+            <Tile icon={Laptop} onClick={to('sync')}>Laptop</Tile>
+            <Tile icon={Archive} onClick={to('data')}>Backup</Tile>
+            <Tile icon={Activity} onClick={to('phoneTests')}>Phone tests</Tile>
+          </>
+        )}
+      </Group>
+      {laptop && <p className="px-1 text-[15px] leading-snug text-soft">Backups, reminders, the widget, photos, scanning and the AI helper are in the app on your phone.</p>}
     </Screen>
   );
 }
+
+const Group = ({ label, children }: { label: string; children: ReactNode }) => (
+  <section className="space-y-2.5">
+    <Heading>{label}</Heading>
+    <div className="grid grid-cols-2 gap-2">{children}</div>
+  </section>
+);

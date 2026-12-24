@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { laptop } from '../lib/mode';
 import { signIn, syncNow, useSync } from '../lib/sync';
 import { Button } from './ui';
@@ -17,15 +18,15 @@ export function SyncLine({ className = '', onlyProblem }: { className?: string; 
   const waiting = s.unsent ? `${s.unsent} ${s.unsent === 1 ? 'change' : 'changes'} not sent yet` : '';
   const again = s.problem?.why === 'signin';
   return (
-    <div className={`text-[13.5px] leading-snug text-ink-soft ${className}`} role="status">
+    <div className={`text-[15px] leading-snug text-soft ${className}`} role="status">
       {again ? (
         <div className={onlyProblem ? 'flex items-center gap-4' : 'space-y-2'}>
           <p className="flex-1">
-            <b className="font-medium text-ink">Not signed in.</b> {waiting ? `${waiting}, saved on this laptop.` : 'What you log is saved on this laptop until you are.'}
+            <b className="text-ink">Not signed in.</b> {waiting ? `${waiting}, saved on this laptop.` : 'What you log is saved on this laptop until you are.'}
           </p>
           <Button
-            kind={onlyProblem ? 'outline' : 'solid'}
-            className={onlyProblem ? '!min-h-11 shrink-0 !px-4' : 'w-full'}
+            kind="fill"
+            className={onlyProblem ? 'shrink-0' : 'w-full'}
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -37,11 +38,11 @@ export function SyncLine({ className = '', onlyProblem }: { className?: string; 
           </Button>
         </div>
       ) : s.problem ? (
-        <button onClick={() => void syncNow()} className="block min-h-11 w-full text-left">
-          <b className="font-medium text-ink">Not synced.</b> {s.problem.text} {waiting && `${waiting}.`}
+        <button onClick={() => void syncNow()} className="block min-h-12 w-full text-left">
+          <b className="text-ink">Not synced.</b> {s.problem.text} {waiting && `${waiting}.`}
         </button>
       ) : (
-        <p className="font-mono text-[12.5px]">{waiting || (s.busy && !s.at ? 'Syncing…' : s.at ? `Synced ${hhmm(s.at)}` : '')}</p>
+        <p className="text-[14px]">{waiting || (s.busy && !s.at ? 'Syncing…' : s.at ? `Synced ${hhmm(s.at)}` : '')}</p>
       )}
     </div>
   );
@@ -52,9 +53,9 @@ export function SyncNotice({ onOpen }: { onOpen: () => void }) {
   const s = useSync();
   if (laptop || !s.on || !s.problem || ['offline', 'busy', 'damaged'].includes(s.problem.why)) return null;
   return (
-    <button onClick={onOpen} className="flex min-h-12 w-full items-center gap-3 border-b border-rule py-2 text-left text-[15px] leading-snug active:bg-fill">
+    <button onClick={onOpen} className="surface flex min-h-14 w-full items-center gap-3 px-[18px] py-2 text-left text-[16px] leading-snug active:opacity-60">
       <span className="min-w-0 flex-1">Laptop sync has stopped: {s.problem.text}</span>
-      <span className="label text-[11px]">Open</span>
+      <ChevronRight size={20} strokeWidth={2} className="shrink-0 text-soft" aria-hidden />
     </button>
   );
 }

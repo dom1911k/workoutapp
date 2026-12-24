@@ -89,7 +89,7 @@ describe('the summary for Claude (§11)', () => {
     today: '2027-02-28',
     from: '2027-02-01',
     to: '2027-02-28',
-    phase: { label: 'Cut · week 5 of 8', expected: 'about 0.4 to 0.9 kg less a week', why: 'Get back under 80 kg before summer.', next: 'Maintain' },
+    phase: { label: 'Cut, week 5 of 8', expected: 'about 0.4 to 0.9 kg less a week', why: 'Get back under 80 kg before summer.', next: 'Maintain' },
     goals: [
       { name: 'Bench 70 × 5', progress: '52.5 × 5 now, 75% of the way', main: true },
       { name: 'Weight 80 to 82 kg', progress: 'trend 82.9 kg', role: 'hold' },
@@ -128,7 +128,7 @@ describe('the summary for Claude (§11)', () => {
 
   it('holds phase, goals, sessions, lifts, weight, food and reviews, compactly', () => {
     const t = summaryText(full);
-    for (const s of ['Phase: Cut · week 5 of 8', 'Goals:', 'Bench 70 × 5 (main)', 'Week of 1 Feb: 4 sessions', '2,310 kcal, 152 g protein', 'trend 84.2 → 82.9 kg (−1.3 kg)', 'Bench press: 50, 51, –, 53', 'Waist: 94 cm', 'Pain of 3 or more', 'accepted', 'Targets now: 2,300 kcal']) expect(t).toContain(s);
+    for (const s of ['Phase: Cut, week 5 of 8', 'Goals:', 'Bench 70 × 5 (main)', 'Week of 1 Feb: 4 sessions', '2,310 kcal, 152 g protein', 'trend 84.2 → 82.9 kg (−1.3 kg)', 'Bench press: 50, 51, –, 53', 'Waist: 94 cm', 'Pain of 3 or more', 'accepted', 'Targets now: 2,300 kcal']) expect(t).toContain(s);
     expect(wordCount(t)).toBeLessThan(SUMMARY.maxWords);
     // Even with everything full, it stays well under the limit.
     expect(wordCount(t)).toBeLessThan(700);

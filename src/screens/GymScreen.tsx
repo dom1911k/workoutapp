@@ -5,7 +5,7 @@ import { ask } from '../components/Confirm';
 import { GymForm } from '../components/GymForm';
 import { TextField } from '../components/inputs';
 import { toast } from '../components/Toast';
-import { Button, RowButton, Screen, Section, Skeleton } from '../components/ui';
+import { Button, List, RowButton, Screen, Section, Skeleton } from '../components/ui';
 import { travelGym } from '../engine/gym';
 import type { Gym } from '../engine/types';
 import { db, getMeta, newId, setMeta } from '../lib/db';
@@ -22,12 +22,14 @@ export function GymsScreen({ nav }: { nav: Nav }) {
   if (!data) return <Screen title="Gyms" onBack={nav.back}><Skeleton /></Screen>;
   return (
     <Screen title="Gyms" subtitle="Sessions are planned for the gym you’re using now." onBack={nav.back}>
-      {data.list.map((g) => (
-        <RowButton key={g.id} title={`${g.name}${g.id === data.active ? '  ·  in use' : ''}`} detail={summary(g)} onClick={() => nav.open('gym', { id: g.id })} />
-      ))}
-      <div className="pt-4">
+      <List>
+        {data.list.map((g) => (
+          <RowButton key={g.id} title={`${g.name}${g.id === data.active ? ', in use' : ''}`} detail={summary(g)} onClick={() => nav.open('gym', { id: g.id })} />
+        ))}
+      </List>
+      <div>
         <Button
-          kind="outline"
+          kind="fill"
           className="w-full"
           onClick={async () => {
             const home = await activeGym();
@@ -62,7 +64,6 @@ export function GymScreen({ nav, id }: { nav: Nav; id: string }) {
         <TextField label="Name" value={g.name} onChange={(name) => change({ ...g, name })} />
         {!inUse && (
           <Button
-            kind="solid"
             className="w-full"
             onClick={async () => {
               await setMeta('gymId', id);
@@ -75,9 +76,9 @@ export function GymScreen({ nav, id }: { nav: Nav; id: string }) {
       </Section>
       <GymForm gym={g} onChange={change} />
       {stored.count > 1 && (
-        <div className="pt-4">
+        <div>
           <Button
-            kind="outline"
+            kind="fill"
             className="w-full"
             onClick={async () => {
               if (!(await ask({ title: `Delete ${g.name}?`, text: 'Past sessions keep their sets.', action: 'Delete', danger: true }))) return;

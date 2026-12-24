@@ -3,7 +3,7 @@ import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { Seg, TextField } from '../components/inputs';
 import { toast } from '../components/Toast';
-import { Box, Button, KV, Screen, Section, Skeleton } from '../components/ui';
+import { Button, Choice, KV, Screen, Section, Skeleton } from '../components/ui';
 import { REVIEW_FROM_HOUR, SIZE_MINUTES } from '../engine/tuning';
 import { dayKey } from '../lib/day';
 import { answerReview, buildReview, reviewDay, reviews, setReviewDay, skipReview, type Answer, type ReviewNow, type ReviewRow } from '../lib/review';
@@ -31,9 +31,9 @@ export function ReviewScreen({ nav }: { nav: Nav }) {
   const s = r.suggestion;
   const picked = (a: Answer) => answer && JSON.stringify(answer) === JSON.stringify(a);
   const choice = (a: Answer, label: string) => (
-    <Button key={label} kind={picked(a) ? 'solid' : 'outline'} className="w-full !justify-start text-left" onClick={() => setAnswer(a)}>
+    <Choice key={label} on={!!picked(a)} className="!min-h-13 w-full !px-[18px] text-left" onClick={() => setAnswer(a)}>
       {label}
-    </Button>
+    </Choice>
   );
 
   let options: React.ReactNode = null;
@@ -78,18 +78,18 @@ export function ReviewScreen({ nav }: { nav: Nav }) {
 
   return (
     <Screen title="Weekly review" meta={`Week from ${new Date(`${r.first}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`} onBack={nav.back}>
-      <Section n="01" label="Training">
+      <Section label="Training">
         <p className="text-[17px] leading-snug">{r.cards.training}</p>
       </Section>
-      <Section n="02" label="Food">
+      <Section label="Food">
         <p className="text-[17px] leading-snug">{r.cards.food}</p>
       </Section>
-      <Section n="03" label="Weight">
+      <Section label="Weight">
         <p className="text-[17px] leading-snug">{r.cards.weight}</p>
       </Section>
-      <Section n="04" label={s.change ? 'One suggestion' : 'This week'}>
-        <p className="text-[20px] leading-snug">{s.text}</p>
-        <p className="text-[15px] leading-snug text-ink-soft">{s.reason}</p>
+      <Section label={s.change ? 'One suggestion' : 'This week'}>
+        <p className="text-[20px] leading-snug font-bold tracking-[-0.02em]">{s.text}</p>
+        <p className="text-[15px] leading-snug text-soft">{s.reason}</p>
         {options && <div className="space-y-2">{options}</div>}
       </Section>
       <Section label="What helped this week?" right="optional">
@@ -97,15 +97,13 @@ export function ReviewScreen({ nav }: { nav: Nav }) {
       </Section>
       {r.backupDays !== undefined && (
         <Section>
-          <Box className="space-y-2.5">
-            <p>Your last copy outside this phone is {r.backupDays} days old. A backup that only lives on the phone is lost with the phone.</p>
-            <Button kind="outline" className="w-full" onClick={() => nav.open('data')}>
-              Send a backup
-            </Button>
-          </Box>
+          <p className="text-[16px] leading-snug">Your last copy outside this phone is {r.backupDays} days old. A backup that only lives on the phone is lost with the phone.</p>
+          <Button kind="fill" className="w-full" onClick={() => nav.open('data')}>
+            Send a backup
+          </Button>
         </Section>
       )}
-      <div className="space-y-2 pt-3">
+      <div className="space-y-2">
         <Button big className="w-full" disabled={busy || (s.change && !answer)} onClick={() => void done()}>
           {s.change && !answer ? 'Choose above' : 'Done'}
         </Button>
@@ -127,17 +125,17 @@ export function ReviewSettingsScreen({ nav }: { nav: Nav }) {
   if (!data) return <Screen title="Weekly review" onBack={nav.back}><Skeleton /></Screen>;
   return (
     <Screen title="Weekly review" subtitle="Once a week, about 3 minutes. Big changes only happen here." onBack={nav.back}>
-      <Section n="01" label="Day">
+      <Section label="Day">
         <Seg options={WEEKDAYS} value={data.day} onChange={(d) => void setReviewDay(d)} />
-        <p className="text-[14px] leading-snug text-ink-soft">It shows up on Today from {REVIEW_FROM_HOUR}:00 that day, and the next day if you miss it.</p>
+        <p className="text-[15px] leading-snug text-soft">It shows up on Today from {REVIEW_FROM_HOUR}:00 that day, and the next day if you miss it.</p>
       </Section>
-      <Section n="02" label="Before" right={data.rows.length ? `${data.rows.length}` : undefined}>
-        {!data.rows.length && <p className="text-[15px] text-ink-soft">Nothing yet. Every review stays here, with the numbers behind it.</p>}
+      <Section label="Before" right={data.rows.length ? `${data.rows.length}` : undefined}>
+        {!data.rows.length && <p className="text-[15px] text-soft">Nothing yet. Every review stays here, with the numbers behind it.</p>}
         <div>
           {data.rows.map((r) => (
             <KV key={r.id} k={SHORT.format(new Date(`${r.week}T12:00`))}>
               {r.suggestion.text}
-              <span className="text-ink-soft"> · {r.answer ? ANSWER_WORDS[r.answer] : 'open'}{r.choice ? `: ${r.choice}` : ''}</span>
+              <span className="text-soft">, {r.answer ? ANSWER_WORDS[r.answer] : 'open'}{r.choice ? `: ${r.choice}` : ''}</span>
             </KV>
           ))}
         </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
-import { Camera, ScanLine, Search, Sparkles } from 'lucide-react';
+import { Camera, Check, MessageSquareText, ScanLine, Search } from 'lucide-react';
 import { BETWEEN, dayStatus, mealNumbers, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
 import { forAmount, portionOf, regram } from '../engine/foods';
 import { PLAN_AHEAD_MIN, PLAN_DAYS, REALLY_KCAL, REALLY_PROTEIN_G } from '../engine/tuning';
@@ -22,7 +22,7 @@ import { logOffer, offerWord, PotLines, PotSheet, type PotChoice } from './PotSh
 import { fmtNum } from '../lib/num';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
-import { Button } from './ui';
+import { Button, List, Tick } from './ui';
 
 /** Everything about one day's food, live. */
 export function useFoodDay(day: string) {
@@ -35,10 +35,10 @@ export function useFoodDay(day: string) {
 
 export const mealName = (anchors: Anchor[], id: string) => (id === BETWEEN ? 'Between meals' : (anchors.find((a) => a.id === id)?.name ?? id));
 
-/** "~650 kcal · 30 g protein", "520 kcal", or "no numbers". The "~" marks an estimate (§6.2). */
+/** "~650 kcal, 30 g protein", "520 kcal", or "no numbers". The "~" marks an estimate (§6.2). */
 export function numbers(n: { kcal?: number; protein?: number; estimate?: boolean }) {
   const parts = [n.kcal !== undefined ? `${fmtNum(n.kcal)} kcal` : '', n.protein !== undefined ? `${fmtNum(n.protein)} g protein` : ''].filter(Boolean);
-  return parts.length ? `${n.estimate ? '~' : ''}${parts.join(' · ')}` : 'no numbers';
+  return parts.length ? `${n.estimate ? '~' : ''}${parts.join(', ')}` : 'no numbers';
 }
 
 const checkReally = async (kcal?: number, protein?: number) =>
@@ -182,11 +182,11 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
     );
 
   return (
-    <Sheet title={`${plan ? 'Plan' : 'Add to'} ${name.toLowerCase()}`} onClose={onClose}>
-      <div className="-mx-[18px] overflow-x-auto px-[18px]">
+    <Sheet title={`${plan ? 'Plan' : meal === BETWEEN ? 'Add' : 'Add to'} ${name.toLowerCase()}`} onClose={onClose}>
+      <div className="no-bar -mx-5 overflow-x-auto px-5">
         <Seg fit options={[...f.anchors.map((a) => ({ value: a.id, label: a.name })), { value: BETWEEN, label: 'Between' }]} value={meal} onChange={setMeal} />
       </div>
-      {day !== dayKey() && <p className="label text-ink-soft">{LONG.format(new Date(`${day}T12:00`))}</p>}
+      {day !== dayKey() && <p className="text-[16px] font-semibold text-soft">{LONG.format(new Date(`${day}T12:00`))}</p>}
       {day === dayKey() && meal !== BETWEEN && (later || planned !== null) && (
         <Seg
           options={[
@@ -198,31 +198,31 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
         />
       )}
       {usual && (
-        <div className="flex items-center gap-3 border-y border-rule py-2">
+        <div className="surface flex items-center gap-3 py-2 pr-2 pl-[18px]">
           <span className="min-w-0 flex-1">
-            <span className="block text-[17px] font-medium">{usual.name}</span>
-            <span className="font-mono text-[13px] text-ink-soft">your usual · {numbers(mealNumbers(usual.items))}</span>
+            <span className="block text-[17px] leading-snug font-bold tracking-[-0.012em]">{usual.name}</span>
+            <span className="block text-[15px] leading-snug text-soft">your usual, {numbers(mealNumbers(usual.items))}</span>
           </span>
-          <Button kind="solid" onClick={async () => (await logUsual(usual, day, usual.items, plan), done(`${usual.name} ${word}.`))}>
+          <Button kind={p === 'numbers' ? 'fill' : 'primary'} className="shrink-0" onClick={async () => (await logUsual(usual, day, usual.items, plan), done(`${usual.name} ${word}.`))}>
             {plan ? 'Plan it' : 'Ate it'}
           </Button>
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
         {!laptop && (
-          <Button kind="outline" onClick={() => setFlow('scan')}>
-            <ScanLine size={18} strokeWidth={1.8} /> Scan
+          <Button kind="fill" onClick={() => setFlow('scan')}>
+            <ScanLine size={21} strokeWidth={2} aria-hidden /> Scan
           </Button>
         )}
-        <Button kind="outline" onClick={() => setFlow('search')}>
-          <Search size={18} strokeWidth={1.8} /> Search
+        <Button kind="fill" onClick={() => setFlow('search')}>
+          <Search size={21} strokeWidth={2} aria-hidden /> Search
         </Button>
-        <Button kind="outline" className={laptop || camera ? '' : 'col-span-2'} onClick={() => setFlow('describe')}>
-          <Sparkles size={18} strokeWidth={1.8} /> Describe
+        <Button kind="fill" className={laptop || camera ? '' : 'col-span-2'} onClick={() => setFlow('describe')}>
+          <MessageSquareText size={21} strokeWidth={2} aria-hidden /> Describe
         </Button>
         {camera && (
-          <Button kind="outline" onClick={() => void photo()}>
-            <Camera size={18} strokeWidth={1.8} /> Photo
+          <Button kind="fill" onClick={() => void photo()}>
+            <Camera size={21} strokeWidth={2} aria-hidden /> Photo
           </Button>
         )}
       </div>
@@ -235,14 +235,14 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
         value={p}
         onChange={setPanel}
       />
-      {p === 'mine' && (
-        <div>
+      {p === 'mine' && (left.length > 0 || saved.length > 0 || !!same?.length) && (
+        <List>
           {left.map((o) => (
-            <div key={o.pot.id} className="flex items-center gap-2 border-b border-rule">
-              <button onClick={() => setPotFor({ open: [o] })} className="min-h-14 min-w-0 flex-1 py-2 text-left active:bg-fill">
+            <div key={o.pot.id} className="flex items-center gap-2">
+              <button onClick={() => setPotFor({ open: [o] })} className="min-h-16 min-w-0 flex-1 py-2.5 text-left active:opacity-60">
                 <PotLines o={o} day={day} />
               </button>
-              <Button kind="solid" className="!min-h-12 shrink-0 !px-3" onClick={() => void logOffer(o, meal, day, plan).then(onClose)}>
+              <Button kind="fill" className="-mr-1.5 shrink-0" onClick={() => void logOffer(o, meal, day, plan).then(onClose)}>
                 {offerWord(o)}
               </Button>
             </div>
@@ -255,32 +255,32 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
                 if (plan) for (const c of copies) await saveEntry({ ...c, planned: true });
                 done(`${o.label.replace('Same as', 'Copied from')}${ahead ? `, ${word}` : ''}.`, () => void Promise.all(copies.map((c) => deleteEntry(c.id))));
               }}
-              className="flex min-h-14 w-full items-center gap-3 border-b border-rule py-2 text-left active:bg-fill"
+              className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60"
             >
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px]">{o.label}</span>
-                <span className="block truncate font-mono text-[13px] text-ink-soft">
-                  {o.entries.map((e) => e.name ?? 'food').join(', ')} · {numbers(totals(o.entries))}
+                <span className="block text-[17px] leading-snug font-bold tracking-[-0.012em]">{o.label}</span>
+                <span className="block truncate text-[15px] text-soft">
+                  {o.entries.map((e) => e.name ?? 'food').join(', ')}, {numbers(totals(o.entries))}
                 </span>
               </span>
-              <span className="label text-[11px]">Copy</span>
+              <span className="text-[15px] font-semibold text-soft">Copy</span>
             </button>
           ))}
           {saved.map((m) => (
-            <button key={m.id} onClick={() => void logMeal(m)} className="flex min-h-14 w-full items-center gap-3 border-b border-rule py-2 text-left active:bg-fill">
+            <button key={m.id} onClick={() => void logMeal(m)} className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60">
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px]">{m.name}</span>
-                <span className="font-mono text-[13px] text-ink-soft">{m.pot ? `pot · your share ${Math.round((m.pot.usualShare ?? 1) * 100)} % · ${numbers(portionOf(mealNumbers(m.items), m.pot.usualShare ?? 1))}` : numbers(mealNumbers(m.items))}</span>
+                <span className="block text-[17px] leading-snug font-bold tracking-[-0.012em]">{m.name}</span>
+                <span className="block text-[15px] leading-snug text-soft">{m.pot ? `pot, your share ${Math.round((m.pot.usualShare ?? 1) * 100)} %, ${numbers(portionOf(mealNumbers(m.items), m.pot.usualShare ?? 1))}` : numbers(mealNumbers(m.items))}</span>
               </span>
-              <span className="label text-[11px]">{plan ? 'Plan' : 'Log'}</span>
+              <span className="text-[15px] font-semibold text-soft">{plan ? 'Plan' : 'Log'}</span>
             </button>
           ))}
-          {!saved.length && !same?.length && !left.length && <p className="text-[15px] text-ink-soft">No saved meals yet. Any logged meal can be saved from its entry, or build one under My meals.</p>}
-        </div>
+        </List>
       )}
+      {p === 'mine' && !saved.length && !same?.length && !left.length && <p className="text-[15px] leading-snug text-soft">No saved meals yet. Any logged meal can be saved from its entry, or build one under My meals.</p>}
       {p === 'rough' && (
-        <div className="space-y-1.5">
-          <p className="text-[14px] text-ink-soft">How big was the plate, and how much protein? Marked as an estimate.</p>
+        <div className="space-y-2.5">
+          <p className="text-[15px] leading-snug text-soft">How big was the plate, and how much protein? Marked as an estimate.</p>
           <RoughGrid
             onPick={async (size, protein) => {
               const g = roughGuess(size, protein);
@@ -294,12 +294,11 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
       {p === 'numbers' && (
         <div className="space-y-2">
           <TextField label="What (optional)" placeholder="Kebab, coffee with milk …" value={n.name} onChange={(nm) => setN({ ...n, name: nm })} />
-          <div className="flex gap-4">
+          <div className="flex gap-2">
             <NumberField stack className="flex-1" label="kcal" decimal={false} value={n.kcal} onChange={(kcal) => setN({ ...n, kcal })} />
             <NumberField stack className="flex-1" label="Protein" unit="g" value={n.protein} onChange={(protein) => setN({ ...n, protein })} />
           </div>
           <Button
-            kind="solid"
             className="w-full"
             disabled={n.kcal === undefined && n.protein === undefined}
             onClick={async () => {
@@ -324,10 +323,10 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
 /** §6.2 the rough guess: plate size by protein, one tap. */
 export function RoughGrid({ onPick }: { onPick: (size: PlateSize, protein: ProteinLevel) => void }) {
   return (
-    <div className="grid grid-cols-[64px_1fr_1fr_1fr] gap-1">
+    <div className="grid grid-cols-[62px_1fr_1fr_1fr] gap-1.5">
       <span />
       {ROUGH_PROTEIN.map((pr) => (
-        <span key={pr.value} className="label text-center text-[10.5px] text-ink-soft">
+        <span key={pr.value} className="self-end text-center text-[15px] leading-tight font-semibold text-soft">
           {pr.label} protein
         </span>
       ))}
@@ -341,13 +340,13 @@ export function RoughGrid({ onPick }: { onPick: (size: PlateSize, protein: Prote
 function RoughRow({ size, onPick }: { size: { value: PlateSize; label: string }; onPick: (p: ProteinLevel) => void }) {
   return (
     <>
-      <span className="label self-center text-[11px]">{size.label}</span>
+      <span className="self-center text-[15px] font-bold">{size.label}</span>
       {ROUGH_PROTEIN.map((pr) => {
         const g = roughGuess(size.value, pr.value);
         return (
-          <button key={pr.value} onClick={() => onPick(pr.value)} className="flex min-h-14 flex-col items-center justify-center border-[1.5px] border-ink font-mono active:bg-fill">
-            <span className="text-[16px] font-medium">~{g.kcal}</span>
-            <span className="text-[11px] text-ink-soft">{g.protein} g</span>
+          <button key={pr.value} onClick={() => onPick(pr.value)} className="flex min-h-15 flex-col items-center justify-center rounded-[24px] bg-card active:opacity-60">
+            <span className="text-[17px] leading-tight font-bold">~{g.kcal}</span>
+            <span className="text-[14px] leading-tight text-soft">{g.protein} g</span>
           </button>
         );
       })}
@@ -371,7 +370,6 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
       {entry.planned && e.day <= today && (
         <Button
           big
-          kind="solid"
           className="w-full"
           onClick={async () => {
             await confirmPlanned({ ...e, planned: true });
@@ -387,7 +385,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
         <>
           <TextField label="What" value={e.name ?? ''} onChange={(name) => setE({ ...e, name })} />
           {e.grams !== undefined && <NumberField label="Amount" unit={food?.unit ?? 'g'} decimal={false} value={e.grams} onChange={regramTo} />}
-          <div className="flex gap-4">
+          <div className="flex gap-2">
             <NumberField stack className="flex-1" label="kcal" decimal={false} value={e.kcal} onChange={(kcal) => setE({ ...e, kcal })} />
             <NumberField stack className="flex-1" label="Protein" unit="g" value={e.protein} onChange={(protein) => setE({ ...e, protein })} />
           </div>
@@ -400,11 +398,11 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
             onChange={(v) => setE({ ...e, estimate: !!v })}
           />
           {(e.carbs !== undefined || e.fat !== undefined) && (
-            <p className="font-mono text-[13.5px] text-ink-soft">
-              {[e.carbs !== undefined && `carbs ${fmtNum(e.carbs, 1)} g`, e.fat !== undefined && `fat ${fmtNum(e.fat, 1)} g`].filter(Boolean).join(' · ')}
+            <p className="text-[15px] text-soft">
+              {[e.carbs !== undefined && `carbs ${fmtNum(e.carbs, 1)} g`, e.fat !== undefined && `fat ${fmtNum(e.fat, 1)} g`].filter(Boolean).join(', ')}
             </p>
           )}
-          {e.items && e.items.length > 1 && <p className="text-[14px] text-ink-soft">{e.items.map((i) => (i.grams ? `${i.name} ${i.grams} g` : i.name)).join(', ')}</p>}
+          {e.items && e.items.length > 1 && <p className="text-[15px] text-soft">{e.items.map((i) => (i.grams ? `${i.name} ${i.grams} g` : i.name)).join(', ')}</p>}
           {entry.photoId && (
             <div className="space-y-1">
               <PhotoView id={entry.photoId} small />
@@ -426,7 +424,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
       {entry.planned && (
         <div className="space-y-2">
           <div className="label">Day</div>
-          <div className="-mx-[18px] overflow-x-auto px-[18px]">
+          <div className="no-bar -mx-5 overflow-x-auto px-5">
             <Seg
               fit
               options={Array.from({ length: PLAN_DAYS + 1 }, (_, i) => addDays(today, i)).map((d) => ({ value: d, label: d === today ? 'Today' : SHORT.format(new Date(`${d}T12:00`)) }))}
@@ -438,13 +436,13 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
       )}
       <div className="space-y-2">
         <div className="label">Meal</div>
-        <div className="-mx-[18px] overflow-x-auto px-[18px]">
+        <div className="no-bar -mx-5 overflow-x-auto px-5">
           <Seg fit options={[...anchors.map((a) => ({ value: a.id, label: a.name })), { value: BETWEEN, label: 'Between' }]} value={e.meal} onChange={(meal) => setE({ ...e, meal })} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button
-          kind="outline"
+          kind="fill"
           onClick={async () => {
             const back = await removeEntry(entry);
             toast('Deleted.', { undo: () => void back() });
@@ -455,7 +453,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
         </Button>
         {entry.kind === 'food' && entry.day <= today && (
           <Button
-            kind="outline"
+            kind="fill"
             onClick={async () => {
               const copy = await addEntry({ ...e, id: undefined, at: undefined, photoId: undefined, pots: await copyLinks(e.pots), day: today, source: 'copy' } as never);
               toast(entry.day === today ? 'Copied.' : 'Copied to today.', { undo: () => void deleteEntry(copy.id) });
@@ -467,7 +465,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
         )}
         {entry.kind === 'food' && !entry.mealId && (
           <Button
-            kind="outline"
+            kind="fill"
             onClick={async () => {
               const m: SavedMeal = { id: newId(), name: e.name?.trim() || 'My meal', items: e.items ?? [{ name: e.name?.trim() || 'My meal', kcal: e.kcal, protein: e.protein }], uses: { [e.meal]: 1 }, lastUsed: Date.now() };
               await saveMeal(m);
@@ -480,7 +478,6 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           </Button>
         )}
         <Button
-          kind="solid"
           className={entry.kind === 'food' && entry.day > today === !!entry.mealId ? '' : 'col-span-2'}
           onClick={async () => {
             if (!(await checkReally(e.kcal, e.protein))) return;
@@ -503,22 +500,38 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
  */
 export function UsualRow({ u, day, main, big }: { u: UsualMeal; day: string; main: boolean; big?: boolean }) {
   const [change, setChange] = useState(false);
+  // On the big card its name is the title already; there "Ate it" has a line to itself.
   return (
-    <div className="space-y-2">
-      <p className="text-[17px] leading-snug">
-        <b className="font-semibold">{u.name}</b>
-        <span className="block font-mono text-[13.5px] text-ink-soft">your usual · {numbers(mealNumbers(u.items))}</span>
-      </p>
-      <div className="flex gap-2">
-        <Button big={big} kind={big ? 'primary' : 'solid'} className="flex-[2]" onClick={async () => (lightTap(), await logUsual(u, day), toast(`${u.name} logged.`, { undo: async () => { const e = (await entriesOn(day)).filter((x) => x.mealId === u.id).pop(); if (e) await deleteEntry(e.id); } }))}>
-          Ate it
+    <div className={big ? '' : 'space-y-3'}>
+      {!big && (
+        <p className="text-[17px] leading-snug">
+          <b>{u.name}</b>
+          <span className="block text-[15px] text-soft">your usual, {numbers(mealNumbers(u.items))}</span>
+        </p>
+      )}
+      <div className={`flex gap-2 ${big ? 'flex-wrap gap-y-3' : ''}`}>
+        <Button
+          kind={big ? 'primary' : 'fill'}
+          className={big ? 'w-full' : 'flex-[1.6]'}
+          onClick={async () => {
+            lightTap();
+            await logUsual(u, day);
+            toast(`${u.name} logged.`, {
+              undo: async () => {
+                const e = (await entriesOn(day)).filter((x) => x.mealId === u.id).pop();
+                if (e) await deleteEntry(e.id);
+              },
+            });
+          }}
+        >
+          <Check size={22} strokeWidth={2.4} aria-hidden /> Ate it
         </Button>
-        <Button big={big} kind="outline" className="flex-1" onClick={() => setChange(true)}>
+        <Button kind={big ? 'quiet' : 'fill'} className="flex-1" onClick={() => setChange(true)}>
           Change
         </Button>
         {main && (
-          <Button big={big} kind="quiet" className="flex-1 !px-1" onClick={() => void mark(day, u.anchor, 'skipped').then(() => toast('Marked as skipped.'))}>
-            Skipped
+          <Button kind={big ? 'quiet' : 'fill'} className="flex-1" onClick={() => void mark(day, u.anchor, 'skipped').then(() => toast('Marked as skipped.'))}>
+            Skip
           </Button>
         )}
       </div>
@@ -533,20 +546,19 @@ function ChangeSheet({ u, day, onClose }: { u: UsualMeal; day: string; onClose: 
   const chosen = items.filter((i) => i.on).map(({ on: _on, ...i }) => i);
   return (
     <Sheet title={`${u.name}, today`} onClose={onClose}>
-      <p className="text-[14px] text-ink-soft">Only today changes. Your usual stays as it is.</p>
-      <div>
+      <p className="text-[15px] text-soft">Only today changes. Your usual stays as it is.</p>
+      <List>
         {items.map((it, k) => (
-          <div key={k} className="flex items-center gap-2 border-b border-rule py-1">
-            <button aria-pressed={it.on} onClick={() => setItems(items.map((x, j) => (j === k ? { ...x, on: !x.on } : x)))} className="flex min-h-12 flex-1 items-center gap-3 text-left text-[16px]">
-              <i className={`h-6 w-6 shrink-0 border-[1.5px] border-ink ${it.on ? 'bg-ink' : ''}`} aria-hidden />
-              <span className={it.on ? '' : 'text-ink-soft line-through'}>{it.name}</span>
+          <div key={k} className="flex items-center gap-2 py-1.5">
+            <button aria-pressed={it.on} onClick={() => setItems(items.map((x, j) => (j === k ? { ...x, on: !x.on } : x)))} className="flex min-h-13 min-w-0 flex-1 items-center gap-3 text-left text-[16px] leading-snug font-semibold active:opacity-60">
+              <Tick on={it.on} />
+              <span className={it.on ? '' : 'text-soft line-through'}>{it.name}</span>
             </button>
-            <NumberField className="w-28" decimal={false} unit="kcal" value={it.kcal} onChange={(kcal) => setItems(items.map((x, j) => (j === k ? { ...x, kcal } : x)))} />
+            <NumberField className="w-32 !px-3.5" decimal={false} unit="kcal" value={it.kcal} onChange={(kcal) => setItems(items.map((x, j) => (j === k ? { ...x, kcal } : x)))} />
           </div>
         ))}
-      </div>
+      </List>
       <Button
-        kind="solid"
         className="w-full"
         disabled={!chosen.length}
         onClick={async () => {
@@ -563,7 +575,7 @@ function ChangeSheet({ u, day, onClose }: { u: UsualMeal; day: string; onClose: 
 }
 
 /** §6.2: the next morning, one card for yesterday's missing main meals: Add, Skipped, Don't know. */
-export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }) {
+export function MissingCard({ day, missing, first }: { day: string; missing: Anchor[]; first: boolean }) {
   const [add, setAdd] = useState<string | null>(null);
   const [fill, setFill] = useState<string | null>(null);
   const mine = useLiveQuery(() => entriesOn(day), [day]);
@@ -576,7 +588,7 @@ export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }
     return (
       <div className="space-y-2">
         <p className="text-[17px] leading-snug">Yesterday’s {a.name.toLowerCase()}: a photo, not filled in yet.</p>
-        <Button kind="solid" className="w-full" onClick={() => setFill(photo.id)}>
+        <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={() => setFill(photo.id)}>
           {photo.fill?.state === 'ready' ? 'Check the list' : 'Fill in'}
         </Button>
         {fill && <FillSheet id={fill} mealName={a.name} onClose={() => setFill(null)} />}
@@ -586,12 +598,12 @@ export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }
     <div className="space-y-2">
       <p className="text-[17px] leading-snug">
         Yesterday’s {missing.map((m) => m.name.toLowerCase()).join(' and ')} {missing.length > 1 ? 'are' : 'is'} missing.
-        {missing.length > 1 && <span className="text-ink-soft"> First: {a.name.toLowerCase()}.</span>}
-        {plans.length > 0 && <span className="block text-ink-soft">Planned: {plans.map((e) => e.name ?? 'a meal').join(', ')}.</span>}
+        {missing.length > 1 && <span className="text-soft"> First: {a.name.toLowerCase()}.</span>}
+        {plans.length > 0 && <span className="block text-soft">Planned: {plans.map((e) => e.name ?? 'a meal').join(', ')}.</span>}
       </p>
       {plans.length > 0 && (
         <Button
-          kind="solid"
+          kind={first ? 'primary' : 'fill'}
           className="w-full"
           onClick={async () => {
             lightTap();
@@ -603,13 +615,13 @@ export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }
         </Button>
       )}
       <div className="flex gap-2">
-        <Button kind={plans.length ? 'outline' : 'solid'} className="flex-1" onClick={() => setAdd(a.id)}>
+        <Button kind={first && !plans.length ? 'primary' : 'fill'} className="flex-1" onClick={() => setAdd(a.id)}>
           {plans.length ? 'Other' : 'Add'}
         </Button>
-        <Button kind="outline" className="flex-1" onClick={() => void mark(day, a.id, 'skipped')}>
+        <Button kind="fill" className="flex-1" onClick={() => void mark(day, a.id, 'skipped')}>
           Skipped
         </Button>
-        <Button kind="outline" className="flex-1 !px-1" onClick={() => void mark(day, a.id, 'unknown')}>
+        <Button kind="fill" className="flex-1 !px-1" onClick={() => void mark(day, a.id, 'unknown')}>
           Don’t know
         </Button>
       </div>

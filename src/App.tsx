@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChartLine, Dumbbell, House, Plus, Utensils, type LucideIcon } from 'lucide-react';
 import { App as CapApp } from '@capacitor/app';
 import { TodayScreen } from './screens/TodayScreen';
 import { TrainScreen } from './screens/TrainScreen';
@@ -11,6 +12,7 @@ import { Toasts } from './components/Toast';
 import { ConfirmHost } from './components/Confirm';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { closeTopSheet } from './components/Sheet';
+import { Fit } from './components/ui';
 import { useLiveQuery } from './lib/live';
 import { startAutoBackup } from './lib/autoBackup';
 import { clearOldImport } from './lib/catalog';
@@ -21,10 +23,11 @@ import { STALE_MS } from './lib/overview';
 import { startWidget } from './lib/widget';
 import { startSync } from './lib/sync';
 import { laptop } from './lib/mode';
+import { PlusSheet } from './components/PlusSheet';
 import { SideNav } from './components/SideNav';
 import { SyncLine } from './components/SyncLine';
 import { SyncScreen } from './screens/SyncScreen';
-import { useSystemTheme } from './lib/theme';
+import { useSystemTheme, useGreenBars } from './lib/theme';
 import { ShoppingScreen } from './screens/ShoppingScreen';
 import { QuickStart } from './screens/QuickStart';
 import { WorkoutScreen } from './screens/WorkoutScreen';
@@ -108,13 +111,44 @@ export interface Nav {
   tab: (t: Tab) => void;
 }
 
-// Words only, like the tabs of a ring binder. The open one gets the orange marker.
-export const TABS: { id: Tab; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'train', label: 'Train' },
-  { id: 'eat', label: 'Eat' },
-  { id: 'progress', label: 'Progress' },
+export const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
+  { id: 'today', label: 'Today', icon: House },
+  { id: 'train', label: 'Train', icon: Dumbbell },
+  { id: 'eat', label: 'Eat', icon: Utensils },
+  { id: 'progress', label: 'Progress', icon: ChartLine },
 ];
+
+/** Before, during and after a workout the whole screen is dark green, also in light mode (§10.6). */
+const GREEN: Page[] = ['start', 'workout', 'end'];
+
+const inTab = (box: HTMLElement) => box.clientWidth - 22;
+
+/** The floating bar at the bottom of the four tabs, with + for everything I can add. */
+function TabBar({ tab, nav, onAdd }: { tab: Tab; nav: Nav; onAdd: () => void }) {
+  const item = ({ id, label, icon: Icon }: (typeof TABS)[number]) => (
+    <button
+      key={id}
+      onClick={() => nav.tab(id)}
+      aria-current={tab === id ? 'page' : undefined}
+      className={`flex h-15 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[13px] leading-tight font-bold ${tab === id ? 'bg-hero text-on-hero' : 'active:bg-fill'}`}
+    >
+      <Icon size={22} strokeWidth={2} aria-hidden />
+      <Fit width={inTab}>{label}</Fit>
+    </button>
+  );
+  return (
+    <nav
+      className="shadow-float fixed inset-x-4 z-30 mx-auto flex h-[72px] max-w-[544px] items-center gap-0.5 rounded-[36px] bg-card p-1.5 wide:hidden"
+      style={{ bottom: 'max(18px, calc(env(safe-area-inset-bottom) + 6px))' }}
+    >
+      {TABS.slice(0, 2).map(item)}
+      <button onClick={onAdd} aria-label="Add something" className="flex h-15 w-15 shrink-0 items-center justify-center rounded-full bg-fill active:brightness-95">
+        <Plus size={26} strokeWidth={2.4} />
+      </button>
+      {TABS.slice(2).map(item)}
+    </nav>
+  );
+}
 
 // Where each screen was scrolled to, so coming back from a page lands in the same spot.
 const scrolls = new Map<string, number>();
@@ -248,6 +282,9 @@ export function App() {
     };
   }, []);
 
+  useGreenBars(!!page && GREEN.includes(page));
+  const [plus, setPlus] = useState(false);
+
   const setupDone = useLiveQuery(() => getMeta('setupDone', false), []);
   if (setupDone === undefined) return null;
   if (!setupDone)
@@ -305,9 +342,10 @@ export function App() {
   else content = <ProgressScreen nav={nav} />;
 
   return (
-    <div className="min-h-full">
-      {laptop && page !== 'workout' && <SideNav tab={page ? undefined : tab} settings={page === 'settings'} nav={nav} />}
+    <div className={`min-h-full ${page === 'workout' ? 'in-workout' : page ? 'no-tabs' : ''}`}>
+      {laptop && page !== 'workout' && <SideNav tab={page ? undefined : tab} settings={page === 'settings'} nav={nav} onAdd={() => setPlus(true)} />}
       <main key={`${viewKey}/${fresh}`} className={page === 'workout' ? 'h-full' : 'wide:pl-(--side)'}>
+        {!page && <SyncLine onlyProblem className="mx-auto max-w-xl px-5 pt-4 wide:hidden" />}
         <ErrorBoundary
           screen={page ?? tab}
           onHome={() => {
@@ -322,25 +360,8 @@ export function App() {
       <ClaudeResume />
       <Toasts />
       <ConfirmHost />
-      {page !== 'workout' && <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-bg wide:hidden">
-        <SyncLine onlyProblem className="mx-auto max-w-xl border-b border-rule px-[18px] py-2" />
-        <div className="mx-auto flex max-w-xl">
-          {TABS.map(({ id, label }) => {
-            const active = tab === id && !page;
-            return (
-              <button
-                key={id}
-                onClick={() => nav.tab(id)}
-                aria-current={active ? 'page' : undefined}
-                className={`label relative flex min-h-16 min-w-0 flex-1 items-center justify-center active:bg-fill ${active ? 'text-ink' : 'text-ink-soft'}`}
-              >
-                {active && <span className="absolute inset-x-[18%] -top-0.5 h-[5px] bg-accent" aria-hidden />}
-                <span className="max-w-full truncate px-0.5">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>}
+      {!page && <TabBar tab={tab} nav={nav} onAdd={() => setPlus(true)} />}
+      {plus && <PlusSheet nav={nav} onClose={() => setPlus(false)} />}
     </div>
   );
 }

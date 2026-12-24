@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The same paper, ink and signal orange as the app (src/index.css). -->
-    <color name="paper">#F4F4F1</color>
-    <color name="ink">#121212</color>
-    <color name="ink_soft">#5C5C57</color>
-    <color name="accent">#FF5B1F</color>
-    <color name="on_accent">#121212</color>
-    <color name="colorPrimary">#121212</color>
-    <color name="colorPrimaryDark">#F4F4F1</color>
-    <color name="colorAccent">#FF5B1F</color>
+    <!-- The same page, card, text and apricot as the app (src/index.css). -->
+    <color name="paper">#EFF3EE</color>
+    <color name="card">#FFFFFF</color>
+    <color name="ink">#14241D</color>
+    <color name="ink_soft">#4F5F58</color>
+    <color name="accent">#FFB184</color>
+    <color name="on_accent">#2B1206</color>
+    <!-- Android's own windows (the date and time pickers): what's chosen is green, as in Rack. -->
+    <color name="colorPrimary">#17392E</color>
+    <color name="colorPrimaryDark">#EFF3EE</color>
+    <color name="colorAccent">#17392E</color>
     <!-- The launcher icon and the start screen keep their colours in dark mode. -->
     <color name="icon_orange">#FF5B1F</color>
     <color name="icon_ink">#121212</color>

@@ -152,12 +152,12 @@ export function phaseNow(phases: Phase[], pauses: Pause[], today: string): Phase
   };
 }
 
-/** "Cut · week 3 of 8", "Maintain · week 5", "Cut · week 9, planned 8". */
+/** "Cut, week 3 of 8", "Maintain, week 5", "Cut, week 9, planned 8". */
 export function phaseText(n: PhaseNow): string {
   const name = PHASE_NAMES[n.phase.type];
-  if (n.weeks === undefined) return `${name} · week ${n.week}`;
-  if (n.over) return `${name} · week ${n.week}, planned ${n.weeks}`;
-  return `${name} · week ${n.week} of ${n.weeks}`;
+  if (n.weeks === undefined) return `${name}, week ${n.week}`;
+  if (n.over) return `${name}, week ${n.week}, planned ${n.weeks}`;
+  return `${name}, week ${n.week} of ${n.weeks}`;
 }
 
 /** What the training rules need (§5.4): Re-entry by week, the others by type. */

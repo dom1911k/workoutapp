@@ -15,7 +15,7 @@ import { DAY_START_HOUR, MEAL_PICK_WINDOW_MIN, WEIGH_IN_UNTIL_HOUR, WIDGET } fro
 export interface WidgetItem {
   /** A meal's id, so a meal answered in a notification is skipped; or "weigh", "train", "note". */
   id: string;
-  /** Small print on top: "Lunch · 13:00". */
+  /** Small print on top: "Lunch, 13:00". */
   label: string;
   title: string;
   detail: string;
@@ -84,7 +84,7 @@ function itemsOn(o: WidgetInput, day: string, today: boolean): WidgetItem[] {
   const plan = planLine({ today: day, days: today && o.restToday ? [] : o.days, time: o.time, next: o.next, trainedToday: today && o.trainedToday });
   const training = plan.training && !(today && (o.trainedToday || o.restToday));
   const session = item({ id: 'train', label: 'Training', title: o.next, button: 'Start', link: 'rack://workout' });
-  if (training && o.time && o.days.length) out.push({ ...session, label: `Next · ${o.time}`, from: Math.max(DAY_FROM, mins(o.time) - WIDGET.sessionBeforeMin), until: Math.min(DAY_UNTIL, mins(o.time) + WIDGET.sessionAfterMin) });
+  if (training && o.time && o.days.length) out.push({ ...session, label: `Next, ${o.time}`, from: Math.max(DAY_FROM, mins(o.time) - WIDGET.sessionBeforeMin), until: Math.min(DAY_UNTIL, mins(o.time) + WIDGET.sessionAfterMin) });
 
   if (o.tracking !== 'off') {
     const sorted = [...o.anchors].sort((a, b) => mins(a.time) - mins(b.time));
@@ -96,7 +96,7 @@ function itemsOn(o: WidgetInput, day: string, today: boolean): WidgetItem[] {
       out.push(
         item({
           id: a.id,
-          label: `Next · ${a.time}`,
+          label: `Next, ${a.time}`,
           title: a.name,
           until: mins(a.time) + MEAL_PICK_WINDOW_MIN + 1,
           ...(planned

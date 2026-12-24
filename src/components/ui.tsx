@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Fragment, useCallback, type ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
 
 /**
- * A page of the log: a line of small print on top (the date, or where you are), a big title,
- * then a heavy rule. The sections below are separated by hairlines, not cards.
+ * A page: the title with what belongs to it (the way back, the day, round buttons), then cards
+ * and white lists on the calm page colour.
  */
 export function Screen({ title, meta, subtitle, onBack, right, children }: {
   title: string;
-  /** Small print above the title, e.g. the date. */
+  /** The second line under the title, e.g. the date or the phase. */
   meta?: ReactNode;
   subtitle?: ReactNode;
   onBack?: () => void;
@@ -15,44 +15,110 @@ export function Screen({ title, meta, subtitle, onBack, right, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="fade-in mx-auto max-w-xl px-[18px] pt-safe pb-28 wide:max-w-2xl wide:pt-6 wide:pb-16">
-      <header className="pt-1">
-        <div className="flex min-h-12 items-center gap-1">
-          {onBack && (
-            <button onClick={onBack} aria-label="Back" className="-ml-3 flex h-12 w-12 shrink-0 items-center justify-center text-ink active:bg-fill">
-              <ChevronLeft size={26} strokeWidth={1.6} />
-            </button>
-          )}
-          <div className="label min-w-0 flex-1 truncate font-medium text-ink-soft">{meta}</div>
+    <div
+      className="fade-in mx-auto max-w-xl px-5 pt-safe wide:max-w-2xl wide:pt-6 wide:!pb-16"
+      style={{ paddingBottom: 'calc(var(--tabs) + 32px + env(safe-area-inset-bottom))' }}
+    >
+      <header>
+        <div className="flex min-h-12 items-center gap-2">
+          {onBack && <BackButton onClick={onBack} />}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[30px] leading-[1.15] tracking-[-0.035em]">{title}</h1>
+            {meta && <div className="text-[15px] leading-snug font-semibold text-soft">{meta}</div>}
+          </div>
           {right}
         </div>
-        <h1 className="text-[44px] leading-none tracking-[-0.035em]">{title}</h1>
-        {subtitle && <p className="mt-2 text-[16px] leading-snug text-ink-soft">{subtitle}</p>}
+        {subtitle && <p className="mt-1.5 text-[16px] leading-snug text-soft">{subtitle}</p>}
       </header>
-      <div className="mt-4 border-t-2 border-ink">{children}</div>
+      <div className="mt-4 space-y-4">{children}</div>
     </div>
   );
 }
 
-/**
- * One ruled section of a page. `n` is the boxed number in front of the label (01, 02…), like on
- * a printed form, used where the sections have an order. `right` is small print at the end of
- * the label line, in normal case because it usually holds a value ("trend 82.7 kg", "09:00").
- */
-export function Section({ n, label, right, children, className = '' }: {
-  n?: string;
+export const BackButton = ({ onClick, label = 'Back' }: { onClick: () => void; label?: string }) => (
+  <button onClick={onClick} aria-label={label} className="-ml-3 flex h-12 w-12 shrink-0 items-center justify-center rounded-full active:bg-fill">
+    <ChevronLeft size={24} strokeWidth={2.2} />
+  </button>
+);
+
+/** A round button with only an icon: 48 dp. */
+export function RoundButton({ icon: Icon, label, onClick, className = '', disabled }: { icon: LucideIcon; label: string; onClick?: () => void; className?: string; disabled?: boolean }) {
+  return (
+    <button onClick={onClick} aria-label={label} disabled={disabled} className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-fill text-ink active:brightness-95 disabled:opacity-35 ${className}`}>
+      <Icon size={22} strokeWidth={2} />
+    </button>
+  );
+}
+
+/** The heading over a card or list, with an optional short value at the end of the line. */
+export function Heading({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 px-1">
+      <h2 className="min-w-0 text-[17px] tracking-[-0.015em]">{children}</h2>
+      {right && <span className="shrink-0 text-right text-[15px] text-soft">{right}</span>}
+    </div>
+  );
+}
+
+/** A part of a page: its heading, then a white card. `bare` leaves out the card (tiles, loose buttons). */
+export function Section({ label, right, children, className = '', bare }: {
   label?: ReactNode;
   right?: ReactNode;
   children?: ReactNode;
   className?: string;
+  bare?: boolean;
 }) {
   return (
-    <section className={`space-y-3 border-b border-rule pt-4 pb-[18px] last:border-b-0 ${className}`}>
-      {label && (
-        <div className="label flex items-baseline gap-2.5">
-          {n && <span className="self-center bg-ink px-[5px] pt-0.5 pb-px tracking-[0.04em] text-bg">{n}</span>}
-          <span className="min-w-0 flex-1">{label}</span>
-          {right && <span className="text-[13px] font-medium tracking-normal text-ink-soft normal-case">{right}</span>}
+    <section className="space-y-2.5">
+      {label && <Heading right={right}>{label}</Heading>}
+      <div className={`${bare ? '' : 'surface px-[18px] py-4'} space-y-3 ${className}`}>{children}</div>
+    </section>
+  );
+}
+
+/** One line that never leaves its shape: with a large system font it's drawn smaller, to fit `width` px. */
+export function Fit({ width, children }: { width: (box: HTMLElement) => number; children: ReactNode }) {
+  const ref = useCallback(
+    (el: HTMLSpanElement | null) => {
+      if (!el) return;
+      const o = new ResizeObserver(() => {
+        const k = width(el.parentElement!) / el.offsetWidth;
+        el.style.transform = k < 1 ? `scale(${k})` : '';
+      });
+      o.observe(el);
+      o.observe(el.parentElement!);
+      return () => o.disconnect();
+    },
+    [width],
+  );
+  return (
+    <span ref={ref} className="inline-block whitespace-nowrap">
+      {children}
+    </span>
+  );
+}
+
+/** A name as text, with "stir-fry" and "pull-up" kept on one line. */
+export function Name({ children }: { children: string }) {
+  return children.split(' ').map((w, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      {w.includes('-') ? <span className="whitespace-nowrap">{w}</span> : w}
+    </Fragment>
+  ));
+}
+
+/** The big green card: what to do now. One per screen, with the one apricot button on it. */
+export function Hero({ title, sub, art, children, className = '' }: { title?: ReactNode; sub?: ReactNode; art?: ReactNode; children?: ReactNode; className?: string }) {
+  return (
+    <section className={`on-hero rise space-y-[18px] rounded-[34px] px-5 pt-6 pb-5 ${className}`}>
+      {(title || art) && (
+        <div className={`flex items-center gap-3 ${art ? 'min-h-[104px]' : ''}`}>
+          <div className="min-w-0 flex-1 space-y-[7px]">
+            {title && <h2 className="text-[27px] leading-[1.17] tracking-[-0.035em]">{typeof title === 'string' ? <Name>{title}</Name> : title}</h2>}
+            {sub && <div className="text-[16px] leading-snug text-soft">{sub}</div>}
+          </div>
+          {art}
         </div>
       )}
       {children}
@@ -60,76 +126,106 @@ export function Section({ n, label, right, children, className = '' }: {
   );
 }
 
-/** A filled box inside a section: a question, a hint, raw text. `warn` for things to look at. */
-export function Box({ children, warn, className = '' }: { children: ReactNode; warn?: boolean; className?: string }) {
-  return <div className={`p-3 text-[15px] leading-relaxed ${warn ? 'bg-warn-soft' : 'bg-fill'} ${className}`}>{children}</div>;
+/** A white list; its rows are separated by hairlines. */
+export function List({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`surface rows overflow-hidden px-4 ${className}`}>{children}</div>;
 }
 
-/** A line of the log: small-print key on the left, the value on the right of it. */
-export function KV({ k, children, center }: { k: ReactNode; children: ReactNode; center?: boolean }) {
+/** The round spot with an icon in front of a row. */
+export const Spot = ({ icon: Icon }: { icon: LucideIcon }) => (
+  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fill" aria-hidden>
+    <Icon size={22} strokeWidth={2} />
+  </span>
+);
+
+/** A filled box inside a card: a question, a hint, raw text. `warn` for things to look at. */
+export function Box({ children, warn, className = '' }: { children: ReactNode; warn?: boolean; className?: string }) {
   return (
-    <div className={`flex gap-3 border-t border-rule py-2 text-[15px] leading-snug first:border-t-0 ${center ? 'items-center' : ''}`}>
-      <span className={`label w-24 shrink-0 text-[11px] text-ink-soft ${center ? '' : 'pt-0.5'}`}>{k}</span>
-      <span className="min-w-0 flex-1">{children}</span>
+    <div className={`rounded-[24px] px-[18px] py-3.5 text-[15px] leading-relaxed ${warn ? 'bg-warn font-semibold text-on-warn' : 'bg-fill'}`}>
+      <div className={`in-box ${className}`}>{children}</div>
     </div>
   );
 }
 
-type Kind = 'primary' | 'solid' | 'outline' | 'quiet';
+/** A line of facts: what it is on the left, the value on the right of it. */
+export function KV({ k, children, center }: { k: ReactNode; children: ReactNode; center?: boolean }) {
+  return (
+    <div className={`flex gap-3 border-t border-line py-2.5 text-[16px] leading-snug first:border-t-0 ${center ? 'items-center' : ''}`}>
+      <span className="w-24 shrink-0 text-[15px] text-soft">{k}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">{children}</span>
+    </div>
+  );
+}
+
+type Kind = 'primary' | 'fill' | 'quiet';
 
 /**
- * Square buttons with typewriter labels. 52 dp tall by default; `big` makes them 60 dp for the
- * workout screen and main actions. Primary is the orange fill with black text: only for the one
- * next thing on a screen. Other confirmations are `solid` (ink fill), the rest `outline`.
+ * Fully round buttons. Primary is apricot, 60 dp, and only for the one next thing on a screen or
+ * sheet. Every other one is `fill`, and `quiet` is only text.
  */
-export function Button({ children, onClick, kind = 'primary', big, disabled, className = '' }: {
+export function Button({ children, onClick, kind = 'primary', big, disabled, pressed, className = '' }: {
   children: ReactNode;
   onClick?: () => void;
   kind?: Kind;
   big?: boolean;
   disabled?: boolean;
+  /** For a button that stays on or off. */
+  pressed?: boolean;
   className?: string;
 }) {
   const styles = {
-    primary: 'border-accent bg-accent text-on-accent active:brightness-95',
-    solid: 'border-ink bg-ink text-bg active:opacity-85',
-    outline: 'border-ink text-ink active:bg-fill',
-    quiet: 'border-transparent text-ink underline decoration-[1.5px] underline-offset-[5px] active:bg-fill',
+    primary: 'bg-accent text-on-accent active:brightness-95',
+    fill: 'bg-fill text-ink active:brightness-95',
+    quiet: 'font-semibold text-ink active:bg-fill',
   }[kind];
+  const size = big || kind === 'primary' ? 'min-h-15 px-6 text-[18px]' : kind === 'quiet' ? 'min-h-12 px-4 text-[16px] in-[.on-hero]:min-h-14' : 'min-h-13 px-[18px] text-[16px] in-[.on-hero]:min-h-14';
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-2 border-[1.5px] px-4 font-mono font-semibold tracking-[0.07em] uppercase disabled:opacity-35 ${
-        big ? 'min-h-15 text-[14.5px]' : 'min-h-13 text-[13px]'
-      } ${styles} ${className}`}
+      aria-pressed={pressed}
+      className={`inline-flex items-center justify-center gap-2 rounded-[30px] py-1.5 text-center leading-tight font-bold tracking-[-0.01em] disabled:opacity-35 ${size} ${styles} ${className}`}
     >
       {children}
     </button>
   );
 }
 
-/**
- * A big typewriter number with the point, comma or colon pulled in, so "82.4" and "2:14" read
- * as one number instead of three evenly spaced characters.
- */
-export function Num({ children, className = '' }: { children: string; className?: string }) {
+/** A tick in a round spot: filled with a check mark when it's on. */
+export const Tick = ({ on, className = 'h-7 w-7' }: { on: boolean; className?: string }) => (
+  <span className={`flex shrink-0 items-center justify-center rounded-full ${on ? 'bg-pick text-on-pick' : 'bg-fill shadow-[inset_0_0_0_2px_var(--color-dot)]'} ${className}`} aria-hidden>
+    {on && <Check size={16} strokeWidth={3} />}
+  </span>
+);
+
+/** One of several answers, as a pill: dark when chosen. */
+export function Choice({ on, onClick, children, className = '' }: { on: boolean; onClick: () => void; children: ReactNode; className?: string }) {
   return (
-    <span className={`font-mono ${className}`}>
-      {children.split(/([.,:])/).map((part, i) => (i % 2 ? <span key={i} className="-mx-[0.1em]">{part}</span> : part))}
-    </span>
+    <button aria-pressed={on} onClick={onClick} className={`min-h-12 rounded-[28px] px-4 py-1 text-[16px] leading-tight font-semibold in-[.on-hero]:min-h-14 ${on ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'} ${className}`}>
+      {children}
+    </button>
   );
 }
 
-/** A full-width ruled row that opens a page. */
+/** A row of a list that opens a page. */
 export function RowButton({ title, detail, onClick }: { title: string; detail?: ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 border-b border-rule py-3 text-left active:bg-fill">
+    <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60">
       <span className="min-w-0 flex-1">
-        <span className="block text-[18px] font-medium tracking-[-0.01em]">{title}</span>
-        {detail && <span className="block text-[14px] text-ink-soft">{detail}</span>}
+        <span className="block text-[17px] leading-snug font-bold tracking-[-0.012em]">{title}</span>
+        {detail && <span className="block text-[15px] leading-snug text-soft">{detail}</span>}
       </span>
-      <ChevronRight size={22} strokeWidth={1.6} className="text-ink-soft" />
+      <ChevronRight size={20} strokeWidth={2} className="shrink-0 text-soft" />
+    </button>
+  );
+}
+
+/** A tile that opens a page: an icon and a name, two next to each other. */
+export function Tile({ icon: Icon, children, onClick }: { icon: LucideIcon; children: ReactNode; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex min-h-14 items-center gap-[11px] rounded-[28px] bg-card px-4 text-left text-[16px] leading-tight font-bold tracking-[-0.012em] active:brightness-95">
+      <Icon size={21} strokeWidth={2} className="shrink-0" aria-hidden />
+      {children}
     </button>
   );
 }
@@ -141,21 +237,19 @@ export function RowButton({ title, detail, onClick }: { title: string; detail?: 
 export function Empty({ label, title, children, action }: { label: string; title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <Section label={label}>
-      <h2 className="text-[24px] leading-tight">{title}</h2>
-      <div className="space-y-2 text-[16px] leading-relaxed text-ink-soft">{children}</div>
+      <h2 className="text-[23px] leading-tight">{title}</h2>
+      <div className="space-y-2 text-[16px] leading-relaxed text-soft">{children}</div>
       {action}
     </Section>
   );
 }
 
-/** While the database loads: quiet ruled blocks instead of a blank page or a spinner. */
+/** While the database loads: quiet blocks instead of a blank page or a spinner. */
 export function Skeleton({ blocks = ['h-28', 'h-20', 'h-36'] }: { blocks?: string[] }) {
   return (
-    <div aria-hidden>
+    <div aria-hidden className="space-y-4">
       {blocks.map((h, i) => (
-        <div key={i} className="border-b border-rule py-4">
-          <div className={`skeleton bg-fill ${h}`} />
-        </div>
+        <div key={i} className={`skeleton rounded-[30px] bg-fill ${h}`} />
       ))}
     </div>
   );

@@ -139,7 +139,7 @@ describe('§11 the summary for Claude', () => {
     const t = await summaryNow('2027-02-22');
     expect(t.split('\n')[0]).toBe(SUMMARY_ASK(4));
     expect(t).toContain('25 Jan to 21 Feb 2027');
-    expect(t).toContain('Phase: Cut · week 5 of 8');
+    expect(t).toContain('Phase: Cut, week 5 of 8');
     expect(t).toContain('Week of 1 Feb: 1 session');
     expect(t).toContain('Week of 15 Feb: ');
     // A Monday alone isn't a week yet.

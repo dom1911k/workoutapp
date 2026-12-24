@@ -1,56 +1,117 @@
 @import 'tailwindcss';
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/ibm-plex-mono/latin-400.css';
-@import '@fontsource/ibm-plex-mono/latin-500.css';
-@import '@fontsource/ibm-plex-mono/latin-600.css';
+@import '@fontsource/manrope/latin-500.css';
+@import '@fontsource/manrope/latin-600.css';
+@import '@fontsource/manrope/latin-700.css';
+@import '@fontsource/manrope/latin-800.css';
 
 /*
- * Rack's look, "Logbook": a printed training log. Black on off-white (white on near-black at
- * night), ruled lines instead of cards, numbers in a typewriter font, and one loud colour:
- * signal orange, used as a fill with black text on it, never as text on the background.
- * The same names hold in dark mode (html.dark), so every screen follows without its own rules.
+ * Rack's look, "One thing now" (chosen on 24 December 2026, docs/redesign.html): a calm page, one
+ * dark green card with the thing to do now, white lists, round controls and one loud colour.
+ * Apricot is only for the one next action on a screen, for progress inside a workout and for
+ * planned food on a bar. Everything else is a filled shape or plain text.
+ *
+ * On the green (the big card, the workout screens) the same names get their own values
+ * (.on-hero below), so a button or a list looks right there without rules of its own.
  *
  * Meaning is never carried by colour alone: every coloured state also has a word or a mark.
  * There is no red for food or weight anywhere. `danger` is only for deleting things and for
  * the pain rules that say "stop".
  */
 @theme {
-  --color-bg: #f4f4f1;
-  /* Filled areas: tracks, notices, the inside of a sheet's preview. */
-  --color-fill: #e8e8e3;
-  /* Hairlines between sections. Strong rules use ink. */
-  --color-rule: #d3d3cc;
-  --color-ink: #121212;
-  --color-ink-soft: #5c5c57;
-  --color-ink-faint: #6c6c66;
-  --color-accent: #ff5b1f;
-  --color-on-accent: #121212;
-  /* "Have a look": safety bars, a hint. Never alarming. */
-  --color-warn: #8a5a00;
-  --color-warn-soft: #f1e6cf;
+  --color-bg: #eff3ee;
+  /* Lists, tiles, the tab bar. */
+  --color-card: #ffffff;
+  /* Round buttons, fields, tracks, notices. */
+  --color-fill: #e0e8df;
+  /* Hairlines inside lists. */
+  --color-line: #dde5dc;
+  --color-ink: #14241d;
+  --color-soft: #4f5f58;
+  /* What's chosen (a pill in a row, a switch that's on) and firm buttons that aren't the next thing. */
+  --color-pick: #17392e;
+  --color-on-pick: #f2f7f1;
+  /* The part of a bar or line that's done: eaten, trained, the trend. */
+  --color-bar: #17392e;
+  --color-dot: #9db2a5;
+  --color-hero: #17392e;
+  --color-on-hero: #f2f7f1;
+  --color-hero-soft: #bacfc4;
+  --color-hero-fill: #28503f;
+  --color-hero-line: #2f5a48;
+  --color-accent: #ffb184;
+  --color-on-accent: #2b1206;
+  /* "Have a look": safety bars, a hint. Never alarming. The same in both modes. */
+  --color-warn: #f5d98e;
+  --color-on-warn: #3a2a00;
   --color-danger: #a8361d;
+  /* The undo note. */
+  --color-note: #14241d;
   /* Fixed in both modes: dim overlays behind sheets. */
-  --color-scrim: #000000;
+  --color-scrim: #08140f;
 
-  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'Roboto Mono', monospace;
+  --font-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 html.dark {
-  --color-bg: #0e0e0d;
-  --color-fill: #1b1b1a;
-  --color-rule: #2e2e2c;
-  --color-ink: #ecece8;
-  --color-ink-soft: #a6a69f;
-  --color-ink-faint: #8c8c85;
-  --color-accent: #ff6a2e;
-  --color-on-accent: #0e0e0d;
-  --color-warn: #e8b04a;
-  --color-warn-soft: #2e2617;
-  --color-danger: #f08a6e;
+  --color-bg: #0d1713;
+  --color-card: #16241d;
+  --color-fill: #22352c;
+  --color-line: #24372d;
+  --color-ink: #eef4ed;
+  --color-soft: #a5b6ac;
+  --color-pick: #eef4ed;
+  --color-on-pick: #17392e;
+  --color-bar: #8fc3a6;
+  --color-dot: #6f877b;
+  --color-hero: #1e4536;
+  --color-on-hero: #f2f7f1;
+  --color-hero-soft: #c2d6cb;
+  --color-hero-fill: #2c5a48;
+  --color-hero-line: #356653;
+  --color-danger: #f29a82;
+  --color-note: #294137;
   color-scheme: dark;
+}
+
+/* The big card and the workout screens: the same names, seen on dark green. */
+.on-hero {
+  --color-bg: var(--color-hero);
+  --color-card: var(--color-hero-fill);
+  --color-fill: var(--color-hero-fill);
+  --color-line: var(--color-hero-line);
+  --color-ink: var(--color-on-hero);
+  --color-soft: var(--color-hero-soft);
+  --color-pick: var(--color-on-hero);
+  --color-on-pick: #17392e;
+  --color-bar: var(--color-accent);
+  --color-danger: #ffc2ae;
+  background-color: var(--color-hero);
+  color: var(--color-on-hero);
+  color-scheme: dark;
+}
+
+/* A white list or panel. On the green it's the lighter green, and what's filled inside goes dark again. */
+.surface {
+  background-color: var(--color-card);
+  border-radius: 30px;
+}
+.on-hero .surface {
+  --color-fill: var(--color-hero);
+}
+
+/* A filled box: buttons inside it stand out again. */
+.in-box {
+  --color-fill: var(--color-card);
+}
+.on-hero .in-box {
+  --color-fill: var(--color-hero);
+}
+.on-hero .surface .in-box {
+  --color-fill: var(--color-hero-fill);
+}
+/* Rows of pills that scroll sideways: no scroll bar under them. */
+.no-bar {
+  scrollbar-width: none;
 }
 
 /* The laptop's version (lib/mode.ts) in a window wide enough for the menu at the side. */
@@ -78,13 +139,28 @@ html.dark {
 }
 
 :root {
-  /* The tab bar at the bottom; what floats above it is placed with this. */
-  --tabs: 66px;
+  /* The room the floating tab bar takes at the bottom; what sits above it is placed with this. */
+  --tabs: 90px;
+  /* Where the undo note floats: just above the tab bar. */
+  --note: 100px;
   --side: 0px;
+}
+/* Pages with a back arrow have no tab bar. */
+.no-tabs {
+  --tabs: 0px;
+  --note: 112px;
+}
+/* In a workout the note stays above Pain, Swap, Note, More and Done. */
+.in-workout {
+  --tabs: 0px;
+  --note: 192px;
+  --side: 0px;
+  --color-note: #0b1511;
 }
 @media (min-width: 900px) {
   html.laptop {
     --tabs: 0px;
+    --note: 28px;
     --side: 208px;
   }
 }
@@ -95,6 +171,16 @@ body,
   height: 100%;
 }
 
+/* The undo note: above the tab bar or the buttons of a workout, never over them. While a sheet is
+   open it goes to the top, because the sheet's own buttons are at the bottom. */
+.note {
+  bottom: calc(var(--note) + env(safe-area-inset-bottom));
+}
+html:has([aria-modal='true']) .note {
+  top: calc(env(safe-area-inset-top) + 12px);
+  bottom: auto;
+}
+
 /* A mouse instead of a thumb: say what can be clicked. */
 html.laptop button:not(:disabled) {
   cursor: pointer;
@@ -102,6 +188,11 @@ html.laptop button:not(:disabled) {
 @media (hover: hover) {
   html.laptop button:not(:disabled):hover {
     background-image: linear-gradient(rgb(128 128 120 / 0.14) 0 0);
+  }
+  /* A row in a list or a line of text has no shape of its own to colour. */
+  html.laptop button[class*='active:opacity']:not(:disabled):hover {
+    background-image: none;
+    opacity: 0.7;
   }
 }
 html.laptop button:focus-visible {
@@ -120,29 +211,79 @@ body {
   overscroll-behavior: none;
   @apply bg-bg text-ink antialiased;
   font-family: var(--font-sans);
-  font-weight: 400;
+  font-weight: 500;
+  /* Numbers that change (weights, reps, timers) keep their width. */
+  font-variant-numeric: tabular-nums;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-sans);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-/* The log's small print: section labels, units, tabs and buttons. */
+b {
+  font-weight: 700;
+}
+
+/* A small heading: over a field, a row of choices, a group inside a list. */
 .label {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
 }
 
-/* Numbers that change (weights, reps, timers) keep their width. */
-.tabular {
-  font-variant-numeric: tabular-nums;
+/* Something to type in or pick from: a filled, round shape. A ring shows where I'm typing. */
+.field {
+  background-color: var(--color-fill);
+  border-radius: 24px;
+}
+.field:focus-within {
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+/* A row of a list: a hairline above each one but the first. */
+.rows > * + * {
+  border-top: 1px solid var(--color-line);
+}
+
+/* In a workout everything can be hit at 56 dp, also the buttons that look 48 dp high. */
+.tap {
+  position: relative;
+}
+.tap::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+/* What scrolls behind a fixed button fades out, so it's clear there's more. */
+.fade-end {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+
+.shadow-float {
+  box-shadow: 0 10px 30px rgb(10 30 22 / 0.16);
+}
+html.dark .shadow-float {
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+}
+
+/* A new card rises a little and fades in. */
+.rise {
+  animation: rise 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .fade-in {
@@ -158,10 +299,14 @@ h3 {
 }
 
 .pt-safe {
-  padding-top: max(env(safe-area-inset-top), 12px);
+  padding-top: calc(max(env(safe-area-inset-top), 8px) + 8px);
 }
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+/* Under a main button at the bottom: 20 px, or the phone's gesture bar plus a little. */
+.pb-main {
+  padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 6px));
 }
 
 /* Loading blocks: invisible for the first 150 ms, then a slow breath. */
@@ -189,12 +334,8 @@ h3 {
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton,
-  .fade-in {
+  .fade-in,
+  .rise {
     animation: none;
   }
-}
-
-/* Planned food on the day's bar: diagonal ink lines, so it reads as "not eaten yet" without colour. */
-.hatch {
-  background-image: repeating-linear-gradient(135deg, var(--color-ink) 0 1.5px, transparent 1.5px 5px);
 }

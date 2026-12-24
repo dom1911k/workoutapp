@@ -14,7 +14,7 @@
     "taps": "ONLY=taps SCALE=1 node scripts/screens.mjs",
     "synccheck": "node scripts/sync-check.mjs",
     "fourweeks": "node scripts/four-weeks.mjs",
-    "mockups": "node scripts/mockups.mjs",
+    "donecheck": "node scripts/done-check.mjs",
     "simulation": "SIMULATION_TABLE=docs/simulation.md vitest run src/engine/simulate.test.ts"
   },
   "dependencies": {
@@ -22,8 +22,7 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.3",
     "@capacitor/haptics": "^8.0.2",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/manrope": "^5.3.2",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.61.0",

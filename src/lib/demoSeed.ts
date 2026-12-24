@@ -15,7 +15,7 @@ import { dayTargets } from '../engine/targets';
 import { addDays } from './day';
 import { bodyNow } from './targets';
 import { current, finishSession, logSet, planSession, setsOf, startSession, type SessionRow } from './session';
-import { defaultSettings, saveGym, saveProfile, saveSettings } from './training';
+import { allExercises, defaultSettings, saveGym, saveProfile, saveSettings, saveSetupNote } from './training';
 import { allPhases, changePhase, endPause, planOf, startPause, startPhases } from './phases';
 import { ensureGoals } from './goals';
 import { targetsFor as phaseTargets } from './targets';
@@ -115,6 +115,10 @@ export const today = () => dayKey();
 export const queue = (id = 'upper-lower') => programme(id).sessions.map((s) => s.id);
 export async function openSession(templateId: string) {
   return startSession(await planSession(template(templateId)!, 'full'));
+}
+/** The same set-up note on every exercise, or none (scripts/done-check.mjs). */
+export async function notes(text: string) {
+  for (const e of await allExercises()) await saveSetupNote(e.id, text);
 }
 
 // ---- Stage 2: scanned packs, targets ----

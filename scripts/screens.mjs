@@ -1,15 +1,18 @@
 // Screenshots at Pixel 9 size (412 × 915), light and dark, with made-up data: every screen of the
-// app plus each mock-up. Written to .cache/screens/ (never committed). Run: npm run screens
+// app. Written to .cache/screens/ (never committed). Run: npm run screens
+// FONT=1.3 takes them with Android's large system font (into .cache/screens-1.3).
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { largeFont } from './large-font.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const out = `${root}.cache/screens`;
+const FONT = Number(process.env.FONT ?? 1);
+const out = `${root}.cache/screens${FONT === 1 ? '' : `-${FONT}`}`;
 mkdirSync(out, { recursive: true });
 
 const server = await createServer({ root, logLevel: 'error', server: { port: 5199, strictPort: false } });
@@ -32,8 +35,27 @@ const CLAUDE_PHOTO = fence({ items: [item('beef bulgogi', 'Rindfleisch', 'cooked
 const CLAUDE_LABEL = fence({ readable: true, name: 'Rice crackers, soy sauce', unit: 'g', kcal: 382, protein: 6.8, carbs: 84.1, fat: 1.9, pack_g: 120, basis: 'per pack of 120 g, converted', note: 'The pack weight is from the front of the pack.' });
 const order = [];
 
+/** Screens with more than one apricot button: the look allows one, the next thing to do (§10.6). */
+const loud = new Map();
+async function check(page, name) {
+  if (FONT !== 1) await largeFont(page, FONT);
+  const { apricot, wide } = await page.evaluate(() => {
+    const top = [...document.querySelectorAll('[role=dialog]')].pop() ?? document.body;
+    const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color:var(--color-accent)' }));
+    const rgb = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      apricot: [...top.querySelectorAll('button')].filter((b) => seen(b) && getComputedStyle(b).backgroundColor === rgb).map((b) => b.innerText.replace(/\s+/g, ' ')),
+      wide: document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  if (apricot.length > 1) loud.set(name, `${apricot.length} apricot buttons: ${apricot.join(' / ')}`);
+  if (wide > 0) loud.set(`${name} (width)`, `${wide} px wider than the screen`);
+}
 async function shots(page, name, scheme, max = 4) {
   await page.waitForTimeout(450);
+  await check(page, name);
   // Long screens: one shot per screenful, as you'd see them while scrolling.
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const n = Math.min(max, 1 + Math.max(0, Math.ceil((height - 915) / 760)));
@@ -45,6 +67,12 @@ async function shots(page, name, scheme, max = 4) {
   await page.evaluate(() => window.scrollTo(0, 0));
   if (!order.includes(name)) order.push(name);
 }
+/** The + of the tab bar (on the laptop: "Add" in the menu), then Food: the sheet for this time of day. */
+const addFood = async (page) => {
+  await page.getByRole('navigation').getByRole('button', { name: /^Add( something)?$/ }).click();
+  await page.getByRole('button', { name: 'Food', exact: true }).click();
+  await page.waitForTimeout(300);
+};
 const tap = async (page, name, role = 'button') => {
   await page.getByRole(role, { name, exact: false }).first().click();
   await page.waitForTimeout(300);
@@ -126,543 +154,568 @@ const closeSheets = async (page) => {
 };
 
 try {
-  for (const scheme of ONLY && ONLY !== '1' ? [] : ['light', 'dark']) {
-    // Quick start, on a fresh phone.
-    {
-      const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
-      await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
-      const page = await ctx.newPage();
+  await Promise.all(
+    (ONLY && ONLY !== '1' ? [] : ['light', 'dark']).map(async (scheme) => {
+      // Quick start, on a fresh phone.
+      {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
       page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-      await page.clock.setFixedTime(at('2026-12-02', '07:30'));
-      await page.goto(url);
-      await page.waitForSelector('h1');
-      await shots(page, 'quick-start-welcome', scheme);
-      await tap(page, 'Start fresh');
-      await shots(page, 'quick-start-you', scheme, 1);
-      await tap(page, 'Next');
-      await shots(page, 'quick-start-gym', scheme);
-      await tap(page, 'Next');
-      await shots(page, 'quick-start-training', scheme, 2);
-      await tap(page, 'Next');
-      await tap(page, 'Yes');
-      await page.getByRole('button', { name: 'Shoulder' }).click();
-      await shots(page, 'quick-start-pain', scheme, 2);
-      await ctx.close();
-    }
+        await page.clock.setFixedTime(at('2026-12-02', '07:30'));
+        await page.goto(url);
+        await page.waitForSelector('h1');
+        await shots(page, 'quick-start-welcome', scheme);
+        await tap(page, 'Start fresh');
+        await shots(page, 'quick-start-you', scheme, 1);
+        await tap(page, 'Next');
+        await shots(page, 'quick-start-gym', scheme);
+        await tap(page, 'Next');
+        await shots(page, 'quick-start-training', scheme, 2);
+        await tap(page, 'Next');
+        await tap(page, 'Yes');
+        await page.getByRole('button', { name: 'Shoulder' }).click();
+        await shots(page, 'quick-start-pain', scheme, 2);
+        await ctx.close();
+      }
 
-    // Three days well under: the too-little card. And Food data before the database is imported.
-    {
+      // Three days well under: the too-little card. And Food data before the database is imported.
+      {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+        await page.clock.setFixedTime(at('2026-12-13', '07:30'));
+        await page.goto(url);
+        await page.waitForFunction(() => window.rackDemo);
+        await page.evaluate(() => window.rackDemo.setup('2026-12-02'));
+        for (const [d, kg] of WEIGHTS) await page.evaluate(([d, kg]) => window.rackDemo.weigh(d, kg), [d, kg]);
+        for (const d of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']) await page.evaluate((d) => window.rackDemo.food(d, { lunch: 'skipped', dinner: true }), d);
+        await page.evaluate(() => window.rackDemo.eatSetup('2026-12-13', '2026-12-16'));
+        await page.clock.setFixedTime(at('2026-12-17', '12:10'));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await shots(page, 'today-too-little', scheme, 1);
+        await ctx.close();
+      }
+
       const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
       await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
       const page = await ctx.newPage();
       page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-      await page.clock.setFixedTime(at('2026-12-13', '07:30'));
+      await seed(page);
+
+      // Thursday morning: yesterday's dinner is missing, weigh-in, usual breakfast.
+      await page.clock.setFixedTime(at('2026-12-17', '07:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-morning', scheme, 2);
+      // Stage 3: the suggested plan after the Re-entry is shown once; "Looks good" puts it away.
+      if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
+      await page.getByRole('button', { name: 'More weight' }).click();
+      await page.getByRole('button', { name: 'Less weight' }).click();
+      await page.getByRole('button', { name: 'Less weight' }).click();
+      await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+      await page.waitForTimeout(300);
+      await tap(page, 'Ate it');
+      if (await page.getByRole('button', { name: 'Skipped', exact: true }).count()) await tap(page, 'Skipped');
+      await page.waitForTimeout(4500);
+
+      // Lunchtime: lunch with its target and a scan button; tonight's dinner planned at noon.
+      await page.clock.setFixedTime(at('2026-12-17', '12:40'));
+      await page.evaluate(() => window.rackDemo.plan('2026-12-17', 'dinner', 'Korean beef and rice'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-midday', scheme, 1);
+      await tap(page, 'Eat');
+      await shots(page, 'eat-midday', scheme, 2);
+      // Search: rice raw and cooked, side by side.
+      await addFood(page);
+      await tap(page, 'Search');
+      await page.getByPlaceholder('Reis, Skyr').fill('Reis');
+      await shots(page, 'eat-search', scheme, 1);
+      await page.getByRole('button', { name: /Reis poliert, roh/ }).first().click();
+      await page.waitForTimeout(300);
+      await page.locator('[role=dialog] input').last().fill('90');
+      await shots(page, 'eat-amount', scheme, 1);
+      await closeSheets(page);
+      // A pack scanned before: last time's amount first.
+      await addFood(page);
+      await tap(page, /^Scan$/);
+      await shots(page, 'eat-scan', scheme, 1);
+      await closeSheets(page);
+      // A barcode Open Food Facts doesn't know: read the label next.
+      await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
+      await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
+      await addFood(page);
+      await tap(page, /^Scan$/);
+      await shots(page, 'eat-label', scheme, 1);
+      await closeSheets(page);
+      await page.evaluate(() => delete window.rackDemoScan);
+      // A pot for three: the usual share first.
+      await addFood(page);
+      await page.getByRole('button', { name: /^Tofu stir-fry/ }).first().click();
+      await shots(page, 'eat-pot', scheme, 1);
+      await closeSheets(page);
+
+      // Late afternoon, before training: the session first, a snack hint, then the next meal.
+      await page.clock.setFixedTime(at('2026-12-17', '13:05'));
+      await page.evaluate(() => window.rackDemo.food('2026-12-17', { breakfast: false, lunch: 'wrap' }));
+      await page.clock.setFixedTime(at('2026-12-17', '17:35'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-before-training', scheme, 2);
+      await tap(page, 'Train');
+      await shots(page, 'train', scheme, 3);
+      await tap(page, 'Get ready');
+      await shots(page, 'start', scheme, 2);
+      await tap(page, 'Change');
+      await shots(page, 'start-check-in', scheme, 1);
+      await tap(page, 'Start Upper B');
+      await shots(page, 'workout-warm-up', scheme, 1);
+      // Warm-ups, then the first work set.
+      for (let i = 0; i < 8 && (await page.locator('[data-kind=warmup]').count()); i++) {
+        await page.getByRole('button', { name: /^Done/ }).click();
+        await page.waitForTimeout(250);
+      }
+      await page.clock.setFixedTime(at('2026-12-17', '17:48'));
+      await shots(page, 'workout-set', scheme, 1);
+      // Through the sets until the rest that asks "How many more could you have done?".
+      for (let i = 0; i < 12; i++) {
+        if (await page.getByRole('button', { name: 'Skip rest' }).count()) {
+          if (await page.getByRole('radiogroup', { name: 'How many more could you have done?' }).count()) break;
+          await tap(page, 'Skip rest');
+        } else await page.getByRole('button', { name: /^Done/ }).click();
+        await page.waitForTimeout(250);
+      }
+      await shots(page, 'workout-rest', scheme, 1);
+      await tap(page, '4', 'radio');
+      // Jump the clock between sets, never during a rest: an overdue rest ends by itself.
+      if (await page.getByRole('button', { name: 'Skip rest' }).count()) await tap(page, 'Skip rest');
+      await page.clock.setFixedTime(at('2026-12-17', '18:14'));
+      // On to the superset.
+      for (let i = 0; i < 30; i++) {
+        if ((await page.locator('[aria-current=step]').count()) && (await page.locator('[data-kind=work]').count())) break;
+        if (await page.getByRole('button', { name: 'Skip rest' }).count()) await tap(page, 'Skip rest');
+        else await page.getByRole('button', { name: /^Done/ }).click();
+        await page.waitForTimeout(200);
+      }
+      await shots(page, 'workout-superset', scheme, 1);
+      await tap(page, 'Pain');
+      await shots(page, 'workout-pain', scheme, 1);
+      await closeSheets(page);
+      await tap(page, 'More');
+      await shots(page, 'workout-more', scheme, 1);
+      await closeSheets(page);
+      await tap(page, 'Finish');
+      await shots(page, 'end', scheme, 2);
+      await tap(page, 'Back to today');
+
+      // Evening: dinner and the day so far.
+      await page.clock.setFixedTime(at('2026-12-17', '19:50'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-evening', scheme, 1);
+      await tap(page, 'Eat');
+      await shots(page, 'eat', scheme, 2);
+      await addFood(page);
+      await shots(page, 'eat-add-my-meals', scheme, 1);
+      await tap(page, 'Rough guess', 'radio');
+      await shots(page, 'eat-add-rough-guess', scheme, 1);
+      await page.getByRole('button', { name: /~650/ }).nth(1).click();
+      await page.waitForTimeout(300);
+      await page.getByRole('button', { name: 'Normal plate, medium protein' }).first().click();
+      await shots(page, 'eat-entry', scheme, 1);
+      await closeSheets(page);
+      await tap(page, 'Add something');
+      await shots(page, 'plus', scheme, 1);
+      await tap(page, 'Hike or bike');
+      await shots(page, 'plus-hike', scheme, 1);
+      await closeSheets(page);
+
+      // Late, everything logged.
+      await page.clock.setFixedTime(at('2026-12-17', '21:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-late', scheme, 1);
+
+      for (const [name, steps, max] of [
+        ['progress', [/^Progress$/], 5],
+        ['weight', [/^Progress$/, /^All weigh-ins/], 2],
+        ['history', [/^Train$/, /^History/], 2],
+        ['session', [/^Train$/, /^History/, /Lower A/], 2],
+        ['exercises', [/^Train$/, /^Exercises/], 1],
+        ['exercise', [/^Train$/, /^Exercises/, /^Bench press$/], 2],
+        ['records', [/^Settings$/, /^Earlier records/], 1],
+        ['record-sheet', [/^Settings$/, /^Earlier records/, /^120 × 5/], 1],
+        ['log-past', [/^Train$/, /^History/, /^Log a past session/], 1],
+        ['training-settings', [/^Train$/, /^Programme/], 2],
+        ['settings', [/^Settings$/], 2],
+        ['gym', [/^Settings$/, /^Gyms/, /^Home/], 3],
+        ['meal-times', [/^Settings$/, /^Meal times/], 2],
+        ['my-meals', [/^Settings$/, /^My meals/], 2],
+        ['meal', [/^Settings$/, /^My meals/, /^Oats with skyr/], 1],
+        ['food-week', [/^Eat$/, /^This week/], 2],
+        ['targets', [/^Settings$/, /^Targets/], 3],
+        ['reminders', [/^Settings$/, /^Reminders/], 2],
+        ['food-data', [/^Settings$/, /^Food data/], 2],
+        ['meal-pot', [/^Settings$/, /^My meals/, /^Tofu stir-fry/], 2],
+        ['meal-template', [/^Settings$/, /^My meals/, /^Kimchi tuna rice/], 2],
+      ]) {
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        for (const label of steps) await tap(page, label);
+        await shots(page, name, scheme, max);
+      }
+
+      // Filling in a template: type the grams, the numbers follow.
+      await page.getByRole('button', { name: /^Rice/ }).first().click();
+      await page.locator('[role=dialog] input').first().fill('180');
+      await shots(page, 'meal-item', scheme, 1);
+      await closeSheets(page);
+
+      // Saturday lunchtime: a rest day.
+      await page.clock.setFixedTime(at('2026-12-19', '12:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-rest-day', scheme, 1);
+
+      // ---- Stage 3 ----
+      // Sunday after midday: the weekly review on top, then the review itself.
+      await page.clock.setFixedTime(at('2026-12-20', '12:30'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-review', scheme, 1);
+      await tap(page, 'Weekly review');
+      await page.waitForTimeout(700);
+      await shots(page, 'review', scheme, 4);
+
+      for (const [name, steps, max] of [
+        ['phase', [/^Settings$/, /^Phase/], 3],
+        ['goals', [/^Settings$/, /^Goals/], 2],
+        ['review-settings', [/^Settings$/, /^Weekly review/], 1],
+        ['targets-phase', [/^Settings$/, /^Targets/], 3],
+      ]) {
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        for (const label of steps) await tap(page, label);
+        await shots(page, name, scheme, max);
+      }
+      // One goal, from the Goals page that's open.
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Settings$/);
+      await tap(page, /^Goals/);
+      await page.locator('main button').filter({ hasText: /Main, Push/ }).first().click();
+      await page.waitForTimeout(300);
+      await shots(page, 'goal', scheme, 2);
+      // Changing phase, and a pause, from the Phase page.
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Settings$/);
+      await tap(page, /^Phase/);
+      await tap(page, 'Change phase');
+      await shots(page, 'phase-change', scheme, 1);
+      await closeSheets(page);
+      await tap(page, /^Pause$/);
+      await shots(page, 'phase-pause', scheme, 1);
+      await closeSheets(page);
+
+      // Tuesday: the Re-entry ends with this week. On to the Cut.
+      await page.clock.setFixedTime(at('2026-12-22', '07:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-phase-end', scheme, 1);
+      await tap(page, /^On to/);
+      await page.waitForTimeout(3200);
+
+      // Away from Wednesday to the 30th: Today on a pause, then back home.
+      await page.evaluate(() => window.rackDemo.vacation('2026-12-23', '2026-12-30'));
+      await page.clock.setFixedTime(at('2026-12-26', '12:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-paused', scheme, 1);
+      await page.clock.setFixedTime(at('2026-12-30', '08:10'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-back-home', scheme, 1);
+      await tap(page, /I’m back/);
+      await page.waitForTimeout(400);
+      await shots(page, 'welcome', scheme, 1);
+      await ctx.close();
+    }),
+  );
+
+  // Stage 3: a Cut from the start, with its expected band on the weight chart; then 6 days of nothing.
+  await Promise.all(
+    (ONLY && ONLY !== '3' ? [] : ['light', 'dark']).map(async (scheme) => {
+      const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+      await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+      const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      await page.clock.setFixedTime(at('2026-12-02', '07:30'));
       await page.goto(url);
       await page.waitForFunction(() => window.rackDemo);
       await page.evaluate(() => window.rackDemo.setup('2026-12-02'));
+      await page.evaluate(() => window.rackDemo.cut('2026-12-02'));
       for (const [d, kg] of WEIGHTS) await page.evaluate(([d, kg]) => window.rackDemo.weigh(d, kg), [d, kg]);
-      for (const d of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']) await page.evaluate((d) => window.rackDemo.food(d, { lunch: 'skipped', dinner: true }), d);
-      await page.evaluate(() => window.rackDemo.eatSetup('2026-12-13', '2026-12-16'));
-      await page.clock.setFixedTime(at('2026-12-17', '12:10'));
+      for (let i = 2; i <= 16; i++) await page.evaluate((d) => window.rackDemo.food(d, { lunch: 'wrap', dinner: true }), `2026-12-${String(i).padStart(2, '0')}`);
+      await page.clock.setFixedTime(at('2026-12-17', '09:00'));
       await page.goto(url);
       await page.waitForSelector('main h1');
-      await shots(page, 'today-too-little', scheme, 1);
+      await tap(page, /^Progress$/);
+      await shots(page, 'progress-cut', scheme, 1);
+      await page.clock.setFixedTime(at('2026-12-23', '09:00'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'today-gap', scheme, 1);
+      await tap(page, /^Away$/);
+      await page.waitForTimeout(400);
+      await shots(page, 'today-after-gap', scheme, 1);
       await ctx.close();
-    }
-
-    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
-    await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
-    const page = await ctx.newPage();
-    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-    await seed(page);
-
-    // Thursday morning: yesterday's dinner is missing, weigh-in, usual breakfast.
-    await page.clock.setFixedTime(at('2026-12-17', '07:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-morning', scheme, 2);
-    // Stage 3: the suggested plan after the Re-entry is shown once; "Looks good" puts it away.
-    if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
-    await page.getByRole('button', { name: 'More weight' }).click();
-    await page.getByRole('button', { name: 'Less weight' }).click();
-    await page.getByRole('button', { name: 'Less weight' }).click();
-    await page.getByRole('button', { name: /^Save .* kg$/ }).click();
-    await page.waitForTimeout(300);
-    await tap(page, 'Ate it');
-    if (await page.getByRole('button', { name: 'Skipped', exact: true }).count()) await tap(page, 'Skipped');
-    await page.waitForTimeout(4500);
-
-    // Lunchtime: lunch with its target and a scan button; tonight's dinner planned at noon.
-    await page.clock.setFixedTime(at('2026-12-17', '12:40'));
-    await page.evaluate(() => window.rackDemo.plan('2026-12-17', 'dinner', 'Korean beef and rice'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-midday', scheme, 1);
-    await tap(page, 'Eat');
-    await shots(page, 'eat-midday', scheme, 2);
-    // Search: rice raw and cooked, side by side.
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await tap(page, 'Search');
-    await page.getByPlaceholder('Reis, Skyr').fill('Reis');
-    await shots(page, 'eat-search', scheme, 1);
-    await page.getByRole('button', { name: /Reis poliert, roh/ }).first().click();
-    await page.waitForTimeout(300);
-    await page.locator('[role=dialog] input').last().fill('90');
-    await shots(page, 'eat-amount', scheme, 1);
-    await closeSheets(page);
-    // A pack scanned before: last time's amount first.
-    await page.getByRole('button', { name: 'Scan a pack' }).click();
-    await shots(page, 'eat-scan', scheme, 1);
-    await closeSheets(page);
-    // A barcode Open Food Facts doesn't know: read the label next.
-    await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
-    await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
-    await page.getByRole('button', { name: 'Scan a pack' }).click();
-    await shots(page, 'eat-label', scheme, 1);
-    await closeSheets(page);
-    await page.evaluate(() => delete window.rackDemoScan);
-    // A pot for three: the usual share first.
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await page.getByRole('button', { name: /^Tofu stir-fry/ }).first().click();
-    await shots(page, 'eat-pot', scheme, 1);
-    await closeSheets(page);
-
-    // Late afternoon, before training: the session first, a snack hint, then the next meal.
-    await page.clock.setFixedTime(at('2026-12-17', '13:05'));
-    await page.evaluate(() => window.rackDemo.food('2026-12-17', { breakfast: false, lunch: 'wrap' }));
-    await page.clock.setFixedTime(at('2026-12-17', '17:35'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-before-training', scheme, 2);
-    await tap(page, 'Train');
-    await shots(page, 'train', scheme, 3);
-    await tap(page, 'Start Upper B');
-    await shots(page, 'start', scheme, 2);
-    await tap(page, 'Start Upper B');
-    await shots(page, 'workout-warm-up', scheme, 1);
-    // Warm-ups, then the first work set.
-    for (let i = 0; i < 8 && (await page.locator('[data-kind=warmup]').count()); i++) {
-      await page.getByRole('button', { name: /^Done/ }).click();
-      await page.waitForTimeout(250);
-    }
-    await page.clock.setFixedTime(at('2026-12-17', '17:48'));
-    await shots(page, 'workout-set', scheme, 1);
-    // Through the sets until the rest that asks "How many more could you have done?".
-    for (let i = 0; i < 12; i++) {
-      if (await page.getByRole('button', { name: 'Skip rest' }).count()) {
-        if (await page.getByRole('radiogroup', { name: 'How many more could you have done?' }).count()) break;
-        await tap(page, 'Skip rest');
-      } else await page.getByRole('button', { name: /^Done/ }).click();
-      await page.waitForTimeout(250);
-    }
-    await shots(page, 'workout-rest', scheme, 1);
-    await tap(page, '4', 'radio');
-    // Jump the clock between sets, never during a rest: an overdue rest ends by itself.
-    if (await page.getByRole('button', { name: 'Skip rest' }).count()) await tap(page, 'Skip rest');
-    await page.clock.setFixedTime(at('2026-12-17', '18:14'));
-    // On to the superset.
-    for (let i = 0; i < 30; i++) {
-      const body = await page.locator('main').innerText();
-      if (/superset/i.test(body)) break;
-      if (await page.getByRole('button', { name: 'Skip rest' }).count()) await tap(page, 'Skip rest');
-      else await page.getByRole('button', { name: /^Done/ }).click();
-      await page.waitForTimeout(200);
-    }
-    await shots(page, 'workout-superset', scheme, 1);
-    await tap(page, 'Pain');
-    await shots(page, 'workout-pain', scheme, 1);
-    await page.getByRole('button', { name: 'Close' }).click();
-    await tap(page, 'Finish here');
-    await shots(page, 'end', scheme, 2);
-    await tap(page, 'Close');
-
-    // Evening: dinner and the day so far.
-    await page.clock.setFixedTime(at('2026-12-17', '19:50'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-evening', scheme, 1);
-    await tap(page, 'Eat');
-    await shots(page, 'eat', scheme, 2);
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await shots(page, 'eat-add-my-meals', scheme, 1);
-    await tap(page, 'Rough guess', 'radio');
-    await shots(page, 'eat-add-rough-guess', scheme, 1);
-    await page.getByRole('button', { name: /~650/ }).nth(1).click();
-    await page.waitForTimeout(300);
-    await page.getByRole('button', { name: 'Normal plate, medium protein' }).first().click();
-    await shots(page, 'eat-entry', scheme, 1);
-    await page.getByRole('button', { name: 'Close' }).click();
-
-    // Late, everything logged.
-    await page.clock.setFixedTime(at('2026-12-17', '21:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-late', scheme, 1);
-
-    for (const [name, steps, max] of [
-      ['progress', [/^Progress$/], 5],
-      ['weight', [/^Progress$/, /^All weigh-ins/], 2],
-      ['history', [/^Train$/, /^History/], 2],
-      ['session', [/^Train$/, /^History/, /Lower A/], 2],
-      ['exercises', [/^Train$/, /^Exercises/], 1],
-      ['exercise', [/^Train$/, /^Exercises/, /^Bench press$/], 2],
-      ['records', [/^Settings$/, /^Earlier records/], 1],
-      ['record-sheet', [/^Settings$/, /^Earlier records/, /^120 × 5/], 1],
-      ['log-past', [/^Train$/, /^History/, /^Log a past session/], 1],
-      ['training-settings', [/^Train$/, /^Programme and days/], 2],
-      ['settings', [/^Settings$/], 2],
-      ['gym', [/^Settings$/, /^Gyms and equipment/, /^Home/], 3],
-      ['meal-times', [/^Settings$/, /^Meal times/], 2],
-      ['my-meals', [/^Settings$/, /^My meals/], 2],
-      ['meal', [/^Settings$/, /^My meals/, /^Oats with skyr/], 1],
-      ['food-week', [/^Eat$/, /^This week/], 2],
-      ['targets', [/^Settings$/, /^Targets/], 3],
-      ['reminders', [/^Settings$/, /^Reminders/], 2],
-      ['food-data', [/^Settings$/, /^Food data/], 2],
-      ['meal-pot', [/^Settings$/, /^My meals/, /^Tofu stir-fry/], 2],
-      ['meal-template', [/^Settings$/, /^My meals/, /^Kimchi tuna rice/], 2],
-    ]) {
-      await page.goto(url);
-      await page.waitForSelector('main h1');
-      for (const label of steps) await tap(page, label);
-      await shots(page, name, scheme, max);
-    }
-
-    // Filling in a template: type the grams, the numbers follow.
-    await page.getByRole('button', { name: /^Rice/ }).first().click();
-    await page.locator('[role=dialog] input').first().fill('180');
-    await shots(page, 'meal-item', scheme, 1);
-    await closeSheets(page);
-
-    // Saturday lunchtime: a rest day.
-    await page.clock.setFixedTime(at('2026-12-19', '12:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-rest-day', scheme, 1);
-
-    // ---- Stage 3 ----
-    // Sunday after midday: the weekly review on top, then the review itself.
-    await page.clock.setFixedTime(at('2026-12-20', '12:30'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-review', scheme, 1);
-    await tap(page, 'Weekly review');
-    await page.waitForTimeout(700);
-    await shots(page, 'review', scheme, 4);
-
-    for (const [name, steps, max] of [
-      ['phase', [/^Settings$/, /^Phase/], 3],
-      ['goals', [/^Settings$/, /^Goals/], 2],
-      ['review-settings', [/^Settings$/, /^Weekly review/], 1],
-      ['targets-phase', [/^Settings$/, /^Targets/], 3],
-    ]) {
-      await page.goto(url);
-      await page.waitForSelector('main h1');
-      for (const label of steps) await tap(page, label);
-      await shots(page, name, scheme, max);
-    }
-    // One goal, from the Goals page that's open.
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await tap(page, /^Settings$/);
-    await tap(page, /^Goals/);
-    await page.locator('main button').filter({ hasText: /Main · Push/ }).first().click();
-    await page.waitForTimeout(300);
-    await shots(page, 'goal', scheme, 2);
-    // Changing phase, and a pause, from the Phase page.
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await tap(page, /^Settings$/);
-    await tap(page, /^Phase/);
-    await tap(page, 'Change phase');
-    await shots(page, 'phase-change', scheme, 1);
-    await closeSheets(page);
-    await tap(page, /^Pause$/);
-    await shots(page, 'phase-pause', scheme, 1);
-    await closeSheets(page);
-
-    // Tuesday: the Re-entry ends with this week. On to the Cut.
-    await page.clock.setFixedTime(at('2026-12-22', '07:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-phase-end', scheme, 1);
-    await tap(page, /^On to/);
-    await page.waitForTimeout(3200);
-
-    // Away from Wednesday to the 30th: Today on a pause, then back home.
-    await page.evaluate(() => window.rackDemo.vacation('2026-12-23', '2026-12-30'));
-    await page.clock.setFixedTime(at('2026-12-26', '12:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-paused', scheme, 1);
-    await page.clock.setFixedTime(at('2026-12-30', '08:10'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-back-home', scheme, 1);
-    await tap(page, /I’m back/);
-    await page.waitForTimeout(400);
-    await shots(page, 'welcome', scheme, 1);
-    await ctx.close();
-  }
-
-  // Stage 3: a Cut from the start, with its expected band on the weight chart; then 6 days of nothing.
-  for (const scheme of ONLY && ONLY !== '3' ? [] : ['light', 'dark']) {
-    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
-    await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
-    const page = await ctx.newPage();
-    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-    await page.clock.setFixedTime(at('2026-12-02', '07:30'));
-    await page.goto(url);
-    await page.waitForFunction(() => window.rackDemo);
-    await page.evaluate(() => window.rackDemo.setup('2026-12-02'));
-    await page.evaluate(() => window.rackDemo.cut('2026-12-02'));
-    for (const [d, kg] of WEIGHTS) await page.evaluate(([d, kg]) => window.rackDemo.weigh(d, kg), [d, kg]);
-    for (let i = 2; i <= 16; i++) await page.evaluate((d) => window.rackDemo.food(d, { lunch: 'wrap', dinner: true }), `2026-12-${String(i).padStart(2, '0')}`);
-    await page.clock.setFixedTime(at('2026-12-17', '09:00'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await tap(page, /^Progress$/);
-    await shots(page, 'progress-cut', scheme, 1);
-    await page.clock.setFixedTime(at('2026-12-23', '09:00'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'today-gap', scheme, 1);
-    await tap(page, /^Away$/);
-    await page.waitForTimeout(400);
-    await shots(page, 'today-after-gap', scheme, 1);
-    await ctx.close();
-  }
+    }),
+  );
 
   // ---- Stage 4: the AI helper (demo answers, no network) ----
-  for (const scheme of ONLY && ONLY !== '4' ? [] : ['light', 'dark']) {
-    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
-    await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
-    const page = await ctx.newPage();
-    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-    await seed(page);
-    await page.evaluate(() => window.rackDemo.weighed('2026-12-16'));
-    await page.clock.setFixedTime(at('2026-12-17', '12:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
-    // The + sheet with a key: Describe and Photo next to Scan and Search.
-    await tap(page, /^Eat$/);
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await shots(page, 'ai-add', scheme, 1);
-    await tap(page, /^Describe$/);
-    await page.locator('[role=dialog] textarea').fill('200 g cooked rice, 150 g salmon, 10 g butter, some cucumber');
-    await shots(page, 'ai-describe', scheme, 1);
-    await tap(page, /Make the list/);
-    await page.waitForTimeout(900);
-    await shots(page, 'ai-describe-list', scheme, 1);
-    await page.locator('[role=dialog]').evaluate((d) => d.scrollTo(0, d.scrollHeight));
-    await page.screenshot({ path: `${out}/app-ai-describe-list-2-${scheme}.png` });
-    await tap(page, /^Log it$/);
-    await page.waitForTimeout(400);
-    // Photo first: the photo, the two hints, the estimate.
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await page.locator('[role=dialog]').getByRole('radio', { name: 'Dinner', exact: true }).click();
-    await page.locator('[role=dialog]').getByRole('radio', { name: 'Eaten', exact: true }).click();
-    await tap(page, /^Photo$/);
-    await page.waitForTimeout(500);
-    await shots(page, 'ai-photo', scheme, 1);
-    await tap(page, /^Estimate$/);
-    await page.waitForTimeout(1200);
-    await shots(page, 'ai-photo-list', scheme, 1);
-    await closeSheets(page);
-    await shots(page, 'ai-eat', scheme, 2);
-    await tap(page, /^Today$/);
-    await shots(page, 'ai-today', scheme, 1);
-    // Settings → AI helper, after these requests; the comparison test.
-    await tap(page, /^Settings$/);
-    await tap(page, /^AI helper/);
-    await shots(page, 'ai-settings', scheme, 2);
-    await tap(page, /^Comparison test/);
-    await shots(page, 'ai-compare', scheme, 1);
-    await page.locator('main button').filter({ hasText: /Salmon rice, weighed/ }).first().click();
-    await page.waitForTimeout(1500);
-    await shots(page, 'ai-compare-done', scheme, 1);
-    // A label the phone can't read: the AI reads the photo.
-    await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
-    await tap(page, /^Eat$/);
-    await page.getByRole('button', { name: 'Scan a pack' }).click();
-    await page.waitForTimeout(500);
-    await tap(page, /^Read the label$/);
-    await page.waitForTimeout(900);
-    await shots(page, 'ai-label', scheme, 1);
-    await closeSheets(page);
-    // Without a key: no AI buttons; the settings page says how to add one.
-    await page.evaluate(() => localStorage.setItem('rack.demoKey', '0'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await tap(page, /^Settings$/);
-    await tap(page, /^AI helper/);
-    await shots(page, 'ai-settings-no-key', scheme, 1);
-    await page.evaluate(() => localStorage.setItem('rack.demoKey', '1'));
-    // Vacation with camera: a photo per meal, the day as a range.
-    await page.evaluate(() => window.rackDemo.vacation('2026-12-23', '2026-12-30', 'camera'));
-    await page.clock.setFixedTime(at('2026-12-26', '13:20'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await shots(page, 'ai-today-camera', scheme, 1);
-    await tap(page, /^Photo$/);
-    await page.waitForTimeout(400);
-    await tap(page, /^Estimate$/);
-    await page.waitForTimeout(1200);
-    await tap(page, /^Log it$/);
-    await page.waitForTimeout(400);
-    await page.clock.setFixedTime(at('2026-12-26', '19:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await tap(page, /^Photo$/);
-    await page.waitForTimeout(400);
-    await tap(page, /^Estimate$/);
-    await page.waitForTimeout(1200);
-    await tap(page, /^Log it$/);
-    await page.waitForTimeout(4500);
-    await shots(page, 'ai-today-range', scheme, 1);
-    await ctx.close();
-  }
+  await Promise.all(
+    (ONLY && ONLY !== '4' ? [] : ['light', 'dark']).map(async (scheme) => {
+      const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+      await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+      const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      await seed(page);
+      await page.evaluate(() => window.rackDemo.weighed('2026-12-16'));
+      await page.clock.setFixedTime(at('2026-12-17', '12:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
+      // The + sheet with a key: Describe and Photo next to Scan and Search.
+      await tap(page, /^Eat$/);
+      await addFood(page);
+      await shots(page, 'ai-add', scheme, 1);
+      await tap(page, /^Describe$/);
+      await page.locator('[role=dialog] textarea').fill('200 g cooked rice, 150 g salmon, 10 g butter, some cucumber');
+      await shots(page, 'ai-describe', scheme, 1);
+      await tap(page, /Make the list/);
+      await page.waitForTimeout(900);
+      await shots(page, 'ai-describe-list', scheme, 1);
+      await page.locator('[role=dialog]').evaluate((d) => d.scrollTo(0, d.scrollHeight));
+      await page.screenshot({ path: `${out}/app-ai-describe-list-2-${scheme}.png` });
+      await tap(page, /^Log it$/);
+      await page.waitForTimeout(400);
+      // Photo first: the photo, the two hints, the estimate.
+      await addFood(page);
+      await page.locator('[role=dialog]').getByRole('radio', { name: 'Dinner', exact: true }).click();
+      await page.locator('[role=dialog]').getByRole('radio', { name: 'Eaten', exact: true }).click();
+      await tap(page, /^Photo$/);
+      await page.waitForTimeout(500);
+      await shots(page, 'ai-photo', scheme, 1);
+      await tap(page, /^Estimate$/);
+      await page.waitForTimeout(1200);
+      await shots(page, 'ai-photo-list', scheme, 1);
+      await closeSheets(page);
+      await shots(page, 'ai-eat', scheme, 2);
+      await tap(page, /^Today$/);
+      await shots(page, 'ai-today', scheme, 1);
+      // Settings → AI helper, after these requests; the comparison test.
+      await tap(page, /^Settings$/);
+      await tap(page, /^AI helper/);
+      await shots(page, 'ai-settings', scheme, 2);
+      await tap(page, /^Comparison test/);
+      await shots(page, 'ai-compare', scheme, 1);
+      await page.locator('main button').filter({ hasText: /Salmon rice, weighed/ }).first().click();
+      await page.waitForTimeout(1500);
+      await shots(page, 'ai-compare-done', scheme, 1);
+      // A label the phone can't read: the AI reads the photo.
+      await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
+      await tap(page, /^Eat$/);
+      await addFood(page);
+      await tap(page, /^Scan$/);
+      await page.waitForTimeout(500);
+      await tap(page, /^Read the label$/);
+      await page.waitForTimeout(900);
+      await shots(page, 'ai-label', scheme, 1);
+      await closeSheets(page);
+      // Without a key: no AI buttons; the settings page says how to add one.
+      await page.evaluate(() => localStorage.setItem('rack.demoKey', '0'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Settings$/);
+      await tap(page, /^AI helper/);
+      await shots(page, 'ai-settings-no-key', scheme, 1);
+      await page.evaluate(() => localStorage.setItem('rack.demoKey', '1'));
+      // Vacation with camera: a photo per meal, the day as a range.
+      await page.evaluate(() => window.rackDemo.vacation('2026-12-23', '2026-12-30', 'camera'));
+      await page.clock.setFixedTime(at('2026-12-26', '13:20'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'ai-today-camera', scheme, 1);
+      await tap(page, /^Photo$/);
+      await page.waitForTimeout(400);
+      await tap(page, /^Estimate$/);
+      await page.waitForTimeout(1200);
+      await tap(page, /^Log it$/);
+      await page.waitForTimeout(400);
+      await page.clock.setFixedTime(at('2026-12-26', '19:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Photo$/);
+      await page.waitForTimeout(400);
+      await tap(page, /^Estimate$/);
+      await page.waitForTimeout(1200);
+      await tap(page, /^Log it$/);
+      await page.waitForTimeout(4500);
+      await shots(page, 'ai-today-range', scheme, 1);
+      await ctx.close();
+    }),
+  );
 
   // ---- Part B: Ask in the Claude app, without a key (the answer is pasted back) ----
-  for (const scheme of ONLY && ONLY !== 'B' ? [] : ['light', 'dark']) {
-    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
-    await ctx.addInitScript(() => (localStorage.setItem('rack.demo', '1'), localStorage.setItem('rack.demoKey', '0')));
-    const page = await ctx.newPage();
-    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-    await seed(page);
-    await page.evaluate(() => window.rackDemo.weighed('2026-12-16'));
-    await page.clock.setFixedTime(at('2026-12-17', '19:40'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
-    const clip = (text) => page.evaluate((t) => (window.rackDemoClip = t), text);
-    // Describe it, no key: "Ask in the Claude app" is the one way.
-    await tap(page, /^Eat$/);
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await shots(page, 'claude-add', scheme, 1);
-    await tap(page, /^Describe$/);
-    await page.locator('[role=dialog] textarea').fill('200 g cooked rice, 150 g salmon, some cucumber');
-    await shots(page, 'claude-describe', scheme, 1);
-    await tap(page, /^Ask in the Claude app$/);
-    await shots(page, 'claude-wait', scheme, 1);
-    // The request pasted back by mistake, then something that isn't the answer, then the answer.
-    await clip(await page.evaluate(() => window.rackDemoSent?.text ?? ''));
-    await tap(page, /^Paste Claude’s answer$/);
-    await shots(page, 'claude-still-request', scheme, 1);
-    await clip('Sorry, I can’t see a photo in this chat.');
-    await tap(page, /^Paste Claude’s answer$/);
-    await shots(page, 'claude-not-answer', scheme, 1);
-    await clip(CLAUDE_DESCRIBED);
-    await tap(page, /^Paste Claude’s answer$/);
-    await page.waitForTimeout(500);
-    await shots(page, 'claude-describe-list', scheme, 1);
-    await tap(page, /^Log it$/);
-    await page.waitForTimeout(4500);
-    // A meal photo: the hints, then Claude.
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await tap(page, /^Photo$/);
-    await page.waitForTimeout(500);
-    await shots(page, 'claude-photo', scheme, 1);
-    await tap(page, /^Ask in the Claude app$/);
-    await clip(CLAUDE_PHOTO);
-    await tap(page, /^Paste Claude’s answer$/);
-    await page.waitForTimeout(500);
-    await shots(page, 'claude-photo-list', scheme, 1);
-    await closeSheets(page);
-    // A photo sent to Claude and left: Today shows it waiting.
-    await page.getByRole('button', { name: /^Add to/ }).click();
-    await page.locator('[role=dialog]').getByRole('radio', { name: 'Between', exact: true }).click();
-    await tap(page, /^Photo$/);
-    await page.waitForTimeout(400);
-    await tap(page, /^Ask in the Claude app$/);
-    await closeSheets(page);
-    await tap(page, /^Today$/);
-    await shots(page, 'claude-today-waiting', scheme, 2);
-    // A label the phone can't read: Claude reads the photo.
-    await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
-    await tap(page, /^Eat$/);
-    await page.getByRole('button', { name: 'Scan a pack' }).click();
-    await page.waitForTimeout(500);
-    await tap(page, /^Read the label$/);
-    await page.waitForTimeout(600);
-    await shots(page, 'claude-label', scheme, 1);
-    await tap(page, /^Ask in the Claude app$/);
-    await clip(CLAUDE_LABEL);
-    await tap(page, /^Paste Claude’s answer$/);
-    await page.waitForTimeout(400);
-    await shots(page, 'claude-label-form', scheme, 1);
-    await closeSheets(page);
-    // Settings → AI helper: the Claude app first, the key optional.
-    await tap(page, /^Settings$/);
-    await tap(page, /^AI helper/);
-    await shots(page, 'claude-settings', scheme, 2);
-    await ctx.close();
-  }
+  await Promise.all(
+    (ONLY && ONLY !== 'B' ? [] : ['light', 'dark']).map(async (scheme) => {
+      const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+      await ctx.addInitScript(() => (localStorage.setItem('rack.demo', '1'), localStorage.setItem('rack.demoKey', '0')));
+      const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      await seed(page);
+      await page.evaluate(() => window.rackDemo.weighed('2026-12-16'));
+      await page.clock.setFixedTime(at('2026-12-17', '19:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      if (await page.getByRole('button', { name: 'Looks good' }).count()) await tap(page, 'Looks good');
+      const clip = (text) => page.evaluate((t) => (window.rackDemoClip = t), text);
+      // Describe it, no key: "Ask in the Claude app" is the one way.
+      await tap(page, /^Eat$/);
+      await addFood(page);
+      await shots(page, 'claude-add', scheme, 1);
+      await tap(page, /^Describe$/);
+      await page.locator('[role=dialog] textarea').fill('200 g cooked rice, 150 g salmon, some cucumber');
+      await shots(page, 'claude-describe', scheme, 1);
+      await tap(page, /^Ask in the Claude app$/);
+      await shots(page, 'claude-wait', scheme, 1);
+      // The request pasted back by mistake, then something that isn't the answer, then the answer.
+      await clip(await page.evaluate(() => window.rackDemoSent?.text ?? ''));
+      await tap(page, /^Paste Claude’s answer$/);
+      await shots(page, 'claude-still-request', scheme, 1);
+      await clip('Sorry, I can’t see a photo in this chat.');
+      await tap(page, /^Paste Claude’s answer$/);
+      await shots(page, 'claude-not-answer', scheme, 1);
+      await clip(CLAUDE_DESCRIBED);
+      await tap(page, /^Paste Claude’s answer$/);
+      await page.waitForTimeout(500);
+      await shots(page, 'claude-describe-list', scheme, 1);
+      await tap(page, /^Log it$/);
+      await page.waitForTimeout(4500);
+      // A meal photo: the hints, then Claude.
+      await addFood(page);
+      await tap(page, /^Photo$/);
+      await page.waitForTimeout(500);
+      await shots(page, 'claude-photo', scheme, 1);
+      await tap(page, /^Ask in the Claude app$/);
+      await clip(CLAUDE_PHOTO);
+      await tap(page, /^Paste Claude’s answer$/);
+      await page.waitForTimeout(500);
+      await shots(page, 'claude-photo-list', scheme, 1);
+      await closeSheets(page);
+      // A photo sent to Claude and left: Today shows it waiting.
+      await addFood(page);
+      await page.locator('[role=dialog]').getByRole('radio', { name: 'Between', exact: true }).click();
+      await tap(page, /^Photo$/);
+      await page.waitForTimeout(400);
+      await tap(page, /^Ask in the Claude app$/);
+      await closeSheets(page);
+      await tap(page, /^Today$/);
+      await shots(page, 'claude-today-waiting', scheme, 2);
+      // A label the phone can't read: Claude reads the photo.
+      await page.route(/openfoodfacts\.org/, (r) => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ status: 'failure', result: { id: 'product_not_found' } }) }));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await page.evaluate(() => (window.rackDemoScan = '4006381333931'));
+      await tap(page, /^Eat$/);
+      await addFood(page);
+      await tap(page, /^Scan$/);
+      await page.waitForTimeout(500);
+      await tap(page, /^Read the label$/);
+      await page.waitForTimeout(600);
+      await shots(page, 'claude-label', scheme, 1);
+      await tap(page, /^Ask in the Claude app$/);
+      await clip(CLAUDE_LABEL);
+      await tap(page, /^Paste Claude’s answer$/);
+      await page.waitForTimeout(400);
+      await shots(page, 'claude-label-form', scheme, 1);
+      await closeSheets(page);
+      // Settings → AI helper: the Claude app first, the key optional.
+      await tap(page, /^Today$/);
+      await tap(page, /^Settings$/);
+      await tap(page, /^AI helper/);
+      await shots(page, 'claude-settings', scheme, 2);
+      await ctx.close();
+    }),
+  );
 
   // ---- Stage 5: looking back, after 11 weeks: return 5 Oct, Cut from 26 Oct, a week away, a quiet week ----
-  for (const scheme of ONLY && ONLY !== '5' ? [] : ['light', 'dark']) {
-    const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
-    await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
-    const page = await ctx.newPage();
-    page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
-    await seed5(page);
-    console.log(`Stage 5 (${scheme}): made-up data ready`);
-    await page.clock.setFixedTime(at('2026-12-21', '09:10'));
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await page.waitForTimeout(600);
-    // A quiet week before: one of my notes on Today.
-    await shots(page, 'look-today-note', scheme, 3);
-    await tap(page, /^Progress$/);
-    await shots(page, 'look-progress', scheme, 6);
-    // The summary for Claude, copied.
-    await tap(page, /^Copy summary for Claude$/);
-    await page.waitForTimeout(400);
-    if (scheme === 'light') writeFileSync(`${out}/summary.txt`, await page.evaluate(() => window.rackDemoCopied ?? ''));
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: `${out}/app-look-summary-${scheme}.png` });
-    if (!order.includes('look-summary')) order.push('look-summary');
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await tap(page, /^My best times$/);
-    await shots(page, 'look-best', scheme, 4);
-    await page.getByRole('button', { name: 'Edit' }).first().click();
-    await page.waitForTimeout(300);
-    await shots(page, 'look-note-sheet', scheme, 1);
-    await closeSheets(page);
-    await page.goBack?.();
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await tap(page, /^Progress$/);
-    await tap(page, /^All measurements$/);
-    await shots(page, 'look-measurements', scheme, 3);
-    await tap(page, /^Add photos$/);
-    await shots(page, 'look-photos-sheet', scheme, 1);
-    await closeSheets(page);
-    await tap(page, /^Add waist$/);
-    await shots(page, 'look-waist-sheet', scheme, 1);
-    await closeSheets(page);
-    // Settings → Data: photos in backups.
-    await page.goto(url);
-    await page.waitForSelector('main h1');
-    await page.getByRole('button', { name: 'Settings' }).first().click();
-    await page.waitForTimeout(300);
-    await tap(page, /^Data and backup|^Data/);
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: `${out}/app-look-data-${scheme}.png` });
-    if (!order.includes('look-data')) order.push('look-data');
-    await ctx.close();
-  }
+  await Promise.all(
+    (ONLY && ONLY !== '5' ? [] : ['light', 'dark']).map(async (scheme) => {
+      const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+      await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+      const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      await seed5(page);
+      console.log(`Stage 5 (${scheme}): made-up data ready`);
+      await page.clock.setFixedTime(at('2026-12-21', '09:10'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await page.waitForTimeout(600);
+      // A quiet week before: one of my notes on Today.
+      await shots(page, 'look-today-note', scheme, 3);
+      await tap(page, /^Progress$/);
+      await shots(page, 'look-progress', scheme, 6);
+      // The summary for Claude, copied.
+      await tap(page, /^Copy summary for Claude$/);
+      await page.waitForTimeout(400);
+      if (scheme === 'light') writeFileSync(`${out}/summary.txt`, await page.evaluate(() => window.rackDemoCopied ?? ''));
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${out}/app-look-summary-${scheme}.png` });
+      if (!order.includes('look-summary')) order.push('look-summary');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await tap(page, /^Train$/);
+      await tap(page, /^Best times$/);
+      await shots(page, 'look-best', scheme, 4);
+      await page.getByRole('button', { name: 'Edit' }).first().click();
+      await page.waitForTimeout(300);
+      await shots(page, 'look-note-sheet', scheme, 1);
+      await closeSheets(page);
+      await page.goBack?.();
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Progress$/);
+      await tap(page, /^All measurements$/);
+      await shots(page, 'look-measurements', scheme, 3);
+      await tap(page, /^Add photos$/);
+      await shots(page, 'look-photos-sheet', scheme, 1);
+      await closeSheets(page);
+      await tap(page, /^Add waist$/);
+      await shots(page, 'look-waist-sheet', scheme, 1);
+      await closeSheets(page);
+      // Settings → Data: photos in backups.
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await page.getByRole('button', { name: 'Settings' }).first().click();
+      await page.waitForTimeout(300);
+      await tap(page, /^Backup$/);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${out}/app-look-data-${scheme}.png` });
+      if (!order.includes('look-data')) order.push('look-data');
+      await ctx.close();
+    }),
+  );
 
   // ---- Stage 6: leftovers, shopping list, other activities (both colour schemes at once) ----
   await Promise.all(
@@ -700,7 +753,7 @@ try {
       await closeSheets(page);
       await tap(page, /^Eat$/);
       await shots(page, 'left-eat', scheme, 3);
-      await page.getByRole('button', { name: /^Add to/ }).click();
+      await addFood(page);
       await shots(page, 'left-add', scheme, 1);
       await page.locator('[role=dialog] button').filter({ hasText: /your share/ }).first().click();
       await shots(page, 'left-again', scheme, 1);
@@ -719,7 +772,7 @@ try {
       await go('2026-12-22', '18:10');
       await tap(page, /^Train$/);
       await shots(page, 'other-train', scheme, 3);
-      await tap(page, /^Other activity/);
+      await tap(page, /^Hike or bike$/);
       await shots(page, 'other-sheet', scheme, 1);
       await tap(page, /^Save$/);
       await tap(page, /^History/);
@@ -755,14 +808,14 @@ try {
       await page.waitForSelector('main h1');
       const next = () => page.getByRole('button', { name: 'Next day' }).click();
       const dish = async (name) => {
-        await page.getByRole('button', { name: /^Plan / }).last().click();
+        await page.getByRole('button', { name: 'Plan, Dinner' }).click();
         await page.locator('[role=dialog] button').filter({ hasText: name }).last().click();
       };
       await tap(page, /^Eat$/);
       await next();
       await next();
       await shot('empty', 2);
-      await page.getByRole('button', { name: /^Plan / }).last().click();
+      await page.getByRole('button', { name: 'Plan, Dinner' }).click();
       await shot('add', 1);
       await page.locator('[role=dialog] button').filter({ hasText: /^Tofu/ }).last().click();
       await tap(page, /^All the rest$/, 'radio');
@@ -820,13 +873,13 @@ try {
         await lap(t.toLowerCase());
       }
       await tap(page, /^Eat$/);
-      await page.getByRole('button', { name: /^Add to/ }).click();
+      await addFood(page);
       await lap('add');
       await tap(page, /^Search$/);
       await page.getByPlaceholder('Reis, Skyr').fill('Reis');
       await lap('search');
       await closeSheets(page);
-      await page.getByRole('button', { name: /^Add to/ }).click();
+      await addFood(page);
       await tap(page, /^Describe$/);
       await lap('describe');
       await closeSheets(page);
@@ -839,7 +892,7 @@ try {
       const id = await page.evaluate(() => window.rackDemo.openSession('upper-b'));
       await go('2026-12-17', '18:12');
       await lap('workout');
-      for (let i = 0; i < 9 && (await page.getByRole('button', { name: /^(Done|Tick all)/ }).count()); i++) {
+      for (let i = 0; i < 9 && (await page.getByRole('button', { name: /^Done/ }).count()); i++) {
         const skip = page.getByRole('button', { name: 'Skip rest' });
         if (await skip.count()) {
           if (i === 7) break;
@@ -883,19 +936,8 @@ try {
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 
-  // The mock-ups: each phone on its own.
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 1100 }, deviceScaleFactor: scale });
   const page = await ctx.newPage();
-  if (!ONLY) {
-    await page.goto(`file://${root}docs/mockups.html`);
-    await page.evaluate(() => document.fonts.ready);
-    const phones = page.locator('.phone');
-    const names = ['today-morning', 'today-evening', 'today-rest-day', 'workout-set', 'workout-rest', 'workout-superset', 'eat', 'quick-start-welcome', 'quick-start-gym'];
-    for (let i = 0; i < (await phones.count()); i++) {
-      await phones.nth(i).screenshot({ path: `${out}/mockup-${names[i >> 1]}-${i % 2 ? 'dark' : 'light'}.png` });
-    }
-    await page.screenshot({ path: `${out}/mockups-page-top.png` });
-  }
 
   // One overview sheet of the app per colour scheme, easier to look at than single files.
   const { readdirSync } = await import('node:fs');
@@ -903,7 +945,7 @@ try {
     const files = readdirSync(out).filter((f) => f.startsWith('app-') && f.endsWith(`-${scheme}.png`) && order.includes(f.slice(4).replace(/(-\d)?-(light|dark)\.png$/, '')));
     files.sort((a, b) => order.indexOf(a.slice(4).replace(/(-\d)?-(light|dark)\.png$/, '')) - order.indexOf(b.slice(4).replace(/(-\d)?-(light|dark)\.png$/, '')) || a.localeCompare(b));
     await page.setViewportSize({ width: 6 * 412 + 7 * 24, height: 915 + 2 * 24 });
-    await page.setContent(`<body style="margin:0;padding:24px;background:${scheme === 'dark' ? '#0d0c0b' : '#d9d2c5'};display:flex;flex-wrap:wrap;gap:24px">${files
+    await page.setContent(`<body style="margin:0;padding:24px;background:${scheme === 'dark' ? '#050a08' : '#cfd6ce'};display:flex;flex-wrap:wrap;gap:24px">${files
       .map((f) => `<img src="data:image/png;base64,${readFileSync(`${out}/${f}`).toString('base64')}" style="width:412px;height:915px;border-radius:12px">`)
       .join('')}</body>`);
     await page.screenshot({ path: `${out}/overview-app-${scheme}.png`, fullPage: true });
@@ -933,7 +975,7 @@ async function countTaps() {
     // What the button says (its first line), or its label for icon buttons.
     const text = ((await el.getAttribute('aria-label')) || (await el.evaluate((b) => (b.firstElementChild?.tagName === 'SPAN' ? b.firstElementChild.textContent : b.textContent) ?? ''))).replace(/\s+/g, ' ').trim();
     await el.click();
-    steps.push(text.replace(/(pot · )?\d[\d,]* kcal.*$/, '').trim() || String(name));
+    steps.push(text.replace(/(pot, )?\d[\d,]* kcal.*$/, '').trim() || String(name));
     await page.waitForTimeout(350);
   };
   const open = async (time) => {
@@ -957,7 +999,7 @@ async function countTaps() {
   await open('07:40');
   let before = await counts();
   await press('Less weight');
-  await press(/^Save .* kg$/);
+  await press('Save');
   await done('Weigh-in', 3, async () => (await counts()).weighIns > before.weighIns, 'pre-filled with the last one, nudged once');
   before = await counts();
   await press('Ate it');
@@ -973,23 +1015,22 @@ async function countTaps() {
   // A scanned pack I've had before: last time's amount logs it.
   await open('12:45');
   before = await counts();
-  await press('Scan');
+  await press('Scan a pack');
   await press(/^Last time/);
   await done('Scanned pack I’ve had before', '3 + scan', async () => (await counts()).food > before.food, 'the scan itself isn’t counted');
 
   // Before training: start today's workout, then one set as planned.
   await open('17:35');
   before = await counts();
-  await press(/^Start Upper B$/);
+  await press('Get ready');
   await press(/^Start Upper B$/);
   await done('Start today’s workout', 2, async () => (await counts()).active > before.active);
   steps = [];
   before = await counts();
   await press(/^Done/);
   await done('Set done as planned', 1, async () => (await counts()).sets > before.sets, 'counted from the workout screen');
-  await page.getByRole('button', { name: 'Finish here' }).click().catch(() => undefined);
-  await page.waitForTimeout(300);
-  if (await page.getByRole('button', { name: 'Close' }).count()) await page.getByRole('button', { name: 'Close' }).first().click();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await page.getByRole('button', { name: 'Back to today' }).click();
 
   // Evening: a rough guess for dinner.
   await open('19:50');
@@ -1002,8 +1043,9 @@ async function countTaps() {
   // The AI helper (no budget in §10.3; the real numbers for the record). Demo answers, no network.
   await open('20:30');
   before = await counts();
-  await press('Eat');
-  await press(/^Add to /);
+  await press('Add something');
+  steps[steps.length - 1] = '+';
+  await press('Food');
   await press(/^Describe$/);
   await page.locator('[role=dialog] textarea').fill('200 g rice, 150 g salmon, some cucumber');
   await press(/^Make the list$/);
@@ -1016,19 +1058,21 @@ async function countTaps() {
   await page.evaluate(() => localStorage.setItem('rack.demoKey', '0'));
   await open('20:40');
   await page.evaluate((t) => (window.rackDemoClip = t), CLAUDE_PHOTO);
-  await press('Eat');
-  await press(/^Add to /);
+  await press('Add something');
+  steps[steps.length - 1] = '+';
+  await press('Food');
   await press(/^Photo$/);
   steps = [];
   await press(/^Ask in the Claude app$/);
   await press(/^Paste Claude’s answer$/);
   await page.getByRole('button', { name: 'Log it' }).waitFor().catch(() => undefined); // the food database loads first
-  await done('Photo of a meal, in the Claude app', '6 + sending in Claude', async () => (await page.getByRole('button', { name: 'Log it' }).count()) > 0, 'from the photo taken to the list on screen (before it: Eat → Add to → Photo)');
+  await done('Photo of a meal, in the Claude app', '6 + sending in Claude', async () => (await page.getByRole('button', { name: 'Log it' }).count()) > 0, 'from the photo taken to the list on screen (before it: + → Food → Photo)');
   await open('20:50');
   await page.evaluate((t) => (window.rackDemoClip = t), CLAUDE_DESCRIBED);
   before = await counts();
-  await press('Eat');
-  await press(/^Add to /);
+  await press('Add something');
+  steps[steps.length - 1] = '+';
+  await press('Food');
   await press(/^Describe$/);
   await page.locator('[role=dialog] textarea').fill('200 g rice, 150 g salmon, some cucumber');
   await press(/^Ask in the Claude app$/);
@@ -1060,8 +1104,7 @@ async function countTaps() {
   await open('21:06');
   before = await counts();
   await press('Train');
-  await press(/^My best times/);
-  steps[steps.length - 1] = 'My best times'; // a row button: its title without the line below it
+  await press('Best times');
   await press(/^Add a note$/);
   await page.locator('[role=dialog] textarea').first().fill('Trained before work, ate at 12 and 19.');
   await press(/^Save$/);
@@ -1080,25 +1123,23 @@ async function countTaps() {
   await open('21:10');
   await press('Eat');
   await press(/^Shopping list/);
-  steps[steps.length - 1] = 'Shopping list';
   await done('Shopping list from the usual meals', '–', async () => (await page.getByRole('checkbox').count()) > 0);
   // 0.9: a dinner for tomorrow, chosen on the laptop or the phone, and nothing there can be "eaten" yet.
   await open('21:11');
   await press('Eat');
   await press(/^Next day$/);
   steps[steps.length - 1] = '›';
-  if (await page.getByRole('button', { name: /ate it|skipped/i }).count()) throw new Error('A day ahead offers "Ate it" or "Skipped".');
-  await press(/^Plan Dinner$/);
-  steps[steps.length - 1] = '+ Dinner';
+  if (await page.getByRole('button', { name: /ate it|skip/i }).count()) throw new Error('A day ahead offers "Ate it" or "Skipped".');
+  await press('Plan, Dinner');
+  steps[steps.length - 1] = 'Plan (under Dinner)';
   await page.locator('[role=dialog] button').filter({ hasText: /^Korean/ }).first().click();
   steps.push('Korean beef');
   await page.waitForTimeout(300);
-  await done('Tomorrow’s dinner planned', '–', async () => (await page.getByText('planned', { exact: true }).count()) > 0, 'a dish cooked as a pot: 1 more');
+  await done('Tomorrow’s dinner planned', '–', async () => (await page.getByText(/^planned, /).count()) > 0, 'a dish cooked as a pot: 1 more');
   await open('21:12');
   before = await counts();
   await press('Train');
-  await press(/^Other activity/);
-  steps[steps.length - 1] = 'Other activity';
+  await press(/^Hike or bike$/);
   await press(/^Save$/);
   await done('Another swim like last time', '–', async () => (await counts()).activities > before.activities, 'the last one is filled in');
   await ctx.close();
@@ -1120,4 +1161,5 @@ async function countTaps() {
   writeFileSync(`${root}docs/taps.md`, md);
   console.log(`Tap counts in ${root}docs/taps.md`);
 }
+for (const [name, what] of loud) console.log(`LOOK AT ${name}: ${what}`);
 console.log(`Screenshots in ${out}`);

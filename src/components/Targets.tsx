@@ -4,6 +4,7 @@ import type { Anchor, Entry } from '../engine/food';
 import { dayPicture, type DayPicture, type Targets } from '../engine/targets';
 import { dayKey } from '../lib/day';
 import { db } from '../lib/db';
+import { ChevronDown } from 'lucide-react';
 import { fmtNum } from '../lib/num';
 import { bodyNow, ensureDayTargets, targetsFor, type DayRow } from '../lib/targets';
 
@@ -30,10 +31,44 @@ export const kcalText = (n: number) => `${fmtNum(n)} kcal`;
 /** Calories and protein as two big numbers side by side (they don't fit on one line as a sentence). */
 export function KcalProtein({ kcal, protein }: { kcal: number; protein: number }) {
   return (
-    <p className="flex flex-wrap items-baseline justify-between gap-x-4 font-mono text-[24px] leading-tight font-medium">
+    <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-[23px] leading-tight font-bold tracking-[-0.028em]">
       <span>{kcalText(kcal)}</span>
       <span>{Math.round(protein)} g protein</span>
     </p>
+  );
+}
+
+/** A sentence with its numbers in bold: "Left today: about **990 kcal** and **55 g protein**." */
+export function Sentence({ children }: { children: string }) {
+  return (
+    <p className="text-[23px] leading-[1.34] font-semibold tracking-[-0.028em] text-pretty text-soft">
+      {children.split(/(\d[\d,.]*(?: (?:kcal|kg|g protein|g))?)/).map((x, i) => (i % 2 ? <b key={i} className="whitespace-nowrap text-ink">{x.replace(/[.,]$/, '')}{/[.,]$/.test(x) ? <span className="font-semibold text-soft">{x.slice(-1)}</span> : ''}</b> : x))}
+    </p>
+  );
+}
+
+/**
+ * One bar: what's eaten (green), what's planned (apricot), and for calories the band of the
+ * target as two marks. The line above it says the same in words.
+ */
+function Bar({ label, value, of, eaten, planned, band, max }: { label: string; value: string; of: string; eaten: number; planned: number; band?: [number, number]; max: number }) {
+  const pc = (n: number) => `${Math.max(0, Math.min(100, (n / max) * 100))}%`;
+  return (
+    <span className="block space-y-[7px]">
+      <span className="flex items-baseline justify-between gap-3 text-[15px] font-semibold">
+        <span>{label}</span>
+        <span className="text-soft">
+          <b className="text-ink">{value}</b> of {of}
+        </span>
+      </span>
+      <span className="relative block py-1" aria-hidden>
+        <span className="relative block h-3.5 overflow-hidden rounded-full bg-fill">
+          <span className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: pc(eaten + planned) }} />
+          {eaten > 0 && <span className="absolute inset-y-0 left-0 rounded-full bg-bar shadow-[2px_0_0_var(--color-bg)]" style={{ width: pc(eaten) }} />}
+        </span>
+        {band?.map((x) => <span key={x} className="absolute inset-y-0 w-[3px] -translate-x-1/2 rounded-full bg-ink shadow-[0_0_0_2px_var(--color-bg)]" style={{ left: pc(x) }} />)}
+      </span>
+    </span>
   );
 }
 
@@ -67,8 +102,6 @@ export function DayTargets({ t, anchors, entries, isToday, ahead }: {
   const carbs = food.reduce((s, e) => s + (e.carbs ?? 0), 0);
   const fat = food.reduce((s, e) => s + (e.fat ?? 0), 0);
   const unknownMacros = food.some((e) => e.carbs === undefined || e.fat === undefined);
-  const max = Math.max(t.high, p.eaten.kcal + p.planned.kcal) * 1.04;
-  const pc = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
   const next = isToday ? p.ahead[0] : undefined;
   const shown = ahead ? p.planned : p.eaten;
   const sentence = ahead
@@ -85,46 +118,43 @@ export function DayTargets({ t, anchors, entries, isToday, ahead }: {
           ? `Around ${fmtNum(p.over)} over.`
           : `${fmtNum(Math.max(0, t.kcal - Math.round(p.eaten.kcal)))} kcal under the target.`;
   // §2 Light tracking: meals eaten and protein only, no calories shown. Off: weigh-ins only.
-  if (t.tracking === 'off') return <p className="border-b border-rule py-3 text-[15px] leading-snug text-ink-soft">Tracking is off in this phase: weigh-ins only. Logging food is still fine.</p>;
+  if (t.tracking === 'off') return <p className="px-1 text-[16px] leading-snug text-soft">Tracking is off in this phase: weigh-ins only. Logging food is still fine.</p>;
   if (t.tracking === 'light')
     return (
-      <div className="space-y-1 border-b border-rule py-3">
-        <span className="font-mono text-[15px] font-medium">
-          {Math.round(shown.protein)} <span className="text-ink-soft">of {t.protein} g protein</span>
-        </span>
-        <p className="text-[15px] leading-snug text-ink-soft">Light tracking: meals and protein only.</p>
+      <div className="space-y-1.5">
+        <Bar label="Protein" value={`${Math.round(shown.protein)} g`} of={`${t.protein} g`} eaten={p.eaten.protein} planned={p.planned.protein} max={Math.max(t.protein, p.eaten.protein + p.planned.protein)} />
+        <p className="text-[15px] leading-snug text-soft">Light tracking: meals and protein only.</p>
       </div>
     );
+  const bars = (
+    <span className="block space-y-2">
+      <Bar label="Calories" value={fmtNum(Math.round(shown.kcal))} of={fmtNum(t.kcal)} eaten={p.eaten.kcal} planned={p.planned.kcal} band={[t.low, t.high]} max={Math.max(t.high, p.eaten.kcal + p.planned.kcal) * 1.04} />
+      <Bar label="Protein" value={`${Math.round(shown.protein)} g`} of={`${t.protein} g`} eaten={p.eaten.protein} planned={p.planned.protein} max={Math.max(t.protein, p.eaten.protein + p.planned.protein)} />
+    </span>
+  );
   return (
-    <div className="space-y-2 border-b border-rule py-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-mono text-[15px] font-medium">
-          {fmtNum(Math.round(shown.kcal))} <span className="text-ink-soft">of {fmtNum(t.kcal)} kcal</span>
-        </span>
-        <span className="font-mono text-[15px] font-medium">
-          {Math.round(shown.protein)} <span className="text-ink-soft">of {t.protein} g protein</span>
-        </span>
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <Sentence>{sentence}</Sentence>
+        {next && !p.comesInLow && <p className="text-[16px] leading-snug text-soft">{mealTargetText(next)}</p>}
       </div>
-      {/* Eaten (ink), planned (hatched), and the band as two ticks. The words below say the same. */}
-      <div className="relative h-3 border border-ink" aria-hidden>
-        <div className="absolute inset-y-0 left-0 bg-ink" style={{ width: pc(p.eaten.kcal) }} />
-        <div className="hatch absolute inset-y-0" style={{ left: pc(p.eaten.kcal), width: pc(p.planned.kcal) }} />
-        <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: pc(t.low) }} />
-        <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: pc(t.high) }} />
-      </div>
-      {next && !p.comesInLow && <p className="text-[16px] leading-snug">{mealTargetText(next)}</p>}
-      <p className="text-[16px] leading-snug">{sentence}</p>
-      {!ahead && (
-        <button onClick={() => setMore(!more)} aria-expanded={more} className="label min-h-12 text-[11px] text-ink-soft active:bg-fill">
-          {more ? 'Less' : 'Carbs and fat'}
+      {ahead ? (
+        bars
+      ) : (
+        // Carbs and fat open with a tap on the bars.
+        <button onClick={() => setMore(!more)} aria-expanded={more} aria-label="Carbs and fat" className="block w-full text-left active:opacity-80">
+          {bars}
+          <span className="mt-1 flex items-center justify-end gap-1 text-[15px] text-soft">
+            Carbs and fat <ChevronDown size={18} strokeWidth={2} className={more ? 'rotate-180' : ''} aria-hidden />
+          </span>
         </button>
       )}
       {more && (
-        <p className="font-mono text-[13.5px] leading-relaxed text-ink-soft">
-          Carbs {Math.round(carbs)} g of about {t.carbs} g · fat {Math.round(fat)} g, at least {t.fat} g
-          {unknownMacros ? ' · some entries have only calories and protein' : ''}
+        <p className="!mt-1 text-[15px] leading-relaxed text-soft">
+          Carbs {Math.round(carbs)} g of about {t.carbs} g. Fat {Math.round(fat)} g, at least {t.fat} g.
+          {unknownMacros ? ' Some entries have only calories and protein.' : ''}
           <br />
-          Band {fmtNum(t.low)}–{fmtNum(t.high)} kcal{t.mode === 'cut' ? ' · Cut' : ''}
+          The two marks: {fmtNum(t.low)}–{fmtNum(t.high)} kcal is on target{t.mode === 'cut' ? ' in this Cut' : ''}.
         </p>
       )}
     </div>

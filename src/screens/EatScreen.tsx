@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, ScanLine } from 'lucide-react';
-import { laptop } from '../lib/mode';
+import { Check, ChevronLeft, ChevronRight, ListChecks, Plus, CalendarDays, Clock, CookingPot } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { AddSheet, EntrySheet, mealName, numbers, useFoodDay, UsualRow } from '../components/FoodSheets';
 import { FillSheet, fillWord } from '../components/AiSheets';
 import { FoodFlow } from '../components/FoodFlow';
-import { Gear } from '../components/Gear';
 import { DayTargets, useDayTargets } from '../components/Targets';
 import { LowCard, ReminderCard } from '../components/EatCards';
 import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
 import { toast } from '../components/Toast';
-import { Box, Button, RowButton, Screen, Section, Skeleton } from '../components/ui';
+import { Button, Heading, List, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { BETWEEN, mealAt, mealNumbers, totals, usualFor, type Anchor, type Entry, type UsualMeal } from '../engine/food';
 import { dayPicture } from '../engine/targets';
 import { PLAN_DAYS } from '../engine/tuning';
@@ -40,8 +38,8 @@ const comes = (day: string, anchors: Anchor[], usuals: UsualMeal[], entries: Ent
   });
 
 /**
- * §10.2 Eat: today by meals with usual meals filled in, targets for the day and each meal,
- * one big + that picks the meal from the time, scan right next to it, arrows for other days.
+ * §10.2 Eat: what's left as a sentence and two bars, then the day by meals with usual meals filled
+ * in, arrows for other days. Adding: at each meal, or + in the tab bar, which picks the meal.
  * Days ahead are for planning (§6.2): nothing counts there until it's eaten.
  */
 export function EatScreen({ nav }: { nav: Nav }) {
@@ -65,7 +63,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
       }),
     [],
   );
-  if (!f || !tg) return <Screen title="Eat" right={<Gear nav={nav} />}><Skeleton /></Screen>;
+  if (!f || !tg) return <Screen title="Eat"><Skeleton /></Screen>;
   const t = totals(f.entries);
   const isToday = day === today;
   const ahead = day > today;
@@ -82,34 +80,33 @@ export function EatScreen({ nav }: { nav: Nav }) {
   return (
     <Screen
       title="Eat"
-      meta={
-        <span className="flex items-center gap-1">
-          <button aria-label="Day before" onClick={() => setDay(addDays(day, -1))} className="-ml-2 flex h-12 w-10 items-center justify-center active:bg-fill">
-            <ChevronLeft size={20} strokeWidth={1.6} />
+      right={
+        <span className="-mr-2.5 flex items-center">
+          <button aria-label="Day before" onClick={() => setDay(addDays(day, -1))} className="flex h-12 w-12 items-center justify-center rounded-full active:bg-fill">
+            <ChevronLeft size={22} strokeWidth={2.2} />
           </button>
-          <span className="min-w-[96px] text-center">{isToday ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : day === addDays(today, 1) ? 'Tomorrow' : dayName(day)}</span>
-          <button aria-label="Next day" disabled={day >= addDays(today, PLAN_DAYS)} onClick={() => setDay(addDays(day, 1))} className="flex h-12 w-10 items-center justify-center active:bg-fill disabled:opacity-25">
-            <ChevronRight size={20} strokeWidth={1.6} />
+          <span className="min-w-[72px] text-center text-[16px] font-bold">{isToday ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : day === addDays(today, 1) ? 'Tomorrow' : dayName(day)}</span>
+          <button aria-label="Next day" disabled={day >= addDays(today, PLAN_DAYS)} onClick={() => setDay(addDays(day, 1))} className="flex h-12 w-12 items-center justify-center rounded-full active:bg-fill disabled:opacity-25">
+            <ChevronRight size={22} strokeWidth={2.2} />
           </button>
         </span>
       }
-      right={<Gear nav={nav} />}
     >
       {tg.t ? (
         <DayTargets t={tg.t} anchors={f.anchors} entries={planned} isToday={isToday} ahead={ahead} />
       ) : ahead ? (
-        <p className="border-b border-rule py-[11px] font-mono text-[15px] font-medium">{planned.length ? `${numbers(totals(planned.map((e) => ({ ...e, planned: undefined }))))} planned` : 'Nothing planned'}</p>
+        <p className="px-1 text-[17px] font-bold">{planned.length ? `${numbers(totals(planned.map((e) => ({ ...e, planned: undefined }))))} planned` : 'Nothing planned'}</p>
       ) : (
-        <div className="flex items-baseline justify-between gap-3 border-b border-rule py-[11px]">
-          <span className="font-mono text-[15px] font-medium">{t.kcal || t.protein ? numbers({ kcal: t.kcal, protein: t.protein, estimate: t.estimate }) : 'Nothing logged'}</span>
-          <span className="label text-[11px] text-ink-soft">{f.status === 'complete' ? '✓ complete' : f.status === 'partial' ? 'partial' : f.status === 'not-tracked' ? 'not tracked' : `${f.missing.length} to go`}</span>
+        <div className="flex items-baseline justify-between gap-3 px-1">
+          <span className="text-[17px] font-bold">{t.kcal || t.protein ? numbers({ kcal: t.kcal, protein: t.protein, estimate: t.estimate }) : 'Nothing logged'}</span>
+          <span className="text-[15px] text-soft">{f.status === 'complete' ? 'complete' : f.status === 'partial' ? 'partial' : f.status === 'not-tracked' ? 'not tracked' : `${f.missing.length} to go`}</span>
         </div>
       )}
 
       {isToday && !tg.t && tg.missing.length > 0 && (
         <Section label="Targets">
           <p className="text-[16px] leading-snug">For calorie and protein targets I need your {tg.missing.join(', ')}.</p>
-          <Button kind="solid" className="w-full" onClick={() => nav.open('me')}>
+          <Button kind="fill" className="w-full" onClick={() => nav.open('me')}>
             Fill in
           </Button>
         </Section>
@@ -121,10 +118,10 @@ export function EatScreen({ nav }: { nav: Nav }) {
         <Section label="Your usual breakfast">
           <p className="text-[16px] leading-snug">If breakfast is mostly the same, set it once. From then on it’s one tap each morning.</p>
           <div className="flex gap-2">
-            <Button kind="solid" className="flex-1" onClick={() => nav.open('meal', { id: 'new', usual: 'breakfast' })}>
+            <Button kind="fill" className="flex-1" onClick={() => nav.open('meal', { id: 'new', usual: 'breakfast' })}>
               Set it up
             </Button>
-            <Button kind="outline" className="flex-1" onClick={() => setMeta('usualAsked', true)}>
+            <Button kind="fill" className="flex-1" onClick={() => setMeta('usualAsked', true)}>
               It varies
             </Button>
           </div>
@@ -136,52 +133,58 @@ export function EatScreen({ nav }: { nav: Nav }) {
         const usual = a.id !== BETWEEN ? usualFor(f.usuals, a.id, day) : undefined;
         const food = mine.filter((e) => e.kind === 'food' && !e.planned);
         const goal = picture?.ahead.find((x) => x.anchor.id === a.id);
-        const right = food.length > 1 ? numbers(totals(food)) : goal && isToday ? `${a.time} · ~${goal.kcal} kcal · ${goal.protein} g` : a.time;
+        const word = ahead ? (usual && !mine.length ? 'Something else' : 'Plan') : a.main && !mine.length ? 'Add or skip' : 'Add';
+        const right = food.length > 1 ? numbers(totals(food)) : goal && isToday ? `${a.time}, ~${goal.kcal} kcal, ${goal.protein} g` : a.time;
         return (
-          <Section key={a.id} label={a.name} right={right}>
+          <Section key={a.id} label={a.name} right={right} className="rows !space-y-0 !px-4 !py-0">
             {mine.map((e) => (
-              <div key={e.id} className="flex items-center gap-2 border-t border-rule first:border-t-0">
-                <button onClick={() => (e.fill ? setFill(e) : setEdit(e))} className="flex min-h-12 min-w-0 flex-1 items-baseline gap-3 py-2 text-left active:bg-fill">
-                  <span className={`min-w-0 flex-1 text-[16.5px] ${e.kind !== 'food' || e.planned || e.fill ? 'text-ink-soft italic' : ''}`}>
-                    {e.kind === 'skipped' ? 'Skipped' : e.kind === 'unknown' ? 'Don’t know' : (e.name ?? 'Food')}
-                    {e.planned && <span className="label ml-2 border border-ink px-1 text-[10px] not-italic">planned</span>}
-                    {e.fill && <span className="block font-mono text-[13px] not-italic">{fillWord(e.fill)}</span>}
+              <div key={e.id} className="flex items-center gap-2">
+                <button onClick={() => (e.fill ? setFill(e) : setEdit(e))} className="flex min-h-[62px] min-w-0 flex-1 items-center gap-3 py-2 text-left active:opacity-60">
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-[16px] leading-snug tracking-[-0.012em] ${e.kind !== 'food' ? 'font-bold text-soft' : 'font-bold'}`}>
+                      {e.kind === 'skipped' ? 'Skipped' : e.kind === 'unknown' ? 'Don’t know' : (e.name ?? 'Food')}
+                    </span>
+                    {e.fill && <span className="block text-[15px] leading-snug text-soft">{fillWord(e.fill)}</span>}
                     {/* Planned: the numbers go under the name, to leave room for "Ate it". */}
-                    {e.planned && <span className="block font-mono text-[13px] not-italic">{numbers(e)}</span>}
+                    {e.planned && <span className="block text-[15px] leading-snug text-soft">planned, {numbers(e)}</span>}
                   </span>
-                  {e.kind === 'food' && !e.planned && !e.fill && <span className="shrink-0 font-mono text-[13px] text-ink-soft">{numbers(e)}</span>}
+                  {e.kind === 'food' && !e.planned && !e.fill && <span className="max-w-[46%] shrink-0 text-right text-[15px] leading-snug font-semibold text-soft">{numbers(e)}</span>}
                 </button>
                 {e.planned && !ahead && (
                   <Button
-                    kind="solid"
-                    className="!min-h-12 shrink-0 !px-3"
+                    kind="fill"
+                    className="shrink-0"
                     onClick={async () => {
                       await confirmPlanned(e);
                       lightTap();
                       toast(`${e.name ?? 'Meal'} logged.`, { undo: () => void saveEntry(e) });
                     }}
                   >
-                    Ate it
+                    <Check size={20} strokeWidth={2.4} aria-hidden /> Ate it
                   </Button>
                 )}
                 {e.fill && (
-                  <Button kind="solid" className="!min-h-12 shrink-0 !px-3" onClick={() => setFill(e)}>
+                  <Button kind="fill" className="shrink-0" onClick={() => setFill(e)}>
                     {e.fill.state === 'ready' ? 'Check' : 'Fill in'}
                   </Button>
                 )}
               </div>
             ))}
             {!mine.length && usual && ahead && (
-              <p className="text-[16.5px] leading-snug text-ink-soft">
+              <p className="py-3 text-[16px] leading-snug font-bold tracking-[-0.012em]">
                 {usual.name}
-                <span className="block font-mono text-[13px]">your usual · {numbers(mealNumbers(usual.items))}</span>
+                <span className="block text-[15px] font-bold tracking-normal text-soft">your usual, {numbers(mealNumbers(usual.items))}</span>
               </p>
             )}
-            {!mine.length && usual && !ahead && <UsualRow u={usual} day={day} main={a.main} />}
+            {!mine.length && usual && !ahead && (
+              <div className="py-3.5">
+                <UsualRow u={usual} day={day} main={a.main} />
+              </div>
+            )}
             {(mine.length > 0 || !usual || ahead) && (
               <div className="flex items-center justify-between gap-2">
-                <button onClick={() => setAdd({ meal: a.id })} className="label flex min-h-12 items-center gap-1.5 text-ink-soft active:bg-fill">
-                  <Plus size={16} strokeWidth={2} /> {ahead ? (usual && !mine.length ? 'Something else' : 'Plan') : a.main && !mine.length ? 'Add or mark as skipped' : 'Add'}
+                <button onClick={() => setAdd({ meal: a.id })} aria-label={`${word}, ${a.name}`} className="flex min-h-14 flex-1 items-center gap-2 text-left text-[16px] font-semibold active:opacity-60">
+                  <Plus size={20} strokeWidth={2.2} aria-hidden /> {word}
                 </button>
                 {/* §6.2 several entries combined into one. */}
                 {food.length > 1 && (
@@ -193,7 +196,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
                         await Promise.all(food.map((e) => saveEntry(e)));
                       } });
                     }}
-                    className="label min-h-12 px-1 text-[11px] text-ink-soft underline underline-offset-4 active:bg-fill"
+                    className="min-h-14 text-[15px] font-semibold text-soft active:opacity-60"
                   >
                     Combine into one
                   </button>
@@ -206,23 +209,24 @@ export function EatScreen({ nav }: { nav: Nav }) {
 
       {isToday && inFridge.length > 0 && (
         // §6.3 every pot with something left, however old: it may be in the freezer.
-        <Section label="Left over" right={`for ${mealName(f.anchors, plusMeal).toLowerCase()}`}>
-          <div>
+        <section className="space-y-2.5">
+          <Heading right={`for ${mealName(f.anchors, plusMeal).toLowerCase()}`}>Left over</Heading>
+          <List>
             {inFridge.map((o) => (
-              <div key={o.pot.id} className="flex items-center gap-2 border-t border-rule first:border-t-0">
-                <button onClick={() => setPot(o)} className="min-h-14 min-w-0 flex-1 py-2 text-left active:bg-fill">
+              <div key={o.pot.id} className="flex items-center gap-2">
+                <button onClick={() => setPot(o)} className="min-h-16 min-w-0 flex-1 py-2.5 text-left active:opacity-60">
                   <PotLines o={o} day={day} />
                 </button>
-                <Button kind="solid" className="!min-h-12 shrink-0 !px-3" onClick={() => void logOffer(o, plusMeal, day)}>
+                <Button kind="fill" className="shrink-0" onClick={() => void logOffer(o, plusMeal, day)}>
                   {offerWord(o)}
                 </Button>
               </div>
             ))}
-          </div>
-        </Section>
+          </List>
+        </section>
       )}
 
-      <p className="pt-2 text-[13.5px] leading-snug text-ink-soft">
+      <p className="px-1 text-[15px] leading-snug text-soft">
         {ahead ? (
           'A plan counts once you tap “Ate it” on the day. The shopping list knows about it.'
         ) : (
@@ -233,36 +237,32 @@ export function EatScreen({ nav }: { nav: Nav }) {
         )}
       </p>
       {day < today && f.entries.some((e) => e.kind === 'food') && (
-        <Box className="mt-3">
-          <button
-            className="font-semibold underline underline-offset-4"
-            onClick={async () => {
-              const copies = await copyEntries(f.entries, today);
-              toast(`${copies.length} ${copies.length === 1 ? 'entry' : 'entries'} copied to today.`, { undo: () => void Promise.all(copies.map((c) => deleteEntry(c.id))) });
-            }}
-          >
-            Copy this day to today
-          </button>
-        </Box>
+        <Button
+          kind="fill"
+          className="w-full"
+          onClick={async () => {
+            const copies = await copyEntries(f.entries, today);
+            toast(`${copies.length} ${copies.length === 1 ? 'entry' : 'entries'} copied to today.`, { undo: () => void Promise.all(copies.map((c) => deleteEntry(c.id))) });
+          }}
+        >
+          Copy this day to today
+        </Button>
       )}
-      <div className="pt-2">
-        <RowButton title="This week" detail="Daily totals and the week’s average" onClick={() => nav.open('foodWeek')} />
-        <RowButton title="My meals" detail="Saved meals, usual meals, cooking a pot" onClick={() => nav.open('meals')} />
-        <RowButton title="Shopping list" detail="From your usual meals and what you plan to cook" onClick={() => nav.open('shopping')} />
-        <RowButton title="Meal times" detail={f.anchors.map((x) => `${x.name} ${x.time}`).join(' · ')} onClick={() => nav.open('mealTimes')} />
+      <div className="grid grid-cols-2 gap-2">
+        <Tile icon={CookingPot} onClick={() => nav.open('meals')}>
+          My meals
+        </Tile>
+        <Tile icon={ListChecks} onClick={() => nav.open('shopping')}>
+          Shopping list
+        </Tile>
+        <Tile icon={CalendarDays} onClick={() => nav.open('foodWeek')}>
+          This week
+        </Tile>
+        <Tile icon={Clock} onClick={() => nav.open('mealTimes')}>
+          Meal times
+        </Tile>
       </div>
 
-      <div className="h-24" aria-hidden />
-      <div className="pointer-events-none fixed right-0 left-(--side) z-20 mx-auto flex max-w-xl justify-end gap-2 px-[18px] wide:max-w-2xl" style={{ bottom: 'calc(var(--tabs) + 14px + env(safe-area-inset-bottom))' }}>
-        {!laptop && (
-          <button onClick={() => setScan({ meal: plusMeal })} aria-label="Scan a pack" className="pointer-events-auto flex h-16 w-16 items-center justify-center border-2 border-ink bg-bg active:bg-fill">
-            <ScanLine size={26} strokeWidth={1.8} />
-          </button>
-        )}
-        <button onClick={() => setAdd({ meal: plusMeal })} aria-label={`${ahead ? 'Plan' : 'Add to'} ${mealName(f.anchors, plusMeal)}`} className="pointer-events-auto flex h-16 items-center gap-2 bg-accent px-5 font-mono text-[14px] font-semibold tracking-[0.07em] text-on-accent uppercase active:brightness-95">
-          <Plus size={24} strokeWidth={2.2} /> {mealName(f.anchors, plusMeal)}
-        </button>
-      </div>
       {add && <AddSheet day={day} meal={add.meal} scan={add.scan} onClose={() => setAdd(null)} />}
       {scan && (
         <FoodFlow start="scan" code={scan.code} target={{ kind: 'log', day, meal: scan.meal || plusMeal, mealName: mealName(f.anchors, scan.meal || plusMeal), ...(ahead ? { planned: true } : {}) }} onClose={() => setScan(null)} />

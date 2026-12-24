@@ -13,8 +13,8 @@ import { Sheet } from './Sheet';
 import { toast } from './Toast';
 import { Button } from './ui';
 
-/** "694 kcal · 34 g", for buttons. */
-const short = (n: { kcal?: number; protein?: number }) => [n.kcal !== undefined ? `${fmtNum(n.kcal)} kcal` : '', n.protein !== undefined ? `${Math.round(n.protein)} g` : ''].filter(Boolean).join(' · ');
+/** "694 kcal, 34 g", for buttons. */
+const short = (n: { kcal?: number; protein?: number }) => [n.kcal !== undefined ? `${fmtNum(n.kcal)} kcal` : '', n.protein !== undefined ? `${Math.round(n.protein)} g` : ''].filter(Boolean).join(', ');
 const pc = (share: number) => `${Math.round(share * 100)}\u00a0%`;
 
 /** "The rest" or "40 %": what one tap logs. */
@@ -31,13 +31,16 @@ export async function logOffer(o: OpenPot, meal: string, day: string, planned = 
 /** "cooked on Sunday", seen from today also when I'm planning a later day; "to cook on Friday". */
 const when = (o: OpenPot, day: string) => cookedWhen(o.pot.cooked, day < dayKey() ? day : dayKey(), o.toCook);
 
+/** When an open pot was cooked and what's left of it, for the big card. */
+export const potFacts = (o: OpenPot, day: string) => [`${when(o, day).replace(/^./, (c) => c.toUpperCase())}, ${pc(o.left)} left`, short(portionOf(mealNumbers(o.pot.items), o.left))];
+
 /** The two lines about an open pot: its name, then when it was cooked and what's left. */
 export function PotLines({ o, day }: { o: OpenPot; day: string }) {
   return (
     <span className="block">
-      <span className="block text-[17px] font-medium">{o.pot.name}</span>
-      <span className="block font-mono text-[13px] text-ink-soft">
-        {when(o, day)} · {pc(o.left)} left · {short(portionOf(mealNumbers(o.pot.items), o.left))}
+      <span className="block text-[17px] leading-snug font-bold tracking-[-0.012em]">{o.pot.name}</span>
+      <span className="block text-[15px] text-soft">
+        {when(o, day)}, {pc(o.left)} left, {short(portionOf(mealNumbers(o.pot.items), o.left))}
       </span>
     </span>
   );
@@ -85,7 +88,7 @@ function NewPot({ m, plan, onLog }: { m: SavedMeal; plan?: boolean; onLog: (c: P
   const kept: Keep | undefined = keep === 'some' ? (some ? Math.min(1, some / 100) : undefined) : keep;
   return (
     <>
-      <p className="-mt-2 font-mono text-[13.5px] text-ink-soft">whole pot · {numbers(whole)}</p>
+      <p className="text-[15px] text-soft">whole pot, {numbers(whole)}</p>
       <div className="space-y-2">
         <div className="label">Keep any for later?</div>
         <Seg
@@ -98,12 +101,12 @@ function NewPot({ m, plan, onLog }: { m: SavedMeal; plan?: boolean; onLog: (c: P
           onChange={setKeep}
         />
         {keep === 'some' && <NumberField label="Kept" unit="% of the pot" decimal={false} value={some} onChange={setSome} />}
-        {keep === 'rest' && <p className="text-[14px] leading-snug text-ink-soft">Nobody else eats from it: whatever you don’t log now is left.</p>}
+        {keep === 'rest' && <p className="text-[15px] leading-snug text-soft">Nobody else eats from it: whatever you don’t log now is left.</p>}
       </div>
       {usual && (
-        <Button big kind="solid" className="w-full !justify-between" disabled={kept === undefined} onClick={() => onLog({ share: usual, keep: kept })}>
+        <Button big  className="w-full !justify-between" disabled={kept === undefined} onClick={() => onLog({ share: usual, keep: kept })}>
           <span className="whitespace-nowrap">Your usual {pc(usual)}</span>
-          <span className="font-normal whitespace-nowrap normal-case">{short(portionOf(whole, usual))}</span>
+          <span className="font-semibold whitespace-nowrap">{short(portionOf(whole, usual))}</span>
         </Button>
       )}
       <Amount items={m.items} usual={usual} servings={m.pot?.servings} potG={m.pot?.potG} main={!usual} plan={plan} disabled={kept === undefined} onLog={(share) => onLog({ share, keep: kept })} />
@@ -119,21 +122,21 @@ function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; p
   // My usual portion is a second button only when it isn't the rest anyway.
   const both = usual !== undefined && usual < left - 0.02;
   const rest = (
-    <Button big kind={offer.rest ? 'solid' : 'outline'} className="w-full !justify-between" onClick={() => onLog({ share: left, from: pot })}>
+    <Button big kind={offer.rest ? 'primary' : 'fill'} className="w-full !justify-between" onClick={() => onLog({ share: left, from: pot })}>
       <span className="whitespace-nowrap">The rest, {pc(left)}</span>
-      <span className="font-normal whitespace-nowrap normal-case">{short(portionOf(whole, left))}</span>
+      <span className="font-semibold whitespace-nowrap">{short(portionOf(whole, left))}</span>
     </Button>
   );
   const mine = both && (
-    <Button big kind={offer.rest ? 'outline' : 'solid'} className="w-full !justify-between" onClick={() => onLog({ share: usual, from: pot })}>
+    <Button big kind={offer.rest ? 'fill' : 'primary'} className="w-full !justify-between" onClick={() => onLog({ share: usual, from: pot })}>
       <span className="whitespace-nowrap">Your usual {pc(usual)}</span>
-      <span className="font-normal whitespace-nowrap normal-case">{short(portionOf(whole, usual))}</span>
+      <span className="font-semibold whitespace-nowrap">{short(portionOf(whole, usual))}</span>
     </Button>
   );
   return (
     <>
-      <p className="-mt-2 font-mono text-[13.5px] text-ink-soft">
-        {when(o, day)} · {pc(left)} left
+      <p className="text-[15px] text-soft">
+        {when(o, day)}, {pc(left)} left
       </p>
       <div className="space-y-2">
         {offer.rest ? rest : mine}
@@ -141,10 +144,10 @@ function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; p
       </div>
       <Amount items={pot.items} potG={pot.potG} max={left} plan={plan} onLog={(share) => onLog({ share, from: pot })} />
       {o.toCook ? null : fix ? (
-        <div className="space-y-2 border-t border-rule pt-3">
+        <div className="space-y-2">
           <NumberField label="Left now" unit="% of the pot" decimal={false} autoFocus value={pct} onChange={setPct} />
           <Button
-            kind="outline"
+            kind="fill"
             className="w-full"
             disabled={pct === undefined || pct > 100}
             onClick={async () => {
@@ -157,12 +160,12 @@ function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; p
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2 border-t border-rule pt-3">
-          <Button kind="outline" onClick={() => setFix(true)}>
+        <div className="grid grid-cols-2 gap-2">
+          <Button kind="fill" onClick={() => setFix(true)}>
             Not {pc(left)}?
           </Button>
           <Button
-            kind="outline"
+            kind="fill"
             onClick={async () => {
               await finishPot(pot.id);
               toast(`${pot.name}: nothing left.`, { undo: () => void reopenPot(pot) });
@@ -212,14 +215,14 @@ function Amount({ items, usual, servings: s0, potG: g0, max, main, plan, disable
       {kind === 'share' && <NumberField label="My share" unit="% of the pot" decimal={false} value={pct} onChange={setPct} />}
       {kind === 'servings' && <NumberField label="Servings" unit="in the pot" decimal={false} value={servings} onChange={setServings} />}
       {kind === 'plate' && (
-        <div className="space-y-1">
+        <div className="space-y-2">
           <NumberField label="Whole pot" unit="g" decimal={false} value={potG} onChange={setPotG} />
           <NumberField label="My plate" unit="g" decimal={false} value={plateG} onChange={setPlateG} />
         </div>
       )}
-      {share !== undefined && max !== undefined && share > max + 0.005 && <p className="text-[14px] leading-snug text-ink-soft">More than the {pc(max)} Rack thinks is left. That’s fine: the pot is empty then.</p>}
-      <Button kind={main ? 'solid' : 'outline'} className="w-full" disabled={!share || disabled} onClick={() => share && onLog(share)}>
-        {plan ? 'Plan' : 'Log'} {share ? `${pc(share)} · ${short(portionOf(whole, share))}` : ''}
+      {share !== undefined && max !== undefined && share > max + 0.005 && <p className="text-[15px] leading-snug text-soft">More than the {pc(max)} Rack thinks is left. That’s fine: the pot is empty then.</p>}
+      <Button kind={main ? 'primary' : 'fill'} className="w-full" disabled={!share || disabled} onClick={() => share && onLog(share)}>
+        {plan ? 'Plan' : 'Log'} {share ? `${pc(share)}, ${short(portionOf(whole, share))}` : ''}
       </Button>
     </div>
   );

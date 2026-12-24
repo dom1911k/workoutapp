@@ -6,7 +6,7 @@ import type { Injury } from '../lib/training';
 import { Seg, TextField } from './inputs';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
-import { Button } from './ui';
+import { Button, Choice } from './ui';
 
 export interface InjuryDraft {
   area?: Area;
@@ -15,7 +15,7 @@ export interface InjuryDraft {
 }
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="space-y-2 border-t border-rule py-3">
+  <div className="space-y-2">
     <div className="label">{label}</div>
     {children}
   </div>
@@ -24,18 +24,13 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 /** §4 step 4: body area, hurts now or an old injury, and what sets it off. */
 export function InjuryFields({ value, onChange }: { value: InjuryDraft; onChange: (v: InjuryDraft) => void }) {
   return (
-    <>
+    <div className="space-y-5">
       <Row label="Where">
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           {AREAS.map((a) => (
-            <button
-              key={a.id}
-              aria-pressed={value.area === a.id}
-              onClick={() => onChange({ ...value, area: a.id })}
-              className={`min-h-12 border-[1.5px] px-3 text-left text-[15px] ${value.area === a.id ? 'border-ink bg-ink text-bg' : 'border-rule active:bg-fill'}`}
-            >
+            <Choice key={a.id} on={value.area === a.id} onClick={() => onChange({ ...value, area: a.id })}>
               {a.name}
-            </button>
+            </Choice>
           ))}
         </div>
       </Row>
@@ -48,14 +43,14 @@ export function InjuryFields({ value, onChange }: { value: InjuryDraft; onChange
           value={value.now ? 1 : 0}
           onChange={(v) => onChange({ ...value, now: !!v })}
         />
-        <p className="text-[14px] text-ink-soft">
+        <p className="text-[15px] text-soft">
           {value.now ? 'Exercises that load it are left out where there’s another way, until you say it’s fine again.' : 'Where two exercises are close, the one easier on it comes first.'}
         </p>
       </Row>
       <Row label="What sets it off (optional)">
         <TextField placeholder="Pressing overhead, deep squats …" value={value.trigger} onChange={(trigger) => onChange({ ...value, trigger })} />
       </Row>
-    </>
+    </div>
   );
 }
 
@@ -69,7 +64,6 @@ export function HurtsSheet({ onClose }: { onClose: () => void }) {
       <InjuryFields value={d} onChange={setD} />
       <Button
         big
-        kind="solid"
         className="w-full"
         disabled={!d.area}
         onClick={async () => {

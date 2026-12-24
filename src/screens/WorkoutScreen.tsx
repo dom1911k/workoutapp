@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bandage, Check, CircleAlert, Ellipsis, Info, NotebookPen, Repeat2, Undo2, type LucideIcon } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
-import { ReserveChips, Stepper } from '../components/inputs';
+import { BigButton, GreenHeader, GreenPage, GreenPill } from '../components/Green';
+import { NumberPanel, ReserveChips } from '../components/inputs';
 import { BandSwatch, PlateChangeText, Sleeve } from '../components/Plates';
 import { SyncLine } from '../components/SyncLine';
 import { toast } from '../components/Toast';
-import { Button, Num, Skeleton } from '../components/ui';
+import { Button, Fit, Name, Skeleton } from '../components/ui';
 import { AddExerciseSheet, MenuSheet, NoteSheet, PainSheet, PrefRow, SwapSheet } from '../components/WorkoutSheets';
 import { bandsByLevel } from '../engine/gym';
 import { changeBetween, changeTo, loadsFor, nearest, stepDown, stepUp, type Sleeve as SleeveT } from '../engine/plates';
@@ -20,7 +21,6 @@ import { isNative, Rack } from '../lib/native';
 import { fmtKg } from '../lib/num';
 import { keepScreenOn, restTimer, type Rest } from '../lib/restTimer';
 import {
-  addSet,
   answerReserve,
   current,
   finishSession,
@@ -30,7 +30,6 @@ import {
   restAfter,
   setsOf,
   undoLast,
-  updateItem,
   visibleItems,
   weightWords,
   type PlanItem,
@@ -40,6 +39,9 @@ import {
 import { activeGym, setupNote } from '../lib/training';
 
 const KIND: Record<string, string> = { warmup: 'Warm-up', calibration: 'Finding the weight', heavy: 'Heavy set', lighter: 'Lighter set', work: 'Set' };
+
+/** Done sits at the same place on every set, so a second tap right after the first doesn't count. */
+const SECOND_TAP_MS = 350;
 
 /** The plates on the bar before a set: every barbell set done so far, in the order it was done. */
 function sleeveBefore(gym: Gym, s: SessionRow, sets: SetRow[]): SleeveT {
@@ -80,6 +82,10 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const [rest, setRest] = useState<Rest | null>(null);
   const [now, setNow] = useState(Date.now());
   const [lastRow, setLastRow] = useState<SetRow | null>(null);
+  // Whether that set had a rest after it, and whether I answered "how many more" here, not on the rest screen.
+  const [rested, setRested] = useState(false);
+  const [answeredHere, setAnsweredHere] = useState(false);
+  const [why, setWhy] = useState('');
   const [sheet, setSheet] = useState<null | 'pain' | 'swap' | 'note' | 'menu' | 'add'>(null);
   const [edit, setEdit] = useState<{ key: string; weight?: number; band?: string; reps: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -140,8 +146,13 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
     setRest(null);
   };
 
-  if (!session || !sets || !gym) return <div className="px-[18px] pt-safe"><Skeleton /></div>;
-  if (session.status !== 'active') return <div className="px-[18px] pt-safe"><p className="py-10 text-[18px]">This workout is finished.</p><Button onClick={() => nav.back()}>Back</Button></div>;
+  if (!session || !sets || !gym) return <GreenPage footer={null}><Skeleton /></GreenPage>;
+  if (session.status !== 'active')
+    return (
+      <GreenPage footer={<BigButton onClick={() => nav.back()}>Back</BigButton>}>
+        <p className="py-10 text-[18px]">This workout is finished.</p>
+      </GreenPage>
+    );
 
   const seq = order(session, sets);
   const visible = visibleItems(session, sets).filter((i) => !i.skipped);
@@ -154,7 +165,6 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
     },
     pace ?? learnedPace({ main: [], accessory: [] }),
   );
-  const exerciseNo = x ? visible.findIndex((i) => i.key === x.item.key) + 1 : visible.length;
 
   const done = async () => {
     if (!x || busy) return;
@@ -166,14 +176,16 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       const r = await logSet(session, x, { weight: x.item.load === 'barbell' || x.item.load === 'dumbbell' ? weight : undefined, band, reps, reserve: asked });
       setEdit(null);
       setLastRow(ask ? r.row : null);
+      setAnsweredHere(false);
       if (r.note) toast(r.note, 3500);
       const after = [...sets, r.row];
       const next = current(r.session, after);
       const secs = next ? restAfter(r.session, after, x) : 0;
+      setRested(!past && secs > 0);
       if (next && secs > 0) await startRest(secs, `Next: ${next.item.name}, ${setText(next.item, next.set.weight, next.set.reps, bandName(next.set.band))}`);
       else if (rest) await skipRest();
     } finally {
-      setBusy(false);
+      setTimeout(() => setBusy(false), SECOND_TAP_MS);
     }
   };
 
@@ -230,50 +242,58 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const lastAnswered = lastRow ? (sets.find((r) => r.id === lastRow.id)?.reserve ?? undefined) : undefined;
   const answer = async (n: number) => {
     if (!lastRow) return;
+    if (!resting) setAnsweredHere(true);
     const r = await answerReserve(session, sets.find((s) => s.id === lastRow.id) ?? lastRow, n);
     if (r.note) toast(r.note, 3500);
   };
+  // §5.7: the question belongs to the rest. After it, it only stays when my answer sets the next
+  // weight and is still missing, or when there was no rest after that set.
+  const setsWeight = !!lastItem && lastItem.mode !== 'normal';
+  const askAfterRest = !rested || (setsWeight && (lastAnswered === undefined || answeredHere));
   const reserveQuestion = lastRow && lastItem && (
-    <section className="space-y-2.5 border-b border-rule pt-3 pb-4">
-      <div className="label">How many more could you have done?</div>
-      <p className="text-[14.5px] text-ink-soft">
-        {lastItem.key !== x?.item.key ? `${lastItem.name}, ${KIND[lastRow.kind].toLowerCase()}` : KIND[lastRow.kind]}: {setText(lastItem, lastRow.weight, lastRow.reps, bandName(lastRow.band))}
-        {lastItem.mode !== 'normal' && lastAnswered === undefined && <b className="font-medium text-ink"> · your answer sets the next weight</b>}
-      </p>
+    <section className="surface space-y-3 !rounded-[32px] px-3.5 py-[18px]">
+      <div className="px-1 text-center">
+        <h2 className="text-[19px] leading-tight tracking-[-0.02em]">How many more could you have done?</h2>
+        {(lastItem.key !== x?.item.key || setsWeight) && (
+          <p className="mt-1 text-[15px] leading-snug text-balance text-soft">
+            {setsWeight && lastAnswered === undefined ? 'Your answer sets the next weight. ' : ''}
+            {lastItem.name}, {setText(lastItem, lastRow.weight, lastRow.reps, bandName(lastRow.band))}
+          </p>
+        )}
+      </div>
       <ReserveChips value={lastAnswered} onChange={(n) => void answer(n)} />
     </section>
   );
 
-  // ---- Header: back (the workout keeps going), where you are, Finish here ----
+  // ---- Header: back (the workout keeps going), where you are, Finish ----
   const header = (
     <>
-      <header className="-mx-1 flex min-h-12 items-center">
-        <button onClick={() => nav.back()} aria-label="Back (the workout stays open)" className="flex h-12 w-11 items-center justify-center active:bg-fill">
-          <ChevronLeft size={24} strokeWidth={1.6} />
-        </button>
-        <button onClick={() => setSheet('menu')} className="label min-h-12 min-w-0 flex-1 truncate pl-0.5 text-left">
-          {session.name} · {session.size}
-          {past && ' · logged later'}
-        </button>
-        <Button kind="outline" className="!min-h-10 !px-2.5 !text-[12px]" onClick={() => void finish()}>
-          Finish here
-        </Button>
-      </header>
-      <div className="mt-1 mb-2 flex gap-1" aria-hidden>
+      <GreenHeader
+        onBack={() => nav.back()}
+        backLabel="Back (the workout stays open)"
+        title={session.name}
+        sub={past ? 'logged later' : x ? `about ${minutes} min left` : sets.length ? 'all done' : undefined}
+        onTitle={() => setSheet('menu')}
+        titleLabel={`${session.name}: size, order and more`}
+        right={x && <GreenPill onClick={() => void finish()}>Finish</GreenPill>}
+      />
+      <div className="flex gap-[5px]" role="img" aria-label={x ? `Exercise ${visible.findIndex((i) => i.key === x.item.key) + 1} of ${visible.length}` : 'All exercises done'}>
         {visible.map((i) => {
-          const all = i.sets.length || 1;
           const n = sets.filter((r) => r.itemKey === i.key).length;
           return (
-            <i key={i.key} className="relative h-1.5 flex-1 bg-fill">
-              <em className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${i.ended ? 100 : Math.min(100, (n / all) * 100)}%` }} />
+            <i key={i.key} className="h-[7px] flex-1 overflow-hidden rounded-full bg-fill">
+              <em className="block h-full rounded-full bg-accent" style={{ width: `${i.ended ? 100 : Math.min(100, (n / (i.sets.length || 1)) * 100)}%` }} />
             </i>
           );
         })}
       </div>
-      <div className="font-mono text-[13px] font-medium text-ink-soft">
-        {x ? `Exercise ${exerciseNo} of ${visible.length}` : sets.length ? 'All done' : ''}
-        {x && !past && ` · about ${minutes} min left`}
-      </div>
+      <SyncLine onlyProblem className="wide:hidden" />
+    </>
+  );
+  const menu = (item?: PlanItem) => (
+    <>
+      {sheet === 'add' && <AddExerciseSheet session={session} onClose={() => setSheet(null)} />}
+      {sheet === 'menu' && <MenuSheet session={session} sets={sets} item={item} onClose={() => setSheet(null)} onUndo={() => void undo()} onFinish={() => void finish()} onAdd={() => setSheet('add')} />}
     </>
   );
 
@@ -281,59 +301,50 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
 
   if (!x)
     return (
-      <Frame side={side}>
-        {header}
+      <GreenPage
+        side={side}
+        header={header}
+        part="end"
+        footer={
+          <div className="space-y-2">
+            {sets.length > 0 && (
+              <Button kind="quiet" className="w-full !text-soft" onClick={() => void undo()}>
+                <Undo2 size={20} strokeWidth={2} aria-hidden />
+                Undo last set
+              </Button>
+            )}
+            <Button kind="fill" className="w-full" onClick={() => (sets.length ? setSheet('add') : void finish())}>
+              {sets.length ? 'Add an exercise' : 'Close without logging'}
+            </Button>
+            <BigButton disabled={busy} onClick={() => (sets.length ? void finish() : setSheet('add'))}>
+              {sets.length ? 'Finish' : 'Add an exercise'}
+            </BigButton>
+          </div>
+        }
+      >
         {reserveQuestion}
-        <div className="flex-1 py-6">
-          {sets.length ? (
-            <>
-              <h1 className="text-[36px] leading-tight tracking-[-0.03em]">That was the last set.</h1>
-              <p className="mt-2 text-[16px] text-ink-soft">Everything is saved. Finish to see what went up{session.free ? ', or add another exercise' : ''}.</p>
-            </>
-          ) : (
-            <>
-              <h1 className="text-[36px] leading-tight tracking-[-0.03em]">{session.free ? 'Pick your first exercise.' : 'Nothing left to do.'}</h1>
-              <p className="mt-2 text-[16px] text-ink-soft">{session.free ? 'Add exercises one by one. The sets are worked out from your history, like in any session.' : 'Add an exercise, or finish.'}</p>
-            </>
-          )}
+        <div className="space-y-2 pt-4">
+          <h1 className="text-[38px] leading-[1.08] tracking-[-0.04em]">{sets.length ? 'That was the last set' : session.free ? 'Pick your first exercise' : 'Nothing left to do'}</h1>
+          <p className="text-[17px] leading-snug text-soft">
+            {sets.length
+              ? `Everything is saved. Finish to see what went up${session.free ? ', or add another exercise' : ''}.`
+              : session.free
+                ? 'Add exercises one by one. The sets are worked out from your history, like in any workout.'
+                : 'Add an exercise, or close this workout.'}
+          </p>
         </div>
-        <div className="space-y-2 pb-3">
-          <Button big kind={sets.length ? 'outline' : 'primary'} className="w-full" onClick={() => setSheet('add')}>
-            Add an exercise
-          </Button>
-          {sets.length > 0 && (
-            <Button big className="w-full" onClick={() => void finish()}>
-              Finish
-            </Button>
-          )}
-          {sets.length > 0 && (
-            <Button kind="quiet" className="w-full" onClick={() => void undo()}>
-              Undo last set
-            </Button>
-          )}
-          {!sets.length && (
-            <Button kind="quiet" className="w-full" onClick={() => void finish()}>
-              Close without logging
-            </Button>
-          )}
-        </div>
-        {sheet === 'add' && <AddExerciseSheet session={session} onClose={() => setSheet(null)} />}
-        {sheet === 'menu' && <MenuSheet session={session} sets={sets} onClose={() => setSheet(null)} onUndo={() => void undo()} onFinish={() => void finish()} onAdd={() => setSheet('add')} />}
-      </Frame>
+        {menu()}
+      </GreenPage>
     );
 
   const item = x.item;
   const ww = weightWords(item, weight, bandName(band));
-  const work = item.sets.filter((s) => s.kind !== 'warmup');
   const warm = item.sets.filter((s) => s.kind === 'warmup');
   const nInKind = item.sets.slice(0, x.idx + 1).filter((s) => (s.kind === 'warmup') === (x.set.kind === 'warmup')).length;
   const lastSame = item.last?.filter((s) => s.kind !== 'warmup')[Math.max(0, nInKind - 1)];
   const pair = visible.filter((i) => i.block === item.block);
   const partner = pair.length === 2 ? pair.find((i) => i.key !== item.key) : undefined;
   const partnerNext = partner && seq.find((y) => y.item.key === partner.key && !isDone(sets, y) && !y.item.ended);
-  const letter = String.fromCharCode(65 + [...new Set(visible.filter((i) => visible.filter((j) => j.block === i.block).length === 2).map((i) => i.block))].indexOf(item.block));
-  const tag = partner ? `${letter}${pair.indexOf(item) + 1}` : x.set.kind === 'warmup' ? `${nInKind}/${warm.length}` : x.set.kind === 'calibration' ? `#${nInKind}` : `${nInKind}/${work.length}`;
-
   // Plate helper: from the plates on the bar now to this set.
   let plates: { sleeve: SleeveT; added: boolean[]; off: number[]; on: number[] } | null = null;
   if (item.load === 'barbell' && weight !== undefined) {
@@ -343,239 +354,254 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
     plates = { ...c, sleeve: target, added: target.map((_, i) => i >= target.length - c.on.length) };
   }
 
-  const nextInItem = seq.find((y) => y.item.key === item.key && !isDone(sets, y) && !(y.idx === x.idx));
-  const nextLine =
-    nextInItem && nextInItem.set.kind !== x.set.kind
-      ? `${work.filter((s) => s.kind === nextInItem.set.kind).length} ${KIND[nextInItem.set.kind].toLowerCase()}${work.filter((s) => s.kind === nextInItem.set.kind).length > 1 ? 's' : ''} · ${setText(item, nextInItem.set.weight, nextInItem.set.reps, bandName(nextInItem.set.band))}`
-      : undefined;
-
-  const unitReps = `${item.seconds ? 'seconds' : 'reps'}${item.perSide ? ' each side' : ''} · ${x.set.kind === 'warmup' ? 'warm-up, keep it easy' : x.set.kind === 'calibration' ? 'stop with about 4 left' : `aim ${item.reps[0]}–${item.reps[1]}`}`;
+  const isBar = item.load === 'barbell' || item.load === 'dumbbell';
+  const warming = x.set.kind === 'warmup';
+  const ofKind = item.sets.filter((s) => (warming ? s.kind === 'warmup' : s.kind === x.set.kind)).length;
+  const noOfKind = item.sets.slice(0, x.idx + 1).filter((s) => s.kind === x.set.kind).length;
+  const count = x.set.kind === 'calibration' ? KIND.calibration : ofKind > 1 ? `${KIND[x.set.kind]} ${noOfKind} of ${ofKind}` : x.set.kind === 'work' ? 'One set' : KIND[x.set.kind];
+  const last = lastSame && !warming ? `Last time ${setText(item, lastSame.weight, lastSame.reps, bandName(lastSame.band))}` : undefined;
+  const unitReps = `${item.seconds ? `seconds${item.perSide ? ' each side' : ''}` : item.perSide ? 'each side' : 'reps'}${warming ? '' : x.set.kind === 'calibration' ? ', stop with 4 left' : `, aim ${item.reps[0]}–${item.reps[1]}`}`;
+  const platesRow = plates && (
+    <div className="flex items-center gap-4 pl-1.5">
+      <Sleeve plates={plates.sleeve} added={plates.added} colors={gym.plates} />
+      <PlateChangeText off={plates.off} on={plates.on} empty={!plates.sleeve.length} />
+    </div>
+  );
 
   // ---- Rest view (§5.7): the timer, the question about the set just done, and the next set ----
   if (resting) {
     const left = Math.ceil((rest.until - now) / 1000);
     return (
-      <Frame side={side}>
-        {header}
-        <section className="mt-2 space-y-2 border-b-2 border-ink pt-2 pb-4">
-          <div className="label flex justify-between">
-            <span>Rest</span>
-            <span className="text-[13px] font-medium tracking-normal text-ink-soft normal-case">of {clock(rest.total)}</span>
-          </div>
-          <div className="text-center font-mono text-[104px] leading-none low:text-[132px] tall:text-[210px] font-medium tracking-[-0.06em] tabular" role="timer" aria-live="off">
-            <Num>{clock(left)}</Num>
-          </div>
-          <div className="relative h-2.5 bg-fill" aria-hidden>
-            <i className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${Math.min(100, ((rest.total - left) / rest.total) * 100)}%` }} />
-          </div>
-          <div className="flex gap-2 pt-1">
-            <Button
-              big
-              kind="outline"
-              className="flex-1 !normal-case"
-              onClick={async () => setRest(await restTimer.extend(30))}
-            >
-              +30 s
-            </Button>
-            <Button
-              big
-              kind="outline"
-              className="flex-1"
-              onClick={() => void skipRest()}
-            >
-              Skip rest
-            </Button>
-          </div>
-        </section>
-        {reserveQuestion}
-        <section className="space-y-2 pt-3 pb-3">
-          <div className="label flex justify-between gap-2">
-            <span>Next</span>
-            <span className="truncate text-[13px] font-medium tracking-normal text-ink-soft normal-case">
-              {item.name} · {KIND[x.set.kind].toLowerCase()}
-            </span>
-          </div>
-          <p className="text-[20px] leading-snug wide:font-mono wide:text-[34px] wide:tracking-[-0.03em]">{setText(item, weight, reps, bandName(band))}</p>
-          {plates && (
-            <div className="flex items-center justify-between">
-              <Sleeve plates={plates.sleeve} added={plates.added} colors={gym.plates} />
-              <PlateChangeText off={plates.off} on={plates.on} empty={!plates.sleeve.length} />
+      <GreenPage
+        side={side}
+        header={header}
+        part="rest"
+        footer={
+          <div className="space-y-3">
+            <div className="px-1">
+              <p className="text-[15px] text-soft">Next</p>
+              <p className="text-[21px] leading-tight font-bold tracking-[-0.025em] wide:text-[26px]">{item.name}</p>
+              <p className="text-[17px] font-semibold wide:text-[22px]">
+                {setText(item, weight, reps, bandName(band))}
+                {warming || x.set.kind === 'calibration' ? <span className="text-soft">, {KIND[x.set.kind].toLowerCase()}</span> : ''}
+              </p>
             </div>
-          )}
-        </section>
-        <p className="mt-auto pb-2 text-center text-[14px] text-ink-soft">{laptop ? 'It chimes when it’s time, also with another tab in front.' : 'Screen off is fine: it buzzes and chimes when it’s time.'}</p>
-        <Button kind="quiet" className="mb-2 w-full" onClick={() => void undo()}>
-          Undo last set
-        </Button>
-        {sheet === 'menu' && <MenuSheet session={session} sets={sets} onClose={() => setSheet(null)} onUndo={() => void undo()} onFinish={() => void finish()} onAdd={() => setSheet('add')} />}
-        {sheet === 'add' && <AddExerciseSheet session={session} onClose={() => setSheet(null)} />}
-      </Frame>
+            {platesRow}
+            <button onClick={() => void undo()} className="-ml-2 flex min-h-14 items-center gap-2 rounded-full px-3 text-[16px] font-semibold text-soft active:bg-fill">
+              <Undo2 size={20} strokeWidth={2} aria-hidden />
+              Undo last set
+            </button>
+          </div>
+        }
+      >
+        <Ring left={left} total={rest.total} />
+        <div className="flex gap-2">
+          <Button kind="fill" className="flex-1 !text-[17px]" onClick={async () => setRest(await restTimer.extend(30))}>
+            +30 s
+          </Button>
+          <Button kind="fill" className="flex-1 !text-[17px]" onClick={() => void skipRest()}>
+            Skip rest
+          </Button>
+        </div>
+        {reserveQuestion}
+        {menu(item)}
+      </GreenPage>
     );
   }
 
   // ---- Set view ----
+  const action = (label: string, Icon: LucideIcon, on: () => void) => (
+    <button onClick={on} className="flex h-15 flex-1 flex-col items-center justify-center gap-1 rounded-[24px] text-[14px] leading-tight font-semibold active:bg-fill">
+      <Icon size={22} strokeWidth={2} aria-hidden />
+      {label}
+    </button>
+  );
+  const askNow = askAfterRest && reserveQuestion;
+  // In a pair, or with a question on the screen, "Why this weight" waits behind the small i.
+  // It's about the work sets, so it isn't there while I warm up.
+  const tight = !!partner || !!askNow || !!item.askPref;
+  const info = tight && !warming && (
+    <button onClick={() => setWhy(why === item.key ? '' : item.key)} aria-expanded={why === item.key} aria-label="Why this weight" className="tap flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-fill active:brightness-90">
+      <Info size={22} strokeWidth={2} />
+    </button>
+  );
+  const tick = warming && warm.length > 1 && (
+    <GreenPill onClick={() => void tickWarmups()}>
+      <Check size={20} strokeWidth={2.4} aria-hidden />
+      Tick them all
+    </GreenPill>
+  );
   return (
-    <Frame side={side}>
-      {header}
-      <h1 className="pt-2 pb-2 text-[34px] leading-[1.05] tracking-[-0.03em]">{partner ? `Superset ${letter}` : item.name}</h1>
-      {item.askPref && <PrefRow item={item} session={session} onSwap={() => setSheet('swap')} />}
-      {reserveQuestion}
-      <KV k="Why">{item.reason}</KV>
-      {note && <KV k="Set-up">{note}</KV>}
-      {item.safety && !sets.some((r) => r.itemKey === item.key) && (
-        <div className="flex gap-2.5 border-t border-rule bg-warn-soft px-2 py-2 text-[15px] leading-snug">
-          <span className="label w-[70px] shrink-0 pt-0.5 text-[11px] text-warn">Safety</span>
-          <span>
-            <b className="font-semibold">Safety bars set to the right height?</b>
-            {!gym.safetyBars && ' No safety bars in this gym: keep 2 or more in reserve on every set.'}
-          </span>
+    <GreenPage
+      side={side}
+      header={header}
+      part={xKey}
+      footer={
+        <>
+          <div className="mb-3 flex gap-1">
+            {action('Pain', Bandage, () => setSheet('pain'))}
+            {action('Swap', Repeat2, () => setSheet('swap'))}
+            {action('Note', NotebookPen, () => setSheet('note'))}
+            {action('More', Ellipsis, () => setSheet('menu'))}
+          </div>
+          <BigButton disabled={busy} onClick={() => void done()} sub={setText(item, weight, reps, bandName(band))}>
+            {editing ? 'Done' : 'Done as planned'}
+          </BigButton>
+        </>
+      }
+    >
+      {askNow}
+      {partner && (
+        // The pair: which half is on now. It moves on by itself.
+        <div className="flex rounded-[34px] bg-fill p-[5px]">
+          {pair.map((i) => {
+            const on = i.key === item.key;
+            return (
+              <div key={i.key} aria-current={on ? 'step' : undefined} className={`flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center rounded-[29px] px-2 py-1 text-center ${on ? 'bg-pick text-on-pick' : ''}`}>
+                <span className="line-clamp-2 text-[16px] leading-[1.15] font-bold tracking-[-0.015em]">
+                  <Name>{i.name}</Name>
+                </span>
+                <span className="max-w-full truncate text-[14px] leading-snug font-semibold">
+                  {on ? 'now' : partnerNext ? `then, ${setText(i, partnerNext.set.weight, partnerNext.set.reps, bandName(partnerNext.set.band))}` : 'done'}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
-      {warm.length > 0 && x.set.kind !== 'warmup' && (
-        <KV k="Warm-up" dim>
-          ✓ {warm.map((w) => `${fmtKg(w.weight ?? 0)}×${w.reps}`).join(' · ')}
-        </KV>
-      )}
-
-      <section data-kind={x.set.kind} className="my-1 space-y-1.5 border-y-2 border-ink pt-3 pb-2.5">
-        <div className="label flex items-baseline gap-2.5">
-          <span className="self-center bg-ink px-[5px] pt-0.5 pb-px tracking-[0.04em] text-bg">{tag}</span>
-          <span className="min-w-0 flex-1 truncate">
-            {partner ? (
-              <>
-                {item.name}
-                {band && item.load !== 'barbell' && (
-                  <span className="ml-1.5 normal-case tracking-normal">
-                    <BandSwatch color={bands.find((b) => b.id === band)?.color ?? '#888'} /> {bandName(band)?.toLowerCase()}
-                  </span>
-                )}
-              </>
-            ) : (
-              KIND[x.set.kind]
-            )}
-          </span>
-          {lastSame && x.set.kind !== 'warmup' && (
-            <span className="text-[13px] font-medium tracking-normal text-ink-soft normal-case">last {setText(item, lastSame.weight, lastSame.reps, bandName(lastSame.band))}</span>
-          )}
+      {partner ? (
+        <div className="flex min-h-12 items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[30px] leading-[1.1] tracking-[-0.035em]">{warming ? 'Warm-up' : count}</h1>
+            {(warming || last) && <p className="text-[16px] leading-snug text-soft">{warming ? `${ofKind > 1 ? `${noOfKind} of ${ofKind}, ` : ''}keep it easy` : last}</p>}
+          </div>
+          {info}
+          {tick}
         </div>
-        <div className={`space-y-1.5 ${item.load === 'bodyweight' ? '' : 'low:grid low:grid-cols-2 low:gap-8 low:space-y-0'}`}>
+      ) : (
+        <div className="space-y-1.5">
+          <h1 className={`leading-[1.08] tracking-[-0.04em] ${item.name.length > 26 ? 'text-[30px]' : 'text-[38px]'}`}>
+            <Name>{item.name}</Name>
+          </h1>
+          <div className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 text-[17px] leading-snug text-soft">
+              {warming ? `${count}${tick ? '' : ', keep it easy'}` : `${count}.${last ? ` ${last}` : ''}`}
+            </p>
+            {info}
+            {tick}
+          </div>
+        </div>
+      )}
+      {why === item.key && tight && !warming && <p className="text-[15px] leading-snug text-soft">{item.reason}</p>}
+      {note && (
+        <p className="flex gap-2 text-[16px] leading-snug font-semibold">
+          <NotebookPen size={18} strokeWidth={2} className="mt-0.5 shrink-0" aria-label="Set-up" />
+          <span className="min-w-0 flex-1">{note}</span>
+        </p>
+      )}
+      <div data-kind={x.set.kind} className="flex gap-2.5">
         {item.load !== 'bodyweight' && (
-          <Stepper
-            size="xl"
+          <NumberPanel
             label="weight"
-            value={item.load === 'barbell' || item.load === 'dumbbell' ? fmtKg(weight ?? 0) : (bandName(band) ?? '—')}
-            unit={ww.unit}
+            small={!!partner}
+            value={isBar ? fmtKg(weight ?? 0) : (bandName(band) ?? '—')}
+            unit={
+              isBar ? (
+                ww.unit
+              ) : (
+                <>
+                  <BandSwatch color={bands.find((b) => b.id === band)?.color ?? '#888'} className="mr-1.5 h-3.5 w-3.5" />
+                  {ww.unit}
+                </>
+              )
+            }
             onStep={stepWeight}
-            onType={item.load === 'barbell' || item.load === 'dumbbell' ? typeWeight : undefined}
+            onType={isBar ? typeWeight : undefined}
           />
         )}
-        <Stepper size={item.load === 'bodyweight' ? 'xl' : 'lg'} label={item.seconds ? 'seconds' : 'reps'} value={String(reps)} unit={unitReps} onStep={stepReps} onType={(n) => setEdit({ key: xKey, weight, band, reps: Math.max(0, Math.round(n)) })} typeDecimal={false} />
-        </div>
-        {plates && (
-          <div className="flex items-center justify-between border-t border-rule pt-1">
-            <Sleeve plates={plates.sleeve} added={plates.added} colors={gym.plates} />
-            <PlateChangeText off={plates.off} on={plates.on} empty={!plates.sleeve.length} />
-          </div>
-        )}
-        {x.set.kind === 'warmup' && warm.length > 1 && (
-          <Button kind="quiet" className="w-full" onClick={() => void tickWarmups()}>
-            Tick all warm-ups
-          </Button>
-        )}
-      </section>
-      {partnerNext && (
-        <KV k="Then">
-          {partner!.name}: {setText(partner!, partnerNext.set.weight, partnerNext.set.reps, bandName(partnerNext.set.band))}. Rest after the pair.
-        </KV>
-      )}
-      {!partner && nextLine && <KV k="Next">{nextLine}</KV>}
-
-      <div className="mt-auto pt-3 wide:sticky wide:bottom-0 wide:bg-bg wide:pb-4">
-        <div className="flex border-[1.5px] border-ink">
-          {(
-            [
-              ['Pain', () => setSheet('pain')],
-              ['Swap', () => setSheet('swap')],
-              [
-                'Skip',
-                async () => {
-                  const started = sets.some((r) => r.itemKey === item.key);
-                  await updateItem(session, item.key, started ? { ended: true } : { skipped: true });
-                  toast(`${item.name} skipped.`, { undo: async () => void updateItem((await db.sessions.get(session.id)) as unknown as SessionRow, item.key, { ended: false, skipped: false }) });
-                },
-              ],
-              ['Note', () => setSheet('note')],
-              ['+ Set', () => void addSet(session, item.key).then(() => toast('One more set added.'))],
-            ] as const
-          ).map(([label, on], i) => (
-            <button key={label} onClick={() => void on()} className={`label min-h-14 flex-1 active:bg-fill low:min-h-12 ${i ? 'border-l-[1.5px] border-ink' : ''}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={() => void done()}
-          disabled={busy}
-          className="mt-2 mb-1.5 flex min-h-[76px] w-full flex-col low:min-h-16 items-center justify-center bg-accent text-on-accent active:brightness-95 disabled:opacity-60"
-        >
-          <span className="text-[22px] font-semibold tracking-[-0.015em]">{editing ? 'Done' : 'Done as planned'}</span>
-          <small className="mt-0.5 font-mono text-[13.5px] font-medium">
-            {setText(item, weight, reps, bandName(band))}
-            {partnerNext ? `, then ${letter}${pair.indexOf(partner!) + 1}` : ''}
-          </small>
-        </button>
+        <NumberPanel
+          label={item.seconds ? 'seconds' : 'reps'}
+          small={!!partner}
+          value={String(reps)}
+          unit={unitReps}
+          onStep={stepReps}
+          onType={(n) => setEdit({ key: xKey, weight, band, reps: Math.max(0, Math.round(n)) })}
+          typeDecimal={false}
+        />
       </div>
+      {platesRow}
+      {item.safety && !sets.some((r) => r.itemKey === item.key) && (
+        <div className="flex min-h-13 items-center gap-2.5 rounded-[26px] bg-warn px-[18px] py-2.5 text-[16px] leading-snug font-bold text-on-warn">
+          <CircleAlert size={22} strokeWidth={2.1} className="shrink-0" aria-hidden />
+          <span>
+            Safety bars at the right height?
+            {!gym.safetyBars && <span className="block font-semibold">No safety bars in this gym: keep 2 or more in reserve on every set.</span>}
+          </span>
+        </div>
+      )}
+      {item.askPref && <PrefRow item={item} session={session} onSwap={() => setSheet('swap')} />}
+      {!tight && !warming && <p className="text-[15px] leading-snug text-soft">{item.reason}</p>}
 
       {sheet === 'pain' && <PainSheet session={session} item={item} onClose={() => setSheet(null)} onSwap={() => setSheet('swap')} onFinish={() => void finish()} />}
       {sheet === 'swap' && <SwapSheet session={session} item={item} onClose={() => setSheet(null)} />}
       {sheet === 'note' && <NoteSheet session={session} item={item} onClose={() => setSheet(null)} />}
-      {sheet === 'add' && <AddExerciseSheet session={session} onClose={() => setSheet(null)} />}
-      {sheet === 'menu' && <MenuSheet session={session} sets={sets} item={item} onClose={() => setSheet(null)} onUndo={() => void undo()} onFinish={() => void finish()} onAdd={() => setSheet('add')} />}
-    </Frame>
+      {menu(item)}
+    </GreenPage>
   );
 }
 
-/** One column on the phone. On the laptop, the whole session next to the set I'm on. */
-function Frame({ side, children }: { side: ReactNode; children: ReactNode }) {
+const inRing = (box: HTMLElement) => box.parentElement!.clientWidth * 0.72;
+
+/** The time left as a ring that empties, with the time large in it. */
+function Ring({ left, total }: { left: number; total: number }) {
+  const C = 2 * Math.PI * 100;
   return (
-    <div className="mx-auto min-h-full max-w-xl wide:grid wide:h-dvh wide:max-w-[1120px] wide:grid-cols-[minmax(0,1fr)_340px] wide:gap-10 wide:px-6">
-      <div className="flex min-h-full flex-col px-[18px] pt-safe pb-safe wide:min-h-0 wide:overflow-y-auto wide:pt-4 wide:pb-0">
-        <SyncLine onlyProblem className="border-b border-rule pb-3 wide:hidden" />
-        {children}
+    <div className="relative mx-auto h-56 w-56 shrink-0 tall:h-[400px] tall:w-[400px]">
+      <svg viewBox="0 0 224 224" className="h-full w-full -rotate-90" aria-hidden>
+        <circle cx={112} cy={112} r={100} fill="none" stroke="var(--color-hero-fill)" strokeWidth={14} />
+        <circle cx={112} cy={112} r={100} fill="none" stroke="var(--color-accent)" strokeWidth={14} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.max(0, Math.min(1, left / total)))} />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 tall:gap-2">
+        <div role="timer" aria-live="off" className="text-[66px] leading-none font-bold tracking-[-0.05em] tall:text-[128px]">
+          <Fit width={inRing}>{clock(left)}</Fit>
+        </div>
+        <div className="text-[16px] font-semibold text-soft tall:text-[22px]">rest</div>
       </div>
-      {side && <aside className="hidden min-h-0 flex-col overflow-y-auto border-l border-rule pt-6 pl-8 wide:flex">{side}</aside>}
     </div>
   );
 }
 
 /** Every exercise of the session with its sets: ticked with what I did, or what's planned. */
 function SessionList({ session, sets, now, bandName }: { session: SessionRow; sets: SetRow[]; now?: { key: string; idx: number }; bandName: (id?: string) => string | undefined }) {
+  // A long session doesn't fit: the exercise I'm at stays in sight.
+  const current = useRef<HTMLLIElement>(null);
+  useEffect(() => void current.current?.scrollIntoView({ block: 'nearest' }), [now?.key]);
   return (
     <>
-      <div className="label pb-2">Session</div>
-      <ol className="border-t-2 border-ink">
+      <h2 className="px-1 pb-2.5 text-[17px] tracking-[-0.015em]">Session</h2>
+      <ol className="surface rows no-bar min-h-0 overflow-y-auto px-4 py-1">
         {visibleItems(session, sets).map((i) => {
           const mine = i.key === now?.key;
           return (
-            <li key={i.key} aria-current={mine ? 'step' : undefined} className="relative border-b border-rule py-2.5">
-              {mine && <span className="absolute inset-y-2.5 -left-4 w-[5px] bg-accent" aria-hidden />}
-              <p className={`text-[16px] leading-snug ${mine ? 'font-semibold' : ''}`}>
+            <li key={i.key} ref={mine ? current : undefined} aria-current={mine ? 'step' : undefined} className="relative py-2.5">
+              {mine && <span className="absolute inset-y-3 -left-2.5 w-[5px] rounded-full bg-accent" aria-hidden />}
+              <p className="text-[16px] leading-snug font-bold tracking-[-0.012em]">
                 {i.name}
-                {i.skipped && <span className="text-ink-soft"> · skipped</span>}
+                {i.skipped && <span className="font-medium text-soft">, skipped</span>}
               </p>
               {!i.skipped && (
-                <ul className="mt-0.5 font-mono text-[13px] leading-[1.55]">
+                <ul className="mt-0.5 text-[15px] leading-[1.55]">
                   {i.sets.map((p, idx) => {
                     const did = sets.find((r) => r.itemKey === i.key && r.idx === idx);
                     if (!did && i.ended) return null;
                     const next = mine && idx === now?.idx;
                     return (
-                      <li key={idx} className={`flex gap-2 ${did || next ? 'text-ink' : 'text-ink-soft'} ${next ? 'font-semibold' : ''}`}>
+                      <li key={idx} className={`flex gap-2 ${did || next ? 'text-ink' : 'text-soft'} ${next ? 'font-bold' : ''}`}>
                         <span className="w-4 shrink-0" aria-label={did ? 'done' : next ? 'now' : 'planned'}>
                           {did ? '✓' : next ? '→' : '·'}
                         </span>
                         <span className="min-w-0 flex-1">{did ? setText(i, did.weight, did.reps, bandName(did.band)) : setText(i, p.weight, p.reps, bandName(p.band))}</span>
-                        {p.kind === 'warmup' ? <span className="text-ink-soft">warm-up</span> : did?.reserve !== undefined && <span className="text-ink-soft">{did.reserve} left</span>}
+                        {p.kind === 'warmup' ? <span className="text-soft">warm-up</span> : did?.reserve !== undefined && <span className="text-soft">{did.reserve} left</span>}
                       </li>
                     );
                   })}
@@ -585,17 +611,8 @@ function SessionList({ session, sets, now, bandName }: { session: SessionRow; se
           );
         })}
       </ol>
-      <SyncLine className="sticky bottom-0 mt-auto bg-bg pt-4 pb-5" />
+      <SyncLine className="mt-auto px-1 pt-4" />
     </>
-  );
-}
-
-function KV({ k, children, dim }: { k: string; children: React.ReactNode; dim?: boolean }) {
-  return (
-    <p className={`flex gap-2.5 border-t border-rule py-[7px] text-[14.5px] leading-[1.4] ${dim ? 'font-mono text-[13.5px] text-ink-soft' : ''}`}>
-      <span className="label w-[70px] shrink-0 pt-0.5 text-[11px] text-ink-soft">{k}</span>
-      <span className="min-w-0 flex-1">{children}</span>
-    </p>
   );
 }
 

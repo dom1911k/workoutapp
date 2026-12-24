@@ -4,7 +4,7 @@ import type { Nav } from '../App';
 import { Asking } from '../components/AiSheets';
 import { NumberField, Seg } from '../components/inputs';
 import { toast } from '../components/Toast';
-import { Box, Button, KV, RowButton, Screen, Section, Skeleton } from '../components/ui';
+import { Box, Button, KV, List, RowButton, Screen, Section, Skeleton } from '../components/ui';
 import { AI_MODEL_NAMES, compareSummary, fmtUsd, type AiModel } from '../engine/ai';
 import type { Entry } from '../engine/food';
 import { AI_COMPARE, AI_MODELS } from '../engine/tuning';
@@ -60,8 +60,8 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
 
   const keyForm = (
     <div className="space-y-3">
-      <label className="flex flex-col border-b-[1.5px] border-ink focus-within:border-accent">
-        <span className="label pt-1 text-ink-soft">API key</span>
+      <label className="field flex flex-col px-[18px]">
+        <span className="pt-2.5 text-[15px] leading-tight font-semibold text-soft">API key</span>
         <input
           type="password"
           value={typed}
@@ -71,16 +71,16 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
           autoCapitalize="off"
           spellCheck={false}
           onChange={(e) => setTyped(e.target.value)}
-          className="w-full min-w-0 bg-transparent py-2 font-mono text-[17px] outline-none placeholder:text-ink-faint"
+          className="w-full min-w-0 bg-transparent pt-0.5 pb-2.5 text-[17px] font-semibold outline-none placeholder:font-medium placeholder:text-soft"
         />
       </label>
       {problem && <Box warn>{problem}</Box>}
       <div className="flex gap-2">
-        <Button kind="solid" className="flex-1" disabled={busy || !typed.trim()} onClick={() => void save()}>
+        <Button className="flex-1" disabled={busy || !typed.trim()} onClick={() => void save()}>
           {busy ? 'Checking…' : 'Save key'}
         </Button>
         {replacing && (
-          <Button kind="outline" onClick={() => (setReplacing(false), setTyped(''), setProblem(undefined))}>
+          <Button kind="fill" onClick={() => (setReplacing(false), setTyped(''), setProblem(undefined))}>
             Cancel
           </Button>
         )}
@@ -97,7 +97,7 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
         {isNative ? (
           installed !== undefined && <Box warn={!installed}>{installed ? 'The Claude app is on this phone.' : 'The Claude app isn’t on this phone yet. Install it from Google Play and sign in.'}</Box>
         ) : (
-          <p className="text-[15px] leading-snug text-ink-soft">In a browser, Rack copies the request; paste it into Claude at claude.ai.</p>
+          <p className="text-[15px] leading-snug text-soft">In a browser, Rack copies the request; paste it into Claude at claude.ai.</p>
         )}
       </Section>
 
@@ -108,10 +108,10 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
           <>
             <p className="text-[16px] leading-snug">Saved on this phone, encrypted by Android. It never leaves the phone except to Anthropic, and is never in a backup or export. Rack asks Claude directly with it; “Ask in the Claude app” is still there.</p>
             <div className="flex gap-2">
-              <Button kind="outline" className="flex-1" onClick={() => setReplacing(true)}>
+              <Button kind="fill" className="flex-1" onClick={() => setReplacing(true)}>
                 Replace
               </Button>
-              <Button kind="outline" className="flex-1" onClick={() => void remove()}>
+              <Button kind="fill" className="flex-1" onClick={() => void remove()}>
                 Remove
               </Button>
             </div>
@@ -119,7 +119,7 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
         ) : (
           <>
             {!ai.key && (
-              <p className="text-[15.5px] leading-snug">
+              <p className="text-[16px] leading-snug">
                 Paid separately: a Claude plan includes no API credit. With a key, Rack asks Claude directly without switching apps, for about 1 cent a meal. Make one at platform.claude.com under API keys, copy it, and paste it here.
               </p>
             )}
@@ -132,20 +132,22 @@ export function AiSettingsScreen({ nav }: { nav: Nav }) {
         <>
           <Section label="Model">
             <Seg<AiModel> big options={AI_MODELS.map((m) => ({ value: m, label: AI_MODEL_NAMES[m] }))} value={ai.model} onChange={(m) => void setAiModel(m)} />
-            <p className="text-[15px] leading-snug text-ink-soft">
+            <p className="text-[15px] leading-snug text-soft">
               {ai.model === 'claude-sonnet-5-5' ? 'Sonnet: the better guesser, about 1 cent per meal.' : 'Haiku: about 20 times cheaper than Sonnet; less sure with photos.'} The comparison test shows which one is closer for your meals.
             </p>
           </Section>
-          <RowButton title="Comparison test" detail="10 weighed meals, both models, which one was closer" onClick={() => nav.open('aiCompare')} />
+          <List>
+            <RowButton title="Comparison test" detail="10 weighed meals, both models, which one was closer" onClick={() => nav.open('aiCompare')} />
+          </List>
 
           <Section label="This month, with the key">
             <KV k="Requests">{ai.month.requests}</KV>
             <KV k="Cost">
-              <span className="font-mono">{fmtUsd(ai.month.usd)}</span> <span className="text-ink-soft">estimated, of your {fmtUsd(ai.limit)} limit</span>
+              <span>{fmtUsd(ai.month.usd)}</span> <span className="text-soft">estimated, of your {fmtUsd(ai.limit)} limit</span>
             </KV>
             {ai.paused && <Box warn>The limit is reached. Requests with the key are paused until {longDate(ai.backOn)}; asking in the Claude app still works. Raise the limit below to use the key now.</Box>}
             <NumberField label="Monthly limit" unit="US$" value={ai.limit} onChange={(n) => n !== undefined && void setAiLimit(n)} />
-            <p className="text-[14px] leading-snug text-ink-soft">The cost is worked out from what Anthropic reports for each answer and its price list. platform.claude.com shows the real bill. Requests in the Claude app aren’t counted here.</p>
+            <p className="text-[15px] leading-snug text-soft">The cost is worked out from what Anthropic reports for each answer and its price list. platform.claude.com shows the real bill. Requests in the Claude app aren’t counted here.</p>
           </Section>
         </>
       )}
@@ -209,12 +211,12 @@ export function CompareScreen({ nav }: { nav: Nav }) {
     <Screen title="Comparison" meta="AI helper" onBack={nav.back} subtitle={`Which model guesses your meals better? ${AI_COMPARE.meals} weighed meals decide.`}>
       <Section label="So far" right={`${Math.min(sum.done, AI_COMPARE.meals)} of ${AI_COMPARE.meals} meals`}>
         {sum.done === 0 ? (
-          <p className="text-[16px] leading-snug text-ink-soft">No meals compared yet.</p>
+          <p className="text-[16px] leading-snug text-soft">No meals compared yet.</p>
         ) : (
           <>
             {[S, H].map((m) => (
               <KV key={m} k={AI_MODEL_NAMES[m]}>
-                <span className="font-mono">{sum.avg[m]} %</span> off on average · closer {sum.closer[m]} {sum.closer[m] === 1 ? 'time' : 'times'}
+                <span>{sum.avg[m]} %</span> off on average, closer {sum.closer[m]} {sum.closer[m] === 1 ? 'time' : 'times'}
               </KV>
             ))}
           </>
@@ -223,11 +225,11 @@ export function CompareScreen({ nav }: { nav: Nav }) {
           <Box className="space-y-2.5">
             <p>Haiku was about as close as Sonnet for your meals, at about a twentieth of the price.</p>
             {ai.model === S ? (
-              <Button kind="solid" className="w-full" onClick={() => void setAiModel(H).then(() => toast('Switched to Haiku.'))}>
+              <Button kind="fill" className="w-full" onClick={() => void setAiModel(H).then(() => toast('Switched to Haiku.'))}>
                 Switch to Haiku
               </Button>
             ) : (
-              <p className="text-ink-soft">You’re already using Haiku.</p>
+              <p className="text-soft">You’re already using Haiku.</p>
             )}
           </Box>
         )}
@@ -235,7 +237,7 @@ export function CompareScreen({ nav }: { nav: Nav }) {
           <Box className="space-y-2.5">
             <p>Sonnet was clearly closer for your meals. It’s worth the extra cent.</p>
             {ai.model === H && (
-              <Button kind="solid" className="w-full" onClick={() => void setAiModel(S).then(() => toast('Switched to Sonnet.'))}>
+              <Button kind="fill" className="w-full" onClick={() => void setAiModel(S).then(() => toast('Switched to Sonnet.'))}>
                 Switch to Sonnet
               </Button>
             )}
@@ -250,28 +252,28 @@ export function CompareScreen({ nav }: { nav: Nav }) {
             <li>Before eating, pick it below and photograph the plate.</li>
             <li>Both models estimate the photo; the app compares with what you weighed.</li>
           </ol>
-          <p className="text-[14px] text-ink-soft">About 1 cent per meal for the two requests. The photo is deleted straight away.</p>
+          <p className="text-[15px] text-soft">About 1 cent per meal for the two requests. The photo is deleted straight away.</p>
           {!ai.ready && <Box warn>{ai.key ? failureText('limit', ai.backOn) : 'Add your AI key first (Settings → AI helper).'}</Box>}
           {running ? (
             <Asking since={running.since} />
           ) : data.weighed.length ? (
             <div>
               {data.weighed.slice(0, 6).map((e) => (
-                <button key={e.id} disabled={!ai.ready} onClick={() => void go(e)} className="flex min-h-14 w-full items-center gap-3 border-t border-rule py-2 text-left first:border-t-0 active:bg-fill disabled:opacity-40">
+                <button key={e.id} disabled={!ai.ready} onClick={() => void go(e)} className="flex min-h-14 w-full items-center gap-3 border-t border-line py-2 text-left first:border-t-0 active:opacity-60 disabled:opacity-40">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[17px]">{e.name ?? 'Meal'}</span>
-                    <span className="font-mono text-[13px] text-ink-soft">
-                      {e.day === today ? 'today' : e.day === addDays(today, -1) ? 'yesterday' : '2 days ago'} · {fmtNum(e.kcal ?? 0)} kcal
+                    <span className="block truncate text-[17px] font-bold">{e.name ?? 'Meal'}</span>
+                    <span className="text-[15px] text-soft">
+                      {e.day === today ? 'today' : e.day === addDays(today, -1) ? 'yesterday' : '2 days ago'}, {fmtNum(e.kcal ?? 0)} kcal
                     </span>
                   </span>
-                  <span className="label flex items-center gap-1.5 text-[11px]">
-                    <Camera size={16} strokeWidth={1.8} aria-hidden /> Photo
+                  <span className="label flex items-center gap-1.5">
+                    <Camera size={20} strokeWidth={2} aria-hidden /> Photo
                   </span>
                 </button>
               ))}
             </div>
           ) : (
-            <p className="text-[15px] leading-snug text-ink-soft">No weighed meal from the last three days yet. Log one with grams, then come back.</p>
+            <p className="text-[15px] leading-snug text-soft">No weighed meal from the last three days yet. Log one with grams, then come back.</p>
           )}
           {failed && <Box warn>{failed}</Box>}
         </Section>
@@ -281,11 +283,11 @@ export function CompareScreen({ nav }: { nav: Nav }) {
         <Section label="Meals">
           <div>
             {[...data.rows].reverse().map((r) => (
-              <div key={r.id} className="border-t border-rule py-2 first:border-t-0">
-                <p className="text-[16px] leading-snug">{r.name}</p>
-                <p className="font-mono text-[13px] text-ink-soft">
+              <div key={r.id} className="border-t border-line py-2 first:border-t-0">
+                <p className="text-[16px] leading-snug font-bold">{r.name}</p>
+                <p className="text-[15px] text-soft">
                   weighed {fmtNum(r.kcal)} kcal
-                  {[S, H].map((m) => (r.est[m] ? ` · ${AI_MODEL_NAMES[m]} ${fmtNum(r.est[m]!.kcal)} (${pct(r.est[m]!.kcal, r.kcal)})` : ` · ${AI_MODEL_NAMES[m]} –`))}
+                  {[S, H].map((m) => (r.est[m] ? `, ${AI_MODEL_NAMES[m]} ${fmtNum(r.est[m]!.kcal)} (${pct(r.est[m]!.kcal, r.kcal)})` : `, ${AI_MODEL_NAMES[m]} –`))}
                 </p>
               </div>
             ))}

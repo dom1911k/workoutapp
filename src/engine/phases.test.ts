@@ -12,7 +12,7 @@ describe('§2 phases', () => {
     expect(phaseNow([cut], [], '2027-01-04')!.week).toBe(1);
     expect(phaseNow([cut], [], '2027-01-10')!.week).toBe(1);
     expect(phaseNow([cut], [], '2027-01-11')!.week).toBe(2);
-    expect(phaseText(phaseNow([cut], [], '2027-01-18')!)).toBe('Cut · week 3 of 8');
+    expect(phaseText(phaseNow([cut], [], '2027-01-18')!)).toBe('Cut, week 3 of 8');
   });
 
   it('§6.7 a pause holds the phase: it continues with the same number of weeks left', () => {
@@ -50,7 +50,7 @@ describe('§2 phases', () => {
     expect(q.reason).toBe('end');
     expect((q.next as Phase).type).toBe('maintain');
     expect(q.breakFirst).toBe(false);
-    expect(phaseText(phaseNow([cut], [], '2027-03-01')!)).toBe('Cut · week 9, planned 8');
+    expect(phaseText(phaseNow([cut], [], '2027-03-01')!)).toBe('Cut, week 9, planned 8');
   });
 
   it('suggests a maintenance break after 10 weeks of cutting, even when the plan is longer', () => {

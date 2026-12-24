@@ -50,7 +50,7 @@ export function LowBody({ anchors, low, first = false }: { anchors: Anchor[]; lo
       <div className="flex gap-2">
         {room ? (
           <Button
-            kind={first ? 'primary' : 'solid'}
+            kind={first ? 'primary' : 'fill'}
             className="flex-[2]"
             onClick={async () => {
               await saveAnchors([...anchors, { id: newId(), name: 'Snack', time: at, share: SNACK_SHARE, main: false }]);
@@ -61,11 +61,11 @@ export function LowBody({ anchors, low, first = false }: { anchors: Anchor[]; lo
             Add a snack at {at}
           </Button>
         ) : (
-          <Button kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => (void answerTooLittle(), openFromAnywhere({ page: 'mealTimes' }))}>
+          <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={() => (void answerTooLittle(), openFromAnywhere({ page: 'mealTimes' }))}>
             Meal times
           </Button>
         )}
-        <Button kind="outline" className="flex-1" onClick={() => void answerTooLittle()}>
+        <Button kind="fill" className="flex-1" onClick={() => void answerTooLittle()}>
           Not now
         </Button>
       </div>
@@ -86,7 +86,7 @@ export function ReminderCard({ anchors }: { anchors: Anchor[] }) {
       </p>
       <div className="flex gap-2">
         <Button
-          kind="solid"
+          kind="fill"
           className="flex-[2]"
           disabled={busy}
           onClick={async () => {
@@ -99,7 +99,7 @@ export function ReminderCard({ anchors }: { anchors: Anchor[] }) {
         >
           Remind me
         </Button>
-        <Button kind="outline" className="flex-1" onClick={() => void answerSuggestion()}>
+        <Button kind="fill" className="flex-1" onClick={() => void answerSuggestion()}>
           No thanks
         </Button>
       </div>

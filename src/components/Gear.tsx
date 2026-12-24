@@ -1,15 +1,6 @@
 import { Settings } from 'lucide-react';
 import type { Nav } from '../App';
+import { RoundButton } from './ui';
 
 /** The settings button, top right on every tab. */
-export function Gear({ nav }: { nav: Nav }) {
-  return (
-    <button
-      onClick={() => nav.open('settings')}
-      aria-label="Settings"
-      className="-mr-3 flex h-12 w-12 shrink-0 items-center justify-center text-ink active:bg-fill wide:hidden"
-    >
-      <Settings size={23} strokeWidth={1.5} />
-    </button>
-  );
-}
+export const Gear = ({ nav }: { nav: Nav }) => <RoundButton icon={Settings} label="Settings" onClick={() => nav.open('settings')} className="wide:hidden" />;

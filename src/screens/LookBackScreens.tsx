@@ -5,7 +5,7 @@ import { NumberField, Seg, TextField } from '../components/inputs';
 import { LineChart } from '../components/LineChart';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
-import { Button, Num, Screen, Section, Skeleton } from '../components/ui';
+import { Button, Screen, Section, Skeleton } from '../components/ui';
 import { wayBack, wayBackLine } from '../engine/lookback';
 import { bests, type Best } from '../engine/records';
 import { MEASURE } from '../engine/tuning';
@@ -50,7 +50,7 @@ function usePhoto(id?: string) {
 /** A photo kept in Rack. */
 export function PhotoImg({ id, alt, className = '' }: { id?: string; alt: string; className?: string }) {
   const p = usePhoto(id);
-  if (!p) return <div className={`bg-fill ${className}`}>{p === null && laptop && <p className="p-3 text-[14px] text-ink-soft">{alt}: on your phone, not here.</p>}</div>;
+  if (!p) return <div className={`overflow-hidden bg-fill ${className}`}>{p === null && laptop && <p className="p-3 text-[15px] text-soft">{alt}: on your phone, not here.</p>}</div>;
   return <img src={photoUrl(p)} alt={alt} className={`object-cover ${className}`} />;
 }
 
@@ -89,7 +89,7 @@ export function BestScreen({ nav }: { nav: Nav }) {
   return (
     <Screen title="My best times" subtitle="What you’ve done before, and how far back you are." onBack={nav.back}>
       {lines.length > 0 && (
-        <Section n="01" label="The way back">
+        <Section label="The way back">
           <ul className="space-y-1.5">
             {lines.map((t) => (
               <li key={t} className="text-[17px] leading-snug">
@@ -100,11 +100,11 @@ export function BestScreen({ nav }: { nav: Nav }) {
         </Section>
       )}
 
-      <Section n={lines.length ? '02' : '01'} label="Bests" right="estimated max">
-        {!lifts.length && <p className="text-[16px] leading-snug text-ink-soft">Your bests show here after your first sessions, and from earlier records you add.</p>}
+      <Section label="Bests" right="estimated max">
+        {!lifts.length && <p className="text-[16px] leading-snug text-soft">Your bests show here after your first sessions, and from earlier records you add.</p>}
         {lifts.map((l) => (
-          <div key={l.id} className="border-t border-rule pt-2.5 first:border-t-0 first:pt-0">
-            <p className="text-[18px] font-medium">{l.name}</p>
+          <div key={l.id} className="border-t border-line pt-2.5 first:border-t-0 first:pt-0">
+            <p className="text-[17px] font-bold">{l.name}</p>
             {/* Without earlier records the best since my return is the only one; with them, a best
                 since my return that beat them is the all-time best, shown once. */}
             {l.allTime && l.hasOld && (
@@ -117,17 +117,17 @@ export function BestScreen({ nav }: { nav: Nav }) {
             {l.sinceReturn && (l.sinceReturn !== l.allTime || !l.hasOld) && <BestRow label="Since your return" best={l.sinceReturn} when={l.sinceReturn.day ? dayShort(l.sinceReturn.day, today) : ''} />}
           </div>
         ))}
-        <Button kind="outline" className="w-full" onClick={() => nav.open('records')}>
+        <Button kind="fill" className="w-full" onClick={() => nav.open('records')}>
           Earlier records{records ? ` (${records})` : ''}
         </Button>
       </Section>
 
-      <Section n={lines.length ? '03' : '02'} label="What worked then">
-        <p className="text-[15px] leading-snug text-ink-soft">Notes about the times it went well. One of them shows up on Today after a quiet week.</p>
+      <Section label="What worked then">
+        <p className="text-[15px] leading-snug text-soft">Notes about the times it went well. One of them shows up on Today after a quiet week.</p>
         {notes.map((n) => (
           <NoteView key={n.id} n={n} onEdit={() => setEdit(n)} />
         ))}
-        <Button kind="outline" className="w-full" onClick={() => setEdit({})}>
+        <Button kind="fill" className="w-full" onClick={() => setEdit({})}>
           Add a note
         </Button>
       </Section>
@@ -139,12 +139,12 @@ export function BestScreen({ nav }: { nav: Nav }) {
 function BestRow({ label, best, when }: { label: string; best: Best; when: string }) {
   return (
     <div className="flex items-baseline gap-3 py-1">
-      <span className="label w-[6.5rem] shrink-0 text-[11px] leading-snug text-ink-soft">{label}</span>
+      <span className="w-[6.5rem] shrink-0 text-[15px] leading-snug text-soft">{label}</span>
       <span className="min-w-0 flex-1">
-        <span className="block font-mono text-[17px] font-medium">{bestText(best)}</span>
-        <span className="block text-[14px] leading-snug text-ink-soft">{when}</span>
+        <span className="block text-[17px] font-bold">{bestText(best)}</span>
+        <span className="block text-[15px] leading-snug text-soft">{when}</span>
       </span>
-      <span className="shrink-0 font-mono text-[13px] text-ink-soft">~{Math.round(best.max)}</span>
+      <span className="shrink-0 text-[15px] text-soft">~{Math.round(best.max)}</span>
     </div>
   );
 }
@@ -158,11 +158,11 @@ export function NoteBody({ n }: { n: WorkedNote }) {
       {n.text && <p className="text-[17px] leading-snug">{n.text}</p>}
       {NOTE_FIELDS.filter(([k]) => n[k]?.trim()).map(([k, q]) => (
         <div key={k}>
-          <div className="label text-[11px] text-ink-soft">{q}</div>
+          <div className="text-[15px] font-semibold text-soft">{q}</div>
           <p className="text-[17px] leading-snug whitespace-pre-line">{n[k]}</p>
         </div>
       ))}
-      {n.photoId && <PhotoImg id={n.photoId} alt="Your photo from then" className="max-h-72 w-full border border-rule" />}
+      {n.photoId && <PhotoImg id={n.photoId} alt="Your photo from then" className="max-h-72 w-full rounded-[24px]" />}
     </div>
   );
 }
@@ -172,9 +172,9 @@ export const noteTitle = (n: WorkedNote, today = dayKey()) => (n.from === 'revie
 
 function NoteView({ n, onEdit }: { n: WorkedNote; onEdit: () => void }) {
   return (
-    <article className="space-y-2 border-t border-rule pt-3">
+    <article className="space-y-2 border-t border-line pt-3">
       <div className="flex items-baseline gap-2">
-        <h3 className="min-w-0 flex-1 text-[19px] font-medium tracking-[-0.01em]">{noteTitle(n)}</h3>
+        <h3 className="min-w-0 flex-1 text-[17px] font-bold tracking-[-0.015em]">{noteTitle(n)}</h3>
         <Button kind="quiet" className="!min-h-12 !px-2" onClick={onEdit}>
           Edit
         </Button>
@@ -212,15 +212,15 @@ function NoteSheet({ note, onClose }: { note: Partial<WorkedNote>; onClose: () =
       ))}
       {!laptop && (
         <div className="space-y-2">
-          <div className="label text-ink-soft">Photo, optional</div>
-          {photo && <img src={`data:image/jpeg;base64,${photo.data}`} alt="The new photo" className="max-h-56 w-full border border-rule object-cover" />}
-          {shownPhoto && <PhotoImg id={shownPhoto} alt="Your photo from then" className="max-h-56 w-full border border-rule" />}
+          <div className="label">Photo, optional</div>
+          {photo && <img src={`data:image/jpeg;base64,${photo.data}`} alt="The new photo" className="max-h-56 w-full rounded-[24px] object-cover" />}
+          {shownPhoto && <PhotoImg id={shownPhoto} alt="Your photo from then" className="max-h-56 w-full rounded-[24px]" />}
           <div className="flex gap-2">
-            <Button kind="outline" className="flex-1" onClick={() => void pick('gallery')}>
-              <ImagePlus size={18} strokeWidth={1.8} /> Gallery
+            <Button kind="fill" className="flex-1" onClick={() => void pick('gallery')}>
+              <ImagePlus size={18} strokeWidth={2} /> Gallery
             </Button>
-            <Button kind="outline" className="flex-1" onClick={() => void pick('camera')}>
-              <Camera size={18} strokeWidth={1.8} /> Camera
+            <Button kind="fill" className="flex-1" onClick={() => void pick('camera')}>
+              <Camera size={18} strokeWidth={2} /> Camera
             </Button>
           </div>
           {(photo || shownPhoto) && (
@@ -228,13 +228,13 @@ function NoteSheet({ note, onClose }: { note: Partial<WorkedNote>; onClose: () =
               Remove the photo
             </Button>
           )}
-          <p className="text-[13.5px] leading-snug text-ink-soft">A copy is kept in Rack. The original in your gallery stays where it is.</p>
+          <p className="text-[15px] leading-snug text-soft">A copy is kept in Rack. The original in your gallery stays where it is.</p>
         </div>
       )}
       <div className="flex gap-2">
         {note.id && (
           <Button
-            kind="outline"
+            kind="fill"
             className="flex-1"
             onClick={async () => {
               const undo = await deleteNote(note as WorkedNote);
@@ -246,7 +246,6 @@ function NoteSheet({ note, onClose }: { note: Partial<WorkedNote>; onClose: () =
           </Button>
         )}
         <Button
-          kind="solid"
           className="flex-1"
           disabled={!ok}
           onClick={async () => {
@@ -274,43 +273,43 @@ export function MeasureScreen({ nav }: { nav: Nav }) {
   const last = data.waist.at(-1);
   return (
     <Screen title="Measurements" subtitle="Optional. Waist every 2 weeks, front and side photos once a month." onBack={nav.back}>
-      <Section n="01" label="Waist" right={data.waist.length ? dueWords(data.due.waist) : undefined}>
+      <Section label="Waist" right={data.waist.length ? dueWords(data.due.waist) : undefined}>
         {last ? (
           <div className="flex items-baseline gap-3">
-            <span className="text-[44px] leading-none font-medium tracking-[-0.03em]">
-              <Num>{fmtWeight(last.cm!)}</Num>
+            <span className="text-[34px] leading-none font-bold tracking-[-0.04em]">
+              {fmtWeight(last.cm!)}
             </span>
-            <span className="font-mono text-[14px] text-ink-soft">cm · {dayShort(last.day, today)}</span>
+            <span className="text-[15px] text-soft">cm, {dayShort(last.day, today)}</span>
           </div>
         ) : (
-          <p className="text-[16px] leading-snug text-ink-soft">Around the belly button, relaxed, in the morning. Same spot each time.</p>
+          <p className="text-[16px] leading-snug text-soft">Around the belly button, relaxed, in the morning. Same spot each time.</p>
         )}
         {data.waist.length >= 2 && (
-          <LineChart unit="cm" step={0.5} height={140} points={data.waist.map((m) => ({ day: m.day, y: m.cm!, label: `${dayShort(m.day, today)} · ${fmtWeight(m.cm!)} cm` }))} />
+          <LineChart unit="cm" step={0.5} height={140} points={data.waist.map((m) => ({ day: m.day, y: m.cm!, label: `${dayShort(m.day, today)}, ${fmtWeight(m.cm!)} cm` }))} />
         )}
-        <Button kind="outline" className="w-full" onClick={() => setWaist({ day: today, cm: last?.cm })}>
+        <Button kind="fill" className="w-full" onClick={() => setWaist({ day: today, cm: last?.cm })}>
           Add waist
         </Button>
         {data.waist.length > 0 && (
           <div>
             {[...data.waist].reverse().map((m) => (
-              <button key={m.id} onClick={() => setWaist(m)} className="flex min-h-12 w-full items-baseline gap-3 border-t border-rule py-2 text-left active:bg-fill">
-                <span className="flex-1 text-[15.5px]">{dayShort(m.day, today)}</span>
-                <span className="font-mono text-[16px] font-medium">{fmtWeight(m.cm!)} cm</span>
+              <button key={m.id} onClick={() => setWaist(m)} className="flex min-h-14 w-full items-center gap-3 border-t border-line py-2 text-left active:opacity-60">
+                <span className="flex-1 text-[16px]">{dayShort(m.day, today)}</span>
+                <span className="text-[16px] font-bold">{fmtWeight(m.cm!)} cm</span>
               </button>
             ))}
           </div>
         )}
       </Section>
 
-      <Section n="02" label="Photos" right={days.length ? dueWords(data.due.photos) : undefined}>
-        {laptop ? <p className="text-[16px] leading-snug text-ink-soft">They’re only on your phone. Take and compare them there.</p> : days.length >= 1 ? <Compare photos={data.photos} days={days} /> : <p className="text-[16px] leading-snug text-ink-soft">Front and side, same place and light each time. Comparing two months shows more than the mirror.</p>}
+      <Section label="Photos" right={days.length ? dueWords(data.due.photos) : undefined}>
+        {laptop ? <p className="text-[16px] leading-snug text-soft">They’re only on your phone. Take and compare them there.</p> : days.length >= 1 ? <Compare photos={data.photos} days={days} /> : <p className="text-[16px] leading-snug text-soft">Front and side, same place and light each time. Comparing two months shows more than the mirror.</p>}
         {!laptop && (
           <>
-            <Button kind="outline" className="w-full" onClick={() => setPhotos(true)}>
+            <Button kind="fill" className="w-full" onClick={() => setPhotos(true)}>
               Add photos
             </Button>
-            <p className="text-[13.5px] leading-snug text-ink-soft">Photos stay in Rack: never in your gallery, and in backups only if you switch that on (Settings → Data).</p>
+            <p className="text-[15px] leading-snug text-soft">Photos stay in Rack: never in your gallery, and in backups only if you switch that on (Settings → Data).</p>
           </>
         )}
         {!laptop && days.length > 0 && (
@@ -329,9 +328,9 @@ export function MeasureScreen({ nav }: { nav: Nav }) {
 
 function PhotoDay({ day, photos }: { day: string; photos: Measure[] }) {
   return (
-    <div className="flex min-h-12 items-center gap-3 border-t border-rule py-1.5">
-      <span className="flex-1 text-[15.5px]">
-        {dayShort(day)} <span className="text-ink-soft">· {photos.map((m) => m.kind).sort().join(', ')}</span>
+    <div className="flex min-h-12 items-center gap-3 border-t border-line py-1.5">
+      <span className="flex-1 text-[16px]">
+        {dayShort(day)} <span className="text-soft">{photos.map((m) => m.kind).sort().join(', ')}</span>
       </span>
       <Button
         kind="quiet"
@@ -357,7 +356,7 @@ function Compare({ photos, days }: { photos: Measure[]; days: string[] }) {
   const now = b && mine.includes(b) ? b : mine.at(-1);
   const of = (d?: string) => photos.find((m) => m.day === d && m.kind === kind)?.photoId;
   const pickDay = (value: string | undefined, set: (d: string) => void, label: string) => (
-    <select aria-label={label} value={value} onChange={(e) => set(e.target.value)} className="min-h-12 w-full border-[1.5px] border-ink bg-bg px-2 font-mono text-[15px]">
+    <select aria-label={label} value={value} onChange={(e) => set(e.target.value)} className="field min-h-13 w-full px-3.5 text-[16px] font-semibold">
       {mine.map((d) => (
         <option key={d} value={d}>
           {dayShort(d)}
@@ -376,17 +375,17 @@ function Compare({ photos, days }: { photos: Measure[]; days: string[] }) {
         onChange={setKind}
       />
       {!mine.length ? (
-        <p className="text-[15px] text-ink-soft">No {kind} photo yet.</p>
+        <p className="text-[15px] text-soft">No {kind} photo yet.</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
-            <div className="label text-[11px] text-ink-soft">Then</div>
-            <PhotoImg id={of(then)} alt={`${kind}, ${then ? dayShort(then) : ''}`} className="aspect-[3/4] w-full border border-rule" />
+            <div className="text-[15px] font-semibold text-soft">Then</div>
+            <PhotoImg id={of(then)} alt={`${kind}, ${then ? dayShort(then) : ''}`} className="aspect-[3/4] w-full rounded-[24px]" />
             {mine.length > 1 && pickDay(then, setA, 'Then')}
           </div>
           <div className="space-y-1.5">
-            <div className="label text-[11px] text-ink-soft">Now</div>
-            <PhotoImg id={of(now)} alt={`${kind}, ${now ? dayShort(now) : ''}`} className="aspect-[3/4] w-full border border-rule" />
+            <div className="text-[15px] font-semibold text-soft">Now</div>
+            <PhotoImg id={of(now)} alt={`${kind}, ${now ? dayShort(now) : ''}`} className="aspect-[3/4] w-full rounded-[24px]" />
             {mine.length > 1 && pickDay(now, setB, 'Now')}
           </div>
         </div>
@@ -401,11 +400,11 @@ export function WaistSheet({ m, onClose }: { m: Partial<Measure>; onClose: () =>
   return (
     <Sheet title={m.id ? `Waist, ${dayShort(m.day!)}` : 'Waist today'} onClose={onClose}>
       <NumberField label="Waist" unit="cm" autoFocus value={cm} onChange={setCm} />
-      <p className="text-[14px] leading-snug text-ink-soft">Around the belly button, relaxed, in the morning. Every {MEASURE.waistEveryDays / 7} weeks is plenty.</p>
+      <p className="text-[15px] leading-snug text-soft">Around the belly button, relaxed, in the morning. Every {MEASURE.waistEveryDays / 7} weeks is plenty.</p>
       <div className="flex gap-2">
         {m.id && (
           <Button
-            kind="outline"
+            kind="fill"
             className="flex-1"
             onClick={async () => {
               const undo = await deleteMeasure(m as Measure);
@@ -417,7 +416,6 @@ export function WaistSheet({ m, onClose }: { m: Partial<Measure>; onClose: () =>
           </Button>
         )}
         <Button
-          kind="solid"
           className="flex-1"
           disabled={!ok}
           onClick={async () => {
@@ -447,18 +445,18 @@ export function PhotosSheet({ onClose }: { onClose: () => void }) {
   const has = (k: string) => got?.find((m) => m.kind === k);
   return (
     <Sheet title="Photos today" onClose={onClose}>
-      <p className="text-[15px] leading-snug text-ink-soft">Same place, same light, relaxed. They stay in Rack and never go to your gallery.</p>
+      <p className="text-[15px] leading-snug text-soft">Same place, same light, relaxed. They stay in Rack and never go to your gallery.</p>
       <div className="grid grid-cols-2 gap-2">
         {(['front', 'side'] as const).map((k) => (
           <div key={k} className="space-y-1.5">
-            {has(k) ? <PhotoImg id={has(k)!.photoId} alt={k} className="aspect-[3/4] w-full border border-rule" /> : <div className="flex aspect-[3/4] items-center justify-center border border-dashed border-ink-soft text-ink-soft"><Camera size={28} strokeWidth={1.4} aria-hidden /></div>}
-            <Button kind={has(k) ? 'outline' : 'solid'} className="w-full" onClick={() => void take(k)}>
+            {has(k) ? <PhotoImg id={has(k)!.photoId} alt={k} className="aspect-[3/4] w-full rounded-[24px]" /> : <div className="flex aspect-[3/4] items-center justify-center rounded-[24px] bg-fill text-soft"><Camera size={28} strokeWidth={1.4} aria-hidden /></div>}
+            <Button kind={k === (has('front') ? (has('side') ? '' : 'side') : 'front') ? 'primary' : 'fill'} className="!min-h-15 w-full" onClick={() => void take(k)}>
               {has(k) ? `${k === 'front' ? 'Front' : 'Side'} again` : k === 'front' ? 'Front' : 'Side'}
             </Button>
           </div>
         ))}
       </div>
-      <Button kind="outline" className="w-full" onClick={onClose}>
+      <Button kind="fill" className="w-full" onClick={onClose}>
         Done
       </Button>
     </Sheet>

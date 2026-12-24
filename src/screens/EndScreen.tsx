@@ -1,22 +1,30 @@
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
-import { Button, Screen, Section, Skeleton } from '../components/ui';
+import { RackArt } from '../components/Drawings';
+import { BigButton, GreenPage } from '../components/Green';
+import { Button, Skeleton } from '../components/ui';
 import { bandsByLevel } from '../engine/gym';
 import { estimatedMax } from '../engine/strength';
 import { recordsIn } from '../engine/records';
-import type { Gym } from '../engine/types';
+import type { Gym, PlannedSet } from '../engine/types';
 import { db, setMeta } from '../lib/db';
 import { fmtKg } from '../lib/num';
 import { trainOverview } from '../lib/overview';
-import { historyWithout, nextPrescription, setsLine, setsOf, type SessionRow } from '../lib/session';
+import { historyWithout, nextPrescription, setsLine, setsOf, type PlanItem, type SessionRow } from '../lib/session';
 import { activeGym, pastRecords } from '../lib/training';
-
-const SIZE_NAME = { full: 'Full', short: 'Short', minimum: 'Minimum' } as const;
 
 /** The heaviest work weight of a plan or of logged sets. */
 const top = (xs: { kind: string; weight?: number }[]) => Math.max(0, ...xs.filter((x) => x.kind !== 'warmup').map((x) => x.weight ?? 0));
 
-/** §5.7 end screen: what went up, any records, what's next. Calm, one screen, no confetti. */
+/** The plan for next time in a few characters: "30 kg, 3 × 6", "green band, 3 × 5". */
+function plannedText(item: PlanItem, sets: PlannedSet[], bandName: (b?: string) => string | undefined) {
+  const work = sets.filter((x) => x.kind !== 'warmup');
+  if (!work.length) return '';
+  const what = item.load === 'barbell' || item.load === 'dumbbell' ? `${fmtKg(work[0].weight ?? 0)} kg, ` : work[0].band ? `${bandName(work[0].band)?.toLowerCase()} band, ` : '';
+  return `${what}${work.length} × ${work[0].reps}${item.seconds ? ' s' : ''}`;
+}
+
+/** §5.7 end screen: any records, what comes next time, what's next. Calm, one screen, no confetti. */
 export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
   const data = useLiveQuery(async () => {
     const s = (await db.sessions.get(id)) as unknown as SessionRow | undefined;
@@ -36,72 +44,80 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
         await pastRecords(item.exerciseId),
       );
       const up = next && (item.load === 'barbell' || item.load === 'dumbbell') && top(next.sets) > top(mine) ? top(next.sets) : undefined;
-      lines.push({ item, done: setsLine(item, mine, bandName), next, record, up });
+      lines.push({ item, done: setsLine(item, mine, bandName), next, plan: next && plannedText(item, next.sets, bandName), record, up });
     }
     return { s, sets, lines, o: await trainOverview() };
   }, [id]);
 
-  if (data === undefined) return <Screen title="Done" onBack={nav.back}><Skeleton /></Screen>;
-  if (data === null) return <Screen title="Not found" onBack={nav.back}><p className="py-6 text-[17px]">This workout no longer exists.</p></Screen>;
+  if (data === undefined) return <GreenPage footer={null}><Skeleton /></GreenPage>;
+  if (data === null)
+    return (
+      <GreenPage footer={<BigButton onClick={nav.back}>Back</BigButton>}>
+        <p className="py-10 text-[18px]">This workout no longer exists.</p>
+      </GreenPage>
+    );
   const { s, lines, o } = data;
   const minutes = Math.max(1, Math.round(((s.endedAt ?? s.touchedAt) - s.startedAt) / 60000));
   const records = lines.filter((l) => l.record);
+  const small = 'text-[15px] leading-snug text-soft';
 
   return (
-    <Screen title="Done." meta={`${s.name} · ${SIZE_NAME[s.size]}${s.past ? '' : ` · ${minutes} min`}`}>
+    <GreenPage footer={<BigButton onClick={() => (s.past ? nav.back() : nav.tab('today'))}>{s.past ? 'Close' : 'Back to today'}</BigButton>}>
+      <div className="space-y-2 pt-6">
+        <RackArt />
+        <h1 className="pt-3.5 text-[38px] leading-[1.08] tracking-[-0.04em]">{s.name} is done</h1>
+        <p className="text-[17px] leading-snug text-soft">
+          {s.past ? 'Logged later.' : `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.${o ? ` That’s ${o.dots.filled} of ${o.dots.total} this week.` : ''}`}
+        </p>
+      </div>
       {records.length > 0 && (
-        <Section n="01" label="Records">
+        <section className="surface px-5 pt-4 pb-1">
+          <h2 className="pb-2 text-[15px] font-medium tracking-normal text-soft">{records.length > 1 ? 'Records' : 'A record'}</h2>
           {records.map(({ item, record }) => (
-            <p key={item.key} className="text-[17px] leading-snug">
-              <b className="font-semibold">{item.name}</b>: {fmtKg(record!.set.weight ?? 0)} kg × {record!.set.reps}
-              <span className="block text-[14px] text-ink-soft">
+            <div key={item.key} className="border-t border-line py-[13px]">
+              <div className="flex items-baseline justify-between gap-2.5">
+                <p className="min-w-0 text-[17px] leading-snug font-bold tracking-[-0.012em]">{item.name}</p>
+                <p className="shrink-0 text-[15px] font-semibold text-soft">
+                  {fmtKg(record!.set.weight ?? 0)} kg × {record!.set.reps}
+                </p>
+              </div>
+              <p className={small}>
                 Best {record!.kind === 'all-time' ? 'ever' : 'since your return'}. Estimated max {fmtKg(Math.round(estimatedMax(record!.set.weight, record!.set.reps, record!.set.reserve) ?? 0))} kg
                 {record!.previous ? `, before ${fmtKg(Math.round(record!.previous.max))} kg` : ''}.
-              </span>
-            </p>
-          ))}
-        </Section>
-      )}
-      <Section n={records.length ? '02' : '01'} label="What you did, and next time">
-        {lines.map(({ item, done, next, up }) => (
-          <div key={item.key} className="border-t border-rule pt-2 first:border-t-0 first:pt-0">
-            <div className="flex items-baseline gap-2">
-              <span className="min-w-0 flex-1 text-[17px] font-medium">{item.name}</span>
-              {up !== undefined && <span className="label shrink-0 text-[12px]">↑ {fmtKg(up)} kg</span>}
+              </p>
             </div>
-            <div className="font-mono text-[13.5px] text-ink-soft">{done}</div>
-            {item.pain ? (
-              <p className="text-[14.5px] leading-snug">Pain was logged here: no step up next time.</p>
-            ) : (
-              next && <p className="text-[14.5px] leading-snug">{next.reason}</p>
-            )}
+          ))}
+        </section>
+      )}
+      <section className="surface px-5 pt-4 pb-1">
+        <h2 className="pb-2 text-[15px] font-medium tracking-normal text-soft">{lines.length ? 'Next time' : 'Nothing was logged.'}</h2>
+        {lines.map(({ item, done, next, plan, up }) => (
+          <div key={item.key} className="border-t border-line py-[13px]">
+            <div className="flex items-baseline justify-between gap-2.5">
+              <p className="min-w-0 text-[17px] leading-snug font-bold tracking-[-0.012em]">{item.name}</p>
+              <p className="shrink-0 text-[15px] font-semibold text-soft">
+                {up !== undefined && <span aria-label="goes up to">↑ </span>}
+                {plan ?? done}
+              </p>
+            </div>
+            {(item.pain || next) && <p className={small}>{item.pain ? 'Pain was logged here: no step up next time.' : next!.reason}</p>}
           </div>
         ))}
-        {!lines.length && <p className="text-[16px]">Nothing was logged.</p>}
-      </Section>
-      {o && (
-        <Section label="Next">
-          <p className="text-[18px] leading-snug">{o.plan.text.startsWith('Done for today') ? `${o.plan.text.replace('Done for today. ', '')}.` : `Next: ${o.next.name}.`}</p>
-        </Section>
-      )}
+      </section>
+      {o && <p className="px-1 text-[16px] leading-snug text-soft">{o.plan.text.startsWith('Done for today') ? `${o.plan.text.replace('Done for today. ', '')}.` : `Next: ${o.next.name}.`}</p>}
       {o?.recordsCard && (
-        <Section label="Your best times">
-          <p className="text-[16px] leading-snug">Want to add your old records? They’re never used as today’s weights, only to show how far back you are.</p>
+        <section className="surface space-y-3 px-[18px] py-4">
+          <p className="text-[16px] leading-snug">Want to add your best times from before? They’re never used as today’s weights, only to show how far back you are.</p>
           <div className="flex gap-2">
-            <Button kind="solid" className="flex-1" onClick={() => nav.replace('records')}>
+            <Button kind="fill" className="flex-1" onClick={() => nav.replace('records')}>
               Add records
             </Button>
-            <Button kind="outline" className="flex-1" onClick={() => setMeta('recordsCardDone', true)}>
+            <Button kind="fill" className="flex-1" onClick={() => setMeta('recordsCardDone', true)}>
               Not now
             </Button>
           </div>
-        </Section>
+        </section>
       )}
-      <div className="pt-3">
-        <Button big className="w-full" onClick={() => nav.back()}>
-          Close
-        </Button>
-      </div>
-    </Screen>
+    </GreenPage>
   );
 }

@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft } from 'lucide-react';
 import type { Nav } from '../App';
 import { GymForm } from '../components/GymForm';
 import { InjuryFields, toInjury, type InjuryDraft } from '../components/HurtsSheet';
 import { NumberField, Seg, TimeField, Toggles } from '../components/inputs';
-import { Button } from '../components/ui';
+import { BackButton, Button, Section } from '../components/ui';
 import { presetGym } from '../engine/gym';
 import { AREAS } from '../engine/pain';
 import { programme } from '../engine/programme';
@@ -43,31 +42,26 @@ const LAYOFFS: { value: Layoff; label: string }[] = [
 /** One quick start screen: back, where you are, a title, and the main button at the bottom. */
 function Step({ n, title, hint, onBack, children, bottom }: { n: number; title: string; hint?: ReactNode; onBack: () => void; children: ReactNode; bottom: ReactNode }) {
   return (
-    <div className="fade-in mx-auto flex min-h-full max-w-xl flex-col px-[18px] pt-safe pb-safe">
-      <header className="flex min-h-12 items-center gap-1 pt-1">
-        <button onClick={onBack} aria-label="Back" className="-ml-3 flex h-12 w-12 items-center justify-center active:bg-fill">
-          <ChevronLeft size={26} strokeWidth={1.6} />
-        </button>
-        <span className="label flex-1">Quick start · {n} of 4</span>
+    <div className="fade-in mx-auto flex min-h-dvh max-w-xl flex-col px-5 pt-safe">
+      <header className="flex min-h-12 items-center gap-1">
+        <BackButton onClick={onBack} />
+        <span className="flex-1 text-[15px] font-semibold text-soft">Quick start, {n} of 4</span>
       </header>
-      <div className="mb-3 flex gap-1" aria-hidden>
+      <div className="mt-1 mb-5 flex gap-1.5" aria-hidden>
         {[1, 2, 3, 4].map((i) => (
-          <i key={i} className={`h-1.5 flex-1 ${i <= n ? 'bg-accent' : 'bg-fill'}`} />
+          <i key={i} className={`h-1.5 flex-1 rounded-full ${i <= n ? 'bg-bar' : 'bg-fill'}`} />
         ))}
       </div>
-      <h1 className="text-[40px] leading-none tracking-[-0.035em]">{title}</h1>
-      {hint && <p className="mt-2 text-[15px] leading-snug text-ink-soft">{hint}</p>}
-      <div className="mt-4 flex-1">{children}</div>
-      <div className="sticky bottom-0 mt-4 flex flex-col gap-2 bg-bg pt-2 pb-3">{bottom}</div>
+      <h1 className="text-[30px] leading-[1.15] tracking-[-0.035em]">{title}</h1>
+      {hint && <p className="mt-1.5 text-[16px] leading-snug text-soft">{hint}</p>}
+      <div className="mt-4 flex-1 space-y-4">{children}</div>
+      <div className="sticky bottom-0 mt-4 flex flex-col gap-2 bg-bg pt-2 pb-main">{bottom}</div>
     </div>
   );
 }
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="space-y-2 border-t border-rule py-3">
-    <div className="label">{label}</div>
-    {children}
-  </div>
+  <Section label={label}>{children}</Section>
 );
 
 /**
@@ -114,19 +108,19 @@ export function QuickStart({ nav }: { nav: Nav }) {
 
   if (step === 0)
     return (
-      <div className="fade-in mx-auto flex min-h-full max-w-xl flex-col px-[18px] pt-safe pb-safe">
+      <div className="fade-in mx-auto flex min-h-dvh max-w-xl flex-col px-5 pt-safe">
         <div className="flex flex-1 flex-col justify-center gap-3">
           <Logo />
-          <h1 className="mt-2.5 border-b-2 border-ink pb-4 text-[96px] leading-none tracking-[-0.05em]">Rack</h1>
-          <p className="text-[18px] leading-snug">Training, food and weight, steered by the phase you’re in.</p>
-          <p className="text-[15px] text-ink-soft">Everything stays on this phone.</p>
+          <h1 className="mt-2.5 text-[84px] leading-none tracking-[-0.06em]">Rack</h1>
+          <p className="text-[23px] leading-[1.34] font-semibold tracking-[-0.028em] text-pretty text-soft">Training, food and weight, steered by the phase you’re in.</p>
+          <p className="text-[16px] text-soft">Everything stays on this phone.</p>
         </div>
-        <div className="flex flex-col gap-2.5 pb-3">
-          <div className="label">About 3 minutes to your first workout</div>
+        <div className="flex flex-col gap-2.5 pb-main">
+          <div className="text-center text-[15px] font-semibold text-soft">About 3 minutes to your first workout</div>
           <Button big className="w-full" onClick={() => setStep(1)}>
             Start fresh
           </Button>
-          <Button big kind="outline" className="w-full" onClick={() => setStep(-1)}>
+          <Button kind="fill" className="w-full" onClick={() => setStep(-1)}>
             Restore from a backup
           </Button>
         </div>
@@ -136,7 +130,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
   if (step === 1)
     return (
       <Step n={1} title="You" hint="For the calorie estimate later. Skip anything you’d rather fill in later." onBack={() => setStep(0)} bottom={<Button big className="w-full" onClick={() => setStep(2)}>Next</Button>}>
-        <div className="space-y-1">
+        <div className="surface space-y-2 p-4">
           <NumberField label="Height" unit="cm" decimal={false} value={me.height} onChange={(height) => setMe({ ...me, height })} />
           <NumberField label="Born in" decimal={false} placeholder="1990" value={me.birthYear} onChange={(birthYear) => setMe({ ...me, birthYear })} />
           <NumberField label="Weight now" unit="kg" value={me.weight} onChange={(weight) => setMe({ ...me, weight })} />
@@ -162,7 +156,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
             value={me.activity}
             onChange={(activity) => setMe({ ...me, activity })}
           />
-          <p className="text-[14px] text-ink-soft">Little: desk and car. Some: walks most days. Active: on your feet a lot. Very: physical work.</p>
+          <p className="text-[15px] text-soft">Little: desk and car. Some: walks most days. Active: on your feet a lot. Very: physical work.</p>
         </Row>
       </Step>
     );
@@ -193,26 +187,26 @@ export function QuickStart({ nav }: { nav: Nav }) {
     return (
       <Step n={3} title="Training" onBack={() => setStep(2)} bottom={<Button big className="w-full" onClick={() => setStep(4)}>Next</Button>}>
         <Row label="When did you last train regularly?">
-          <div className="border-[1.5px] border-ink">
-            {LAYOFFS.map((l, i) => (
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="When did you last train regularly?">
+            {LAYOFFS.map((l) => (
               <button
                 key={l.value}
                 role="radio"
                 aria-checked={layoff === l.value}
                 onClick={() => setLayoff(l.value)}
-                className={`flex min-h-12 w-full items-center px-3 text-left text-[16px] ${i ? 'border-t border-rule' : ''} ${layoff === l.value ? 'bg-ink text-bg' : 'active:bg-fill'}`}
+                className={`min-h-13 rounded-[28px] px-3 py-1 text-[16px] leading-tight font-bold ${layoff === l.value ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}
               >
                 {l.label}
               </button>
             ))}
           </div>
-          <p className="text-[14px] text-ink-soft">
+          <p className="text-[15px] text-soft">
             You start with {reentryWeeksFor(layoff) === 1 ? '1 easier week' : `${reentryWeeksFor(layoff)} easier weeks`} (Re-entry), finding today’s weights from scratch. They count from your first workout. Then a suggested plan: Cut 8 weeks, Maintain 2. You can change it any time.
           </p>
         </Row>
         <Row label="Days you’d like to train">
           <Toggles options={WEEKDAYS_SHORT.map((label, value) => ({ value, label: label.slice(0, 2) }))} value={days} onChange={setDays} />
-          <p className="text-[14px] text-ink-soft">
+          <p className="text-[15px] text-soft">
             A soft plan, not a calendar. {days.length && days.length <= 3 ? 'With 3 days or fewer: 3× full body.' : '4 days: upper / lower.'}{' '}
             {programme(days.length && days.length <= 3 ? 'full-body' : 'upper-lower').sessions.map((s) => s.name).join(', ')}.
           </p>
@@ -267,7 +261,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
             <Button big className="w-full" onClick={() => void finish([])}>
               No, all fine
             </Button>
-            <Button big kind="outline" className="w-full" onClick={() => setHurts(true)}>
+            <Button kind="fill" className="w-full" onClick={() => setHurts(true)}>
               Yes
             </Button>
           </>
@@ -276,8 +270,10 @@ export function QuickStart({ nav }: { nav: Nav }) {
     >
       {hurts && (
         <>
-          {injuries.length > 0 && <p className="mb-2 text-[15px] text-ink-soft">Added: {injuries.map((i) => AREAS.find((a) => a.id === i.area)?.name).join(', ')}.</p>}
-          <InjuryFields value={injury} onChange={setInjury} />
+          {injuries.length > 0 && <p className="mb-2 text-[15px] text-soft">Added: {injuries.map((i) => AREAS.find((a) => a.id === i.area)?.name).join(', ')}.</p>}
+          <div className="surface space-y-4 px-[18px] py-4">
+            <InjuryFields value={injury} onChange={setInjury} />
+          </div>
         </>
       )}
     </Step>

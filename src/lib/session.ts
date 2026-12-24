@@ -554,7 +554,7 @@ export async function historyWithout(exerciseId: string, sessionId: string) {
   return (await historyFor(exerciseId)).filter((h) => h.sessionId !== sessionId);
 }
 
-/** "40 × 8 · 40 × 8 · 37.5 × 9", or "green × 12", or "8 · 8 · 7" for bodyweight. */
+/** "40 × 8, 40 × 8, 37.5 × 9", or "green × 12", or "8, 8, 7" for bodyweight. */
 export function setsLine(i: Pick<PlanItem, 'load' | 'seconds'>, rows: Pick<SetRow, 'weight' | 'band' | 'reps' | 'kind'>[], bandName: (id?: string) => string | undefined = (x) => x) {
   return rows
     .filter((r) => r.kind !== 'warmup')
@@ -564,5 +564,5 @@ export function setsLine(i: Pick<PlanItem, 'load' | 'seconds'>, rows: Pick<SetRo
       if (r.band) return `${(bandName(r.band) ?? 'band').toLowerCase()} × ${reps}`;
       return reps;
     })
-    .join(' · ');
+    .join(', ');
 }

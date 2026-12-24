@@ -5,7 +5,7 @@ import type { Nav } from '../App';
 import { DateField, Seg, Stepper, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
-import { Box, Button, KV, Screen, Section, Skeleton } from '../components/ui';
+import { Box, Button, KV, List, Screen, Section, Skeleton } from '../components/ui';
 import { defaultTracking, defaultWeeks, expectedWords, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, timeline, type Pause, type Phase, type Tracking } from '../engine/phases';
 import { dayTargets } from '../engine/targets';
 import { PRESCRIPTIONS } from '../engine/tuning';
@@ -59,8 +59,8 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
   return (
     <Screen title="Phase" meta={st.label} onBack={nav.back}>
       {ph && n && (
-        <Section n="01" label="Now" right={n.paused ? 'on hold' : n.weeks ? `week ${n.week} of ${n.weeks}` : `week ${n.week}`}>
-          <h2 className="text-[30px] leading-none tracking-[-0.02em]">{PHASE_NAMES[ph.type]}</h2>
+        <Section label="Now" right={n.paused ? 'on hold' : n.weeks ? `week ${n.week} of ${n.weeks}` : `week ${n.week}`}>
+          <h2 className="text-[27px] leading-tight tracking-[-0.035em]">{PHASE_NAMES[ph.type]}</h2>
           <p className="text-[16px] leading-snug">
             {PHASE_FOR[ph.type]}. Weight: {expectedWords(ph.type, kg)}.{n.then ? ` Then week ${Math.max(1, n.week)} of your ${PHASE_NAMES[n.then.type]} carries on.` : ''}
           </p>
@@ -74,7 +74,7 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
                   onChange={(level) => void updatePause(n.paused!.id, { level })}
                 />
               )}
-              <Button kind="solid" className="w-full" onClick={() => void back(nav)}>
+              <Button className="w-full" onClick={() => void back(nav)}>
                 {n.paused.kind === 'ill' ? 'I’m better' : 'I’m back'}
               </Button>
             </Box>
@@ -99,28 +99,28 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
             <KV k="Training">{trainingWords(ph.type).main}</KV>
           </div>
           <div className="space-y-1.5">
-            <p className="label text-ink-soft">Tracking</p>
+            <p className="label">Tracking</p>
             <Seg
               options={(['full', 'light', 'off'] as Tracking[]).map((v) => ({ value: v, label: TRACKING_NAMES[v] }))}
               value={ph.tracking}
               onChange={(tracking) => void updatePhase(ph.id, { tracking }).then(async () => toast((await usedToday()) ? 'Changed. Today keeps its numbers.' : 'Changed.'))}
             />
-            <p className="text-[14px] leading-snug text-ink-soft">
+            <p className="text-[15px] leading-snug text-soft">
               {TRACKING_NAMES[ph.tracking]}: {TRACKING_WORDS[ph.tracking]}.{n.tracking !== ph.tracking && ph.fullUntil ? ` Full until ${dayName(addDays(ph.fullUntil, -1))}, from the weekly review.` : ''}
             </p>
           </div>
           <TextField label="Why I’m doing this" value={why ?? ph.why ?? ''} placeholder="One line, in your words" onChange={setWhy} />
           {why !== null && why !== (ph.why ?? '') && (
-            <Button kind="solid" className="w-full" onClick={() => void updatePhase(ph.id, { why: why.trim() || undefined }).then(() => setWhy(null))}>
+            <Button kind="fill" className="w-full" onClick={() => void updatePhase(ph.id, { why: why.trim() || undefined }).then(() => setWhy(null))}>
               Save the line
             </Button>
           )}
           {!n.paused && (
             <div className="flex gap-2">
-              <Button kind="outline" className="flex-1" onClick={() => setChange({ type: plan[0]?.type ?? 'maintain', plannedId: plan[0]?.id })}>
+              <Button kind="fill" className="flex-1" onClick={() => setChange({ type: plan[0]?.type ?? 'maintain', plannedId: plan[0]?.id })}>
                 Change phase
               </Button>
-              <Button kind="outline" className="flex-1" onClick={() => setPause(true)}>
+              <Button kind="fill" className="flex-1" onClick={() => setPause(true)}>
                 Pause
               </Button>
             </div>
@@ -128,16 +128,16 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
         </Section>
       )}
 
-      <Section n="02" label="Then" right={proposal ? 'suggested' : plan.length ? undefined : 'you choose'}>
-        {plan.length === 0 && <p className="text-[15px] leading-snug text-ink-soft">Nothing planned. At the end of this phase you choose what comes next.</p>}
+      <Section label="Then" right={proposal ? 'suggested' : plan.length ? undefined : 'you choose'}>
+        {plan.length === 0 && <p className="text-[15px] leading-snug text-soft">Nothing planned. At the end of this phase you choose what comes next.</p>}
         {plan.length > 0 && (
           <ol>
             {plan.map((p, i) => (
-              <li key={p.id} className="flex min-h-14 items-center gap-1 border-t border-rule first:border-t-0">
-                <span className="w-6 font-mono text-[13px] text-ink-soft">{i + 1}</span>
+              <li key={p.id} className="flex min-h-14 items-center gap-1 border-t border-line first:border-t-0">
+                <span className="w-6 text-[15px] text-soft">{i + 1}</span>
                 <span className="min-w-0 flex-1 py-2 leading-tight">
-                  <span className="block text-[17px]">{PHASE_NAMES[p.type]}</span>
-                  <span className="block text-[14px] text-ink-soft">{weeksWord(p.weeks)}</span>
+                  <span className="block text-[17px] font-bold">{PHASE_NAMES[p.type]}</span>
+                  <span className="block text-[15px] text-soft">{weeksWord(p.weeks)}</span>
                 </span>
                 {p.weeks !== undefined && (
                   <>
@@ -147,49 +147,49 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
                 )}
                 {i > 0 && (
                   <LittleButton label={`${PHASE_NAMES[p.type]} earlier`} onClick={() => movePlan(i, -1)}>
-                    <ArrowUp size={18} strokeWidth={1.8} />
+                    <ArrowUp size={18} strokeWidth={2} />
                   </LittleButton>
                 )}
                 {i < plan.length - 1 && (
                   <LittleButton label={`${PHASE_NAMES[p.type]} later`} onClick={() => movePlan(i, 1)}>
-                    <ArrowDown size={18} strokeWidth={1.8} />
+                    <ArrowDown size={18} strokeWidth={2} />
                   </LittleButton>
                 )}
                 <LittleButton label={`Remove ${PHASE_NAMES[p.type]}`} onClick={() => void savePlan(plan.filter((x) => x.id !== p.id))}>
-                  <X size={18} strokeWidth={1.8} />
+                  <X size={18} strokeWidth={2} />
                 </LittleButton>
               </li>
             ))}
           </ol>
         )}
         {proposal && (
-          <p className="text-[14px] leading-snug text-ink-soft">The suggested first plan. Change the weeks or the order, or keep it as it is.</p>
+          <p className="text-[15px] leading-snug text-soft">The suggested first plan. Change the weeks or the order, or keep it as it is.</p>
         )}
         <div className="flex gap-2">
           {proposal && (
-            <Button kind="solid" className="flex-1" onClick={() => void confirmPlan().then(() => toast('Plan kept.'))}>
+            <Button kind="fill" className="flex-1" onClick={() => void confirmPlan().then(() => toast('Plan kept.'))}>
               Keep this plan
             </Button>
           )}
-          <Button kind="outline" className="flex-1" onClick={() => setAdd(true)}>
+          <Button kind="fill" className="flex-1" onClick={() => setAdd(true)}>
             Add a phase
           </Button>
         </div>
       </Section>
 
-      <Section n="03" label="Before">
-        {past.length === 0 && st.pauses.length === 0 && <p className="text-[15px] text-ink-soft">Nothing yet. Every phase stays here once it’s over.</p>}
+      <Section label="Before">
+        {past.length === 0 && st.pauses.length === 0 && <p className="text-[15px] text-soft">Nothing yet. Every phase stays here once it’s over.</p>}
         <div>
           {past.map((p) => (
             <KV key={p.id} k={date(p.start!)}>
               {PHASE_NAMES[p.type]}
-              <span className="text-ink-soft"> · {p.end ? `${Math.max(1, Math.round(daysBetween(p.start!, p.end) / 7))} wk` : 'running'}{p.resumes ? ', in between' : ''}{p.why ? `. ${p.why}` : ''}</span>
+              <span className="text-soft">, {p.end ? `${Math.max(1, Math.round(daysBetween(p.start!, p.end) / 7))} wk` : 'running'}{p.resumes ? ', in between' : ''}{p.why ? `. ${p.why}` : ''}</span>
             </KV>
           ))}
           {[...st.pauses].sort((a, b) => (a.start < b.start ? 1 : -1)).map((p) => (
             <KV key={p.id} k={date(p.start)}>
               Pause: {p.kind === 'ill' ? 'ill' : 'away'}
-              <span className="text-ink-soft"> · {p.end ? `${daysBetween(p.start, p.end)} days` : 'now'}{p.filed ? ', filed afterwards' : ''}</span>
+              <span className="text-soft">, {p.end ? `${daysBetween(p.start, p.end)} days` : 'now'}{p.filed ? ', filed afterwards' : ''}</span>
             </KV>
           ))}
         </div>
@@ -199,21 +199,21 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
       {pause && <PauseSheet onClose={() => setPause(false)} />}
       {add && (
         <Sheet title="Add to the plan" onClose={() => setAdd(false)}>
-          <div>
+          <List>
             {TYPES.filter((t) => t !== 'reentry').map((t) => (
               <button
                 key={t}
-                className="flex min-h-14 w-full items-baseline gap-3 border-t border-rule py-3 text-left first:border-t-0 active:bg-fill"
+                className="block min-h-16 w-full py-2.5 text-left active:opacity-60"
                 onClick={() => {
                   void savePlan([...plan, { id: newId(), type: t, weeks: defaultWeeks(t), tracking: defaultTracking(t), createdAt: Date.now() }]);
                   setAdd(false);
                 }}
               >
-                <span className="text-[18px] font-medium">{PHASE_NAMES[t]}</span>
-                <span className="text-[14px] text-ink-soft">{PHASE_FOR[t]} · {weeksWord(defaultWeeks(t))}</span>
+                <span className="block text-[17px] leading-snug font-bold">{PHASE_NAMES[t]}</span>
+                <span className="block text-[15px] leading-snug text-soft">{PHASE_FOR[t]}, {weeksWord(defaultWeeks(t))}</span>
               </button>
             ))}
-          </div>
+          </List>
         </Sheet>
       )}
     </Screen>
@@ -222,7 +222,7 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
 
 function LittleButton({ children, onClick, label }: { children: React.ReactNode; onClick: () => void; label: string }) {
   return (
-    <button aria-label={label} onClick={onClick} className="flex h-12 w-12 shrink-0 items-center justify-center font-mono text-[20px] active:bg-fill">
+    <button aria-label={label} onClick={onClick} className="flex h-12 w-11 shrink-0 items-center justify-center rounded-full text-[22px] font-bold active:bg-fill">
       {children}
     </button>
   );
@@ -264,30 +264,32 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
       <Seg options={TYPES.map((t) => ({ value: t, label: PHASE_NAMES[t] }))} value={type} onChange={(t) => (setType(t), setWeeks(plan.find((p) => p.type === t)?.weeks ?? defaultWeeks(t)))} fit />
       <p className="text-[15px] leading-snug">{PHASE_FOR[type]}. Weight: {expectedWords(type, body.body?.kg)}.</p>
       {weeks !== undefined ? (
-        <Stepper size="md" label="weeks" value={String(weeks)} unit="weeks planned" typeDecimal={false} onStep={(d) => setWeeks(Math.max(1, Math.min(26, weeks + d)))} onType={(n) => setWeeks(Math.max(1, Math.min(26, Math.round(n))))} />
+        <Stepper label="weeks" value={String(weeks)} unit={weeks === 1 ? 'week' : 'weeks'} typeDecimal={false} onStep={(d) => setWeeks(Math.max(1, Math.min(26, weeks + d)))} onType={(n) => setWeeks(Math.max(1, Math.min(26, Math.round(n))))} />
       ) : (
-        <p className="text-[15px] text-ink-soft">Open: it runs until you change it.</p>
+        <p className="text-[15px] text-soft">Open: it runs until you change it.</p>
       )}
+      <div className="surface px-[18px] py-2.5">
       <table className="w-full text-[15px] leading-snug">
         <thead>
-          <tr className="label text-left text-ink-soft">
-            <th className="w-24 pb-1 font-medium" />
-            <th className="pb-1 font-medium">Now</th>
-            <th className="pb-1 font-medium">{PHASE_NAMES[type]}</th>
+          <tr className="text-left text-soft">
+            <th className="w-24 pb-1 font-bold" />
+            <th className="pb-1 font-bold">Now</th>
+            <th className="pb-1 font-bold">{PHASE_NAMES[type]}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(([k, x, y]) => (
-            <tr key={k} className="border-t border-rule align-top">
-              <td className="label py-2 pr-2 text-[11px] text-ink-soft">{k}</td>
-              <td className="py-2 pr-2 text-ink-soft">{x ?? '–'}</td>
+            <tr key={k} className="border-t border-line align-top">
+              <td className="py-2 pr-2 text-[15px] font-semibold text-soft">{k}</td>
+              <td className="py-2 pr-2 text-soft">{x ?? '–'}</td>
               <td className={`py-2 ${x !== y ? 'font-semibold' : ''}`}>{y}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
       <TextField label="Why I’m doing this" value={why} placeholder="Optional, one line" onChange={setWhy} />
-      <p className="text-[14px] leading-snug text-ink-soft">Nothing is lost: the {cur ? PHASE_NAMES[cur.type] : 'old phase'} stays in the list below. {used ? 'Starts tomorrow morning; today keeps its numbers.' : 'Starts today.'}</p>
+      <p className="text-[15px] leading-snug text-soft">Nothing is lost: the {cur ? PHASE_NAMES[cur.type] : 'old phase'} stays in the list below. {used ? 'Starts tomorrow morning; today keeps its numbers.' : 'Starts today.'}</p>
       <Button
         big
         className="w-full"
@@ -337,9 +339,9 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
           <DateField label="Back on" value={until} min={addDays(today, 1)} onChange={setUntil} />
           <div className="space-y-1.5">
             <Seg options={LEVELS} value={level} onChange={setLevel} />
-            <p className="text-[14px] leading-snug text-ink-soft">{LEVEL_TEXT[level]}</p>
+            <p className="text-[15px] leading-snug text-soft">{LEVEL_TEXT[level]}</p>
           </div>
-          <p className="text-[15px] leading-snug">No weigh-ins, no review, no reminders. Short sessions with bands or bodyweight fill the squares if you feel like it. On {dayName(until)} I’ll ask “Back home?”.</p>
+          <p className="text-[15px] leading-snug">No weigh-ins, no review, no reminders. Short sessions with bands or bodyweight fill the dots if you feel like it. On {dayName(until)} I’ll ask “Back home?”.</p>
         </>
       ) : (
         <p className="text-[15px] leading-snug">Nothing is asked or offered until you tap “I’m better”. The first session back is a Short one.</p>
@@ -366,8 +368,8 @@ export function WelcomeScreen({ nav }: { nav: Nav }) {
   return (
     <Screen title="Welcome back" onBack={nav.back}>
       <Section>
-        <p className="text-[24px] leading-snug">{w?.text ?? 'Your plan carries on.'}</p>
-        <p className="text-[15px] leading-snug text-ink-soft">Weigh-ins from the first 7 days are shown but not judged: travel adds water.</p>
+        <p className="text-[23px] leading-[1.34] font-semibold tracking-[-0.028em]">{w?.text ?? 'Your plan carries on.'}</p>
+        <p className="text-[15px] leading-snug text-soft">Weigh-ins from the first 7 days are shown but not judged: travel adds water.</p>
         <Button big className="w-full" onClick={() => nav.tab('today')}>
           To Today
         </Button>

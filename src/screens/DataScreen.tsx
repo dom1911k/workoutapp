@@ -121,60 +121,60 @@ export function DataScreen({ nav }: { nav: Nav }) {
         </Section>
       )}
 
-      <Section n="01" label="Daily backup" right={isNative ? 'last 7 days kept' : undefined}>
+      <Section label="Daily backup" right={isNative ? 'last 7 days kept' : undefined}>
         {isNative ? (
           <div>
             <KV k="Folder">{info?.folder ?? 'Documents/Rack/Backups'}</KV>
             <KV k="Last">{info?.lastAt ? whenText(info.lastAt) : 'not yet'}</KV>
           </div>
         ) : (
-          <p className="text-[16px] leading-relaxed text-ink-soft">On the phone, Rack backs up every day to Documents/Rack/Backups. Not in this browser preview.</p>
+          <p className="text-[16px] leading-relaxed text-soft">On the phone, Rack backs up every day to Documents/Rack/Backups. Not in this browser preview.</p>
         )}
         {info?.lastError && (
           <Box warn>The last backup didn’t work ({info.lastError}). Tap Back up now to try again.</Box>
         )}
         {isNative && (
-          <Button kind="outline" className="w-full" onClick={() => void backUp()} disabled={busy}>
+          <Button kind="fill" className="w-full" onClick={() => void backUp()} disabled={busy}>
             Back up now
           </Button>
         )}
       </Section>
 
-      <Section n="02" label="A copy outside this phone">
-        <p className="text-[16px] leading-relaxed text-ink-soft">A backup that only exists on the phone is lost with the phone. Send one to Drive or by mail now and then.</p>
+      <Section label="A copy outside this phone">
+        <p className="text-[16px] leading-relaxed text-soft">A backup that only exists on the phone is lost with the phone. Send one to Drive or by mail now and then.</p>
         {isNative && <KV k="Last copy">{outsideCopyText(info?.lastSentAt ?? 0)}</KV>}
         {sync.on && <KV k="Sync">{outsideCopyText(sync.at ?? 0)}: your data as it is now, in Drive, without photos. A backup also helps if you deleted something.</KV>}
         <Button className="w-full" onClick={() => void send()} disabled={busy}>
-          <Send size={18} strokeWidth={1.8} /> Send backup
+          <Send size={18} strokeWidth={2} /> Send backup
         </Button>
       </Section>
 
-      <Section n="03" label="Restore">
-        <p className="text-[16px] leading-relaxed text-ink-soft">
+      <Section label="Restore">
+        <p className="text-[16px] leading-relaxed text-soft">
           Replaces everything in Rack with a backup. On a new phone, choose the file from Documents/Rack/Backups or from where you sent it.
         </p>
         {files.length > 0 && (
-          <div className="border-t border-rule">
+          <div className="rows">
             {files.map((f) => (
               <button
                 key={f.uri}
                 disabled={busy}
                 onClick={() => void run(async () => restore((await Rack.readFile({ uri: f.uri })).text))}
-                className="flex min-h-14 w-full items-center gap-3 border-b border-rule py-2 text-left active:bg-fill"
+                className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-mono text-[14px] font-medium">{f.name}</span>
-                  <span className="block text-[14px] text-ink-soft">
-                    {whenText(f.at)} · {kb(f.bytes)}
+                  <span className="block truncate text-[15px] font-bold">{f.name}</span>
+                  <span className="block text-[15px] text-soft">
+                    {whenText(f.at)}, {kb(f.bytes)}
                   </span>
                 </span>
-                <RotateCcw size={20} strokeWidth={1.6} />
+                <RotateCcw size={20} strokeWidth={2.2} />
               </button>
             ))}
           </div>
         )}
-        <Button kind="outline" className="w-full" onClick={pick} disabled={busy}>
-          <FileUp size={18} strokeWidth={1.8} /> Choose a backup file…
+        <Button kind="fill" className="w-full" onClick={pick} disabled={busy}>
+          <FileUp size={18} strokeWidth={2} /> Choose a backup file…
         </Button>
       </Section>
       <PhotosInBackups />
@@ -190,8 +190,8 @@ function PhotosInBackups() {
   const d = useLiveQuery(async () => ({ on: await getMeta<boolean>(BACKUP_PHOTOS, false), size: await photoSize() }), []);
   if (!d) return null;
   return (
-    <Section n="04" label="Photos in backups">
-      <p className="text-[16px] leading-relaxed text-ink-soft">
+    <Section label="Photos in backups">
+      <p className="text-[16px] leading-relaxed text-soft">
         Progress photos, photos on your notes and meal photos you kept. Off: they exist only in Rack on this phone, and are lost with it.
       </p>
       <Seg
@@ -202,7 +202,7 @@ function PhotosInBackups() {
         value={d.on ? 1 : 0}
         onChange={(v) => void setMeta(BACKUP_PHOTOS, v === 1)}
       />
-      <p className="text-[14.5px] text-ink-soft">
+      <p className="text-[15px] text-soft">
         {d.size.count ? `${d.size.count} ${d.size.count === 1 ? 'photo' : 'photos'} now, about ${d.size.mb < 0.1 ? 0.1 : d.size.mb} MB in each backup when on.` : 'No photos in Rack yet.'}
       </p>
     </Section>

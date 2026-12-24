@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
-import { ScanLine, X } from 'lucide-react';
+import { ScanLine, Search, Star, X } from 'lucide-react';
 import { BLS_CREDIT } from '../engine/bls';
 import { mealNumbers, type MealItem, type SavedMeal } from '../engine/food';
 import { amountChoices, forAmount, itemFor, addedOnScale, type Food, type Per100 } from '../engine/foods';
@@ -23,7 +23,7 @@ import { lookupBarcode, OFF_CREDIT, searchOnline } from '../lib/off';
 import { NumberField, Seg, TextField } from './inputs';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
-import { Box, Button } from './ui';
+import { Box, Button, List, RoundButton } from './ui';
 
 /**
  * §6.2–6.4 finding a food and how much: search (offline, as you type), scan (barcode, then
@@ -141,7 +141,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
   return (
     <Sheet title={step.s === 'amount' ? step.food.name : TITLE[step.s]} onClose={close}>
       {step.s === 'search' && <SearchPanel onPick={pick} onScan={() => void scan()} onNew={(name) => setStep({ s: 'form', start: { name } })} target={target} meals={!!onMeal} />}
-      {step.s === 'scanning' && <p className="py-6 text-center font-mono text-[14px] text-ink-soft">Looking it up …</p>}
+      {step.s === 'scanning' && <p className="py-6 text-center text-[15px] text-soft">Looking it up …</p>}
       {step.s === 'amount' && (
         <AmountPanel
           key={step.food.id}
@@ -195,7 +195,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
             The phone couldn’t read all of this label{step.reading.values.kcal !== undefined ? ` (it found ${fmtNum(step.reading.values.kcal)} kcal)` : ''}. Claude can read the photo, in any language.
           </p>
           <ClaudeButton main big onClick={() => void askClaude({ code: step.code, start: step.start, reading: step.reading, photo: step.photo })} />
-          <Button kind="outline" className="w-full" onClick={() => setStep({ s: 'form', start: { ...step.start, per100: step.reading.values }, code: step.code, reading: step.reading })}>
+          <Button kind="fill" className="w-full" onClick={() => setStep({ s: 'form', start: { ...step.start, per100: step.reading.values }, code: step.code, reading: step.reading })}>
             Type the values
           </Button>
         </div>
@@ -228,13 +228,13 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
 
 // ---- Search ----
 
-/** "347 kcal · 6.8 g protein per 100 g" */
+/** "347 kcal, 6.8 g protein per 100 g" */
 export const per100Line = (p: Per100, unit: 'g' | 'ml' = 'g') =>
-  [p.kcal !== undefined ? `${fmtNum(p.kcal)} kcal` : '', p.protein !== undefined ? `${fmtNum(p.protein, 1)} g protein` : ''].filter(Boolean).join(' · ') + ` per 100 ${unit}`;
+  [p.kcal !== undefined ? `${fmtNum(p.kcal)} kcal` : '', p.protein !== undefined ? `${fmtNum(p.protein, 1)} g protein` : ''].filter(Boolean).join(', ') + ` per 100 ${unit}`;
 
 export function PrepTag({ prep }: { prep?: Prep }) {
   if (!prep) return null;
-  return <span className="ml-1.5 inline-block border border-ink px-1 align-[2px] font-mono text-[10.5px] font-semibold tracking-[0.06em] uppercase">{prep === 'raw' ? 'raw/dry' : 'cooked'}</span>;
+  return <span className="ml-1.5 inline-block rounded-full bg-fill px-2 align-[1px] text-[14px] font-semibold">{prep === 'raw' ? 'raw/dry' : 'cooked'}</span>;
 }
 
 function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit<Pick>, prefer: Record<string, Prep>) => void; onScan: () => void; onNew: (name: string) => void; target: FoodTarget; meals: boolean }) {
@@ -253,8 +253,9 @@ function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit
 
   return (
     <>
-      <div className="flex items-end gap-2">
-        <label className="flex min-w-0 flex-1 items-center border-b-[1.5px] border-ink focus-within:border-accent">
+      <div className="flex items-center gap-2">
+        <label className="field flex min-h-13 min-w-0 flex-1 items-center gap-2.5 pl-[18px]">
+          <Search size={21} strokeWidth={2} className="shrink-0 text-soft" aria-hidden />
           <input
             autoFocus
             type="search"
@@ -263,41 +264,45 @@ function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit
             aria-label="Search foods"
             placeholder="Reis, Skyr, chicken breast …"
             onChange={(e) => setQ(e.target.value)}
-            className="w-full min-w-0 bg-transparent py-2.5 text-[19px] outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden"
+            className="w-full min-w-0 bg-transparent py-2.5 text-[17px] font-semibold outline-none placeholder:font-medium placeholder:text-soft [&::-webkit-search-cancel-button]:hidden"
           />
           {q && (
-            <button type="button" aria-label="Clear" onClick={() => setQ('')} className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center text-ink-soft active:bg-fill">
-              <X size={20} strokeWidth={1.6} />
+            <button type="button" aria-label="Clear" onClick={() => setQ('')} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-soft active:opacity-60">
+              <X size={20} strokeWidth={2} />
             </button>
           )}
         </label>
         {!laptop && (
-          <Button kind="outline" className="!min-h-12 !px-3" onClick={onScan}>
-            <ScanLine size={18} strokeWidth={1.8} /> Scan
-          </Button>
+          <RoundButton icon={ScanLine} label="Scan" onClick={onScan} className="!h-13 !w-13" />
         )}
       </div>
 
       {q.trim() ? (
-        <div>
-          {hits.map((h) => (
-            <ResultRow key={h.item.id} h={h} onClick={() => onPick(h, prefer ?? {})} target={target} />
-          ))}
-          {!hits.length && index && <p className="py-3 text-[15px] text-ink-soft">Nothing {laptop ? 'here' : 'on the phone'} for “{q}”. Search online, or add it as your own food.</p>}
+        <div className="space-y-3">
+          {hits.length > 0 && (
+            <List>
+              {hits.map((h) => (
+                <ResultRow key={h.item.id} h={h} onClick={() => onPick(h, prefer ?? {})} target={target} />
+              ))}
+            </List>
+          )}
+          {!hits.length && index && <p className="text-[15px] leading-snug text-soft">Nothing {laptop ? 'here' : 'on the phone'} for “{q}”. Search online, or add it as your own food.</p>}
           {online?.q === q.trim() &&
             (online.foods.length ? (
               <>
-                <div className="label pt-3 text-ink-soft">Online, Open Food Facts</div>
-                {online.foods.map((f) => (
-                  <ResultRow key={f.id} h={asHit(f)} onClick={async () => (await saveFood(f), onPick(asHit(f), {}))} target={target} />
-                ))}
+                <h3 className="label px-1">Online, Open Food Facts</h3>
+                <List>
+                  {online.foods.map((f) => (
+                    <ResultRow key={f.id} h={asHit(f)} onClick={async () => (await saveFood(f), onPick(asHit(f), {}))} target={target} />
+                  ))}
+                </List>
               </>
             ) : (
-              <p className="py-2 text-[15px] text-ink-soft">{online.result === 'offline' ? 'No internet right now. Try again later.' : online.result === 'busy' ? 'Too many searches in a minute. Wait a moment.' : 'Nothing found online either.'}</p>
+              <p className="text-[15px] text-soft">{online.result === 'offline' ? 'No internet right now. Try again later.' : online.result === 'busy' ? 'Too many searches in a minute. Wait a moment.' : 'Nothing found online either.'}</p>
             ))}
-          <div className="grid grid-cols-2 gap-2 pt-3">
+          <div className="grid grid-cols-2 gap-2">
             <Button
-              kind="outline"
+              kind="fill"
               disabled={busy || q.trim().length < 3}
               onClick={async () => {
                 setBusy(true);
@@ -308,7 +313,7 @@ function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit
             >
               {busy ? 'Searching …' : 'Search online'}
             </Button>
-            <Button kind="outline" onClick={() => onNew(q.trim())}>
+            <Button kind="fill" onClick={() => onNew(q.trim())}>
               Own food
             </Button>
           </div>
@@ -316,28 +321,32 @@ function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit
       ) : (
         <>
           {!!favs?.length && (
-            <div>
-              <div className="label text-ink-soft">Favourites</div>
-              {favs.map((f) => (
-                <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} />
-              ))}
+            <div className="space-y-2">
+              <h3 className="label px-1">Favourites</h3>
+              <List>
+                {favs.map((f) => (
+                  <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} />
+                ))}
+              </List>
             </div>
           )}
           {!!recents?.length && (
-            <div>
-              <div className="label text-ink-soft">Recent</div>
-              {recents.map((f) => (
-                <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} last />
-              ))}
+            <div className="space-y-2">
+              <h3 className="label px-1">Recent</h3>
+              <List>
+                {recents.map((f) => (
+                  <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} last />
+                ))}
+              </List>
             </div>
           )}
-          {!favs?.length && !recents?.length && <p className="text-[15px] leading-snug text-ink-soft">Type to search: German or English, umlauts optional, typos are fine. Foods you log show up here next time.</p>}
+          {!favs?.length && !recents?.length && <p className="text-[15px] leading-snug text-soft">Type to search: German or English, umlauts optional, typos are fine. Foods you log show up here next time.</p>}
           <Button kind="quiet" className="w-full" onClick={() => onNew('')}>
             Add your own food
           </Button>
         </>
       )}
-      <p className="text-[12px] leading-snug text-ink-faint">{BLS_CREDIT} {OFF_CREDIT}</p>
+      <p className="text-[14px] leading-snug text-soft">{BLS_CREDIT} {OFF_CREDIT}</p>
     </>
   );
 }
@@ -346,18 +355,18 @@ function ResultRow({ h, onClick, last }: { h: Hit<Pick>; onClick: () => void; ta
   const f = h.item.food;
   const m = h.item.meal;
   const sub = m
-    ? `My meal · ${fmtNum(mealNumbers(m.items).kcal ?? 0)} kcal`
+    ? `My meal, ${fmtNum(mealNumbers(m.items).kcal ?? 0)} kcal`
     : f
-      ? [f.source === 'bls' ? f.en : f.brand, f.source === 'mine' ? 'mine' : f.source === 'off' ? 'pack' : '', per100Line(f.per100, f.unit), last && f.lastG ? `last ${f.lastG} ${f.unit ?? 'g'}` : ''].filter(Boolean).join(' · ')
+      ? [f.source === 'bls' ? f.en : f.brand, f.source === 'mine' ? 'mine' : f.source === 'off' ? 'pack' : '', per100Line(f.per100, f.unit), last && f.lastG ? `last ${f.lastG} ${f.unit ?? 'g'}` : ''].filter(Boolean).join(', ')
       : '';
   return (
-    <button onClick={onClick} className="flex min-h-14 w-full items-center gap-3 border-b border-rule py-2 text-left active:bg-fill">
+    <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60">
       <span className="min-w-0 flex-1">
-        <span className="block text-[16.5px] leading-snug">
+        <span className="block text-[16px] leading-snug font-bold tracking-[-0.012em]">
           {f?.name ?? m?.name}
           <PrepTag prep={h.prep} />
         </span>
-        <span className="block truncate text-[13px] text-ink-soft">{sub}</span>
+        <span className="block truncate text-[15px] text-soft">{sub}</span>
       </span>
     </button>
   );
@@ -403,8 +412,8 @@ function AmountPanel({ food, pair, prep, target, onSwitch, onCorrect, onDone, on
 
   return (
     <>
-      <p className="-mt-2 text-[14px] text-ink-soft">
-        {[food.brand, food.source === 'bls' ? food.en : '', per100Line(food.per100, u)].filter(Boolean).join(' · ')}
+      <p className="text-[15px] text-soft">
+        {[food.brand, food.source === 'bls' ? food.en : '', per100Line(food.per100, u)].filter(Boolean).join(', ')}
       </p>
       {pair && (
         <Seg
@@ -416,7 +425,7 @@ function AmountPanel({ food, pair, prep, target, onSwitch, onCorrect, onDone, on
           onChange={(p) => onSwitch(p as Prep)}
         />
       )}
-      {pair && <p className="-mt-2 text-[13.5px] text-ink-soft">Weigh it the way you chose: 100 g dry and 100 g cooked differ a lot.</p>}
+      {pair && <p className="-mt-2 text-[15px] text-soft">Weigh it the way you chose: 100 g dry and 100 g cooked differ a lot.</p>}
       {!!food.doubts?.length && (
         <Box warn>
           {food.doubts.join(' ')}{' '}
@@ -428,30 +437,30 @@ function AmountPanel({ food, pair, prep, target, onSwitch, onCorrect, onDone, on
       {choices.length > 0 && (
         <div className="grid gap-2">
           {choices.map((c, i) => (
-            <Button key={c.label} kind={i === 0 ? 'solid' : 'outline'} className="w-full !justify-between" onClick={() => void done(c.g)}>
+            <Button key={c.label} kind={i === 0 ? 'primary' : 'fill'} className="w-full !justify-between" onClick={() => void done(c.g)}>
               <span>{c.label}</span>
-              <span className="font-normal normal-case">{fmtNum(forAmount(food.per100, c.g).kcal ?? 0)} kcal</span>
+              <span className="font-semibold">{fmtNum(forAmount(food.per100, c.g).kcal ?? 0)} kcal</span>
             </Button>
           ))}
         </div>
       )}
       <NumberField label="Amount" unit={u} decimal={false} autoFocus={!choices.length} value={g} onChange={setG} />
       {target.kind === 'item' && (
-        <div className="space-y-1">
+        <div className="space-y-2">
           <NumberField label="Scale shows" unit={`${u} in all`} decimal={false} value={scale} onChange={setScale} />
-          <p className="text-[13.5px] text-ink-soft">
+          <p className="text-[15px] text-soft">
             {fromScale ? `So you just added ${fromScale} ${u}.` : `Or type the running total on the kitchen scale${target.scaleTotal ? ` (it showed ${target.scaleTotal} ${u} before)` : ''}, and the app works out what you added.`}
           </p>
         </div>
       )}
       {!food.packG && food.source !== 'bls' && <NumberField label="Whole pack" unit={u} decimal={false} placeholder="asked once" value={pack} onChange={setPack} />}
       <div className="flex gap-2">
-        <Button kind="outline" className="flex-1 !px-2" onClick={() => setFav(!fav)}>
-          {fav ? '★ Favourite' : '☆ Favourite'}
+        <Button kind="fill" pressed={fav} className="flex-1 !px-2" onClick={() => setFav(!fav)}>
+          <Star size={20} strokeWidth={2} fill={fav ? 'currentColor' : 'none'} aria-hidden /> Favourite
         </Button>
-        <Button kind={choices.length ? 'outline' : 'solid'} className="flex-[2]" disabled={!grams} onClick={() => grams && void done(grams)}>
+        <Button kind={choices.length ? 'fill' : 'primary'} className="flex-[2]" disabled={!grams} onClick={() => grams && void done(grams)}>
           {target.kind === 'log' ? (target.planned ? 'Plan' : 'Log') : 'Add'}
-          {preview?.kcal !== undefined ? ` · ${fmtNum(preview.kcal)} kcal` : ''}
+          {preview?.kcal !== undefined ? `, ${fmtNum(preview.kcal)} kcal` : ''}
         </Button>
       </div>
       <Button kind="quiet" className="w-full" onClick={onBack}>
@@ -478,30 +487,30 @@ function LabelPanel({ step, aiReady, onRead, onType, onUseAnyway, onScanAgain }:
   return (
     <>
       <p className="text-[17px] leading-snug">
-        {WHY[step.why]} {step.name && <b className="font-semibold">“{step.name}”</b>}
+        {WHY[step.why]} {step.name && <b>“{step.name}”</b>}
       </p>
       {step.why === 'doubts' && step.food?.doubts && <Box warn>{step.food.doubts.join(' ')}</Box>}
-      <p className="text-[15px] leading-snug text-ink-soft">
+      <p className="text-[15px] leading-snug text-soft">
         Photograph the nutrition table and the phone reads it, offline. If it can’t (a Japanese pack, say), {aiReady ? 'the AI helper' : 'Claude'} reads the photo. It’s saved under this barcode, so next time the scan just works.
       </p>
       <Button big className="w-full" onClick={onRead}>
         Read the label
       </Button>
       <div className="grid grid-cols-2 gap-2">
-        <Button kind="outline" onClick={onType}>
+        <Button kind="fill" onClick={onType}>
           Type the values
         </Button>
         {step.why === 'doubts' ? (
-          <Button kind="outline" onClick={onUseAnyway}>
+          <Button kind="fill" onClick={onUseAnyway}>
             Use them anyway
           </Button>
         ) : (
-          <Button kind="outline" onClick={onScanAgain}>
+          <Button kind="fill" onClick={onScanAgain}>
             Scan again
           </Button>
         )}
       </div>
-      <p className="font-mono text-[12px] text-ink-faint">Barcode {step.code}</p>
+      <p className="text-[14px] text-soft">Barcode {step.code}</p>
     </>
   );
 }
@@ -538,7 +547,7 @@ function FoodForm({ step, onSaved, onBack }: { step: Extract<Step, { s: 'form' }
         value={f.unit}
         onChange={(unit) => setF({ ...f, unit })}
       />
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+      <div className="grid grid-cols-2 gap-2">
         <NumberField stack label="kcal" decimal={false} value={f.per100.kcal} onChange={set('kcal')} />
         <NumberField stack label="Protein" unit="g" value={f.per100.protein} onChange={set('protein')} />
         <NumberField stack label="Carbs" unit="g" value={f.per100.carbs} onChange={set('carbs')} />

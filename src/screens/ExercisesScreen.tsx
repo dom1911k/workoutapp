@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { ChevronRight, Plus, Search } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ask } from '../components/Confirm';
 import { Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
-import { Button, Empty, KV, Screen, Section, Skeleton } from '../components/ui';
+import { Button, Empty, KV, Screen, Section, Skeleton, Tick } from '../components/ui';
 import { canDo } from '../engine/gym';
 import { PATTERN_NAMES, videoSearchUrl } from '../engine/library';
 import { fill, programme } from '../engine/programme';
@@ -50,15 +51,16 @@ export function ExercisesScreen({ nav, week }: { nav: Nav; week?: string }) {
     return (
       <Screen title="Your first week" subtitle="Everything is “Fine” until you say otherwise. Only “Like it” and “Fine” are ever suggested." onBack={nav.back}>
         {firstWeek.map((e) => (
-          <section key={e.id} className="space-y-2 border-b border-rule py-3">
-            <button onClick={() => nav.open('exercise', { id: e.id })} className="text-left text-[18px] font-medium underline decoration-rule decoration-[1.5px] underline-offset-4">
-              {e.name}
+          <section key={e.id} className="surface space-y-1.5 p-4 pt-2">
+            <button onClick={() => nav.open('exercise', { id: e.id })} className="flex min-h-12 w-full items-center gap-2 text-left text-[17px] font-bold active:opacity-60">
+              <span className="flex-1">{e.name}</span>
+              <ChevronRight size={20} strokeWidth={2} className="shrink-0 text-soft" aria-hidden />
             </button>
             <Seg options={PREFS} value={p[e.id] ?? 'fine'} onChange={(v) => void setPref(e.id, v)} />
           </section>
         ))}
-        <p className="pt-3 text-[14px] text-ink-soft">A “Don’t want to” or “Can’t now” swaps it for the next best one in that slot.</p>
-        <div className="pt-3">
+        <p className="px-1 text-[15px] text-soft">A “Don’t want to” or “Can’t now” swaps it for the next best one in that slot.</p>
+        <div>
           <Button
             big
             className="w-full"
@@ -78,12 +80,12 @@ export function ExercisesScreen({ nav, week }: { nav: Nav; week?: string }) {
   const patterns = [...new Set(shown.map((e) => e.pattern))];
   return (
     <Screen title="Exercises" onBack={nav.back}>
-      <div className="flex gap-2 pt-3">
+      <div className="flex gap-2">
         <div className="flex-1">
           <TextField placeholder="Search: row, chest, band …" value={q} onChange={setQ} />
         </div>
-        <Button kind="outline" onClick={() => setAdding(true)}>
-          + Own
+        <Button kind="fill" onClick={() => setAdding(true)}>
+          <Plus size={20} strokeWidth={2.2} aria-hidden /> Own
         </Button>
       </div>
       {!shown.length && (
@@ -100,12 +102,12 @@ export function ExercisesScreen({ nav, week }: { nav: Nav; week?: string }) {
                 const can = canDo(gym, e);
                 const pref = p[e.id];
                 return (
-                  <button key={e.id} onClick={() => nav.open('exercise', { id: e.id })} className="flex min-h-12 w-full items-baseline gap-3 border-t border-rule py-2 text-left first:border-t-0 active:bg-fill">
-                    <span className={`min-w-0 flex-1 text-[16.5px] ${can ? '' : 'text-ink-soft'}`}>
+                  <button key={e.id} onClick={() => nav.open('exercise', { id: e.id })} className="flex min-h-14 w-full items-center gap-3 border-t border-line py-2 text-left first:border-t-0 active:opacity-60">
+                    <span className={`min-w-0 flex-1 text-[16px] ${can ? '' : 'text-soft'}`}>
                       {e.name}
-                      {e.custom && <span className="label ml-2 text-[10px] text-ink-soft">own</span>}
+                      {e.custom && <span className="ml-2 text-[15px] font-semibold text-soft">own</span>}
                     </span>
-                    <span className="shrink-0 font-mono text-[12.5px] text-ink-soft">
+                    <span className="shrink-0 text-[14px] text-soft">
                       {!can ? 'not with this gym' : pref && pref !== 'fine' ? PREFS.find((x) => x.value === pref)!.label.toLowerCase() : ''}
                     </span>
                   </button>
@@ -144,7 +146,7 @@ function AddExerciseSheet({ onClose, onAdded }: { onClose: () => void; onAdded: 
       <TextField label="Name" placeholder="Landmine press" value={name} onChange={setName} />
       <div className="space-y-2">
         <div className="label">Movement (decides what it can swap with)</div>
-        <select value={pattern} onChange={(e) => setPattern(e.target.value as Pattern)} className="min-h-12 w-full border-[1.5px] border-ink bg-bg px-2 text-[16px]">
+        <select value={pattern} onChange={(e) => setPattern(e.target.value as Pattern)} className="field min-h-13 w-full px-[18px] text-[16px] font-semibold">
           {Object.entries(PATTERN_NAMES).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -155,14 +157,13 @@ function AddExerciseSheet({ onClose, onAdded }: { onClose: () => void; onAdded: 
       <div className="space-y-2">
         <div className="label">With</div>
         <Seg options={LOADS} value={load} onChange={setLoad} />
-        <button aria-pressed={bench} onClick={() => setBench(!bench)} className="flex min-h-12 w-full items-center gap-3 text-left text-[16px] active:bg-fill">
-          <i className={`h-6 w-6 border-[1.5px] border-ink ${bench ? 'bg-ink' : ''}`} aria-hidden />
+        <button aria-pressed={bench} onClick={() => setBench(!bench)} className="flex min-h-12 w-full items-center gap-3 text-left text-[16px] active:opacity-60">
+          <Tick on={bench} />
           Needs a bench
         </button>
       </div>
       <Button
         big
-        kind="solid"
         className="w-full"
         disabled={!name.trim()}
         onClick={async () => {
@@ -201,14 +202,13 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
   const { e, pref, history, b } = data;
   return (
     <Screen title={e.name} meta={PATTERN_NAMES[e.pattern]} onBack={nav.back}>
-      <Section n="01" label="How do you feel about it?">
+      <Section label="How do you feel about it?">
         <Seg options={PREFS} value={pref} onChange={(v) => void setPref(id, v)} />
       </Section>
-      <Section n="02" label="Set-up note" right="shown every time">
+      <Section label="Set-up note" right="shown every time">
         <TextField multiline placeholder="Pins at hole 7, bench on 3, narrow grip" value={note ?? data.note} onChange={setNote} />
         {note !== null && note !== data.note && (
           <Button
-            kind="solid"
             className="w-full"
             onClick={async () => {
               await saveSetupNote(id, note);
@@ -220,7 +220,7 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
         )}
       </Section>
       {e.cues.length > 0 && (
-        <Section n="03" label="How">
+        <Section label="How">
           <ul className="space-y-1.5 text-[16px] leading-snug">
             {e.cues.map((c) => (
               <li key={c} className="flex gap-2">
@@ -229,8 +229,8 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
               </li>
             ))}
           </ul>
-          <a href={videoSearchUrl(e)} target="_blank" rel="noreferrer" className="label inline-flex min-h-12 items-center underline decoration-[1.5px] underline-offset-4">
-            Search for a video ↗
+          <a href={videoSearchUrl(e)} target="_blank" rel="noreferrer" className="flex min-h-13 items-center justify-center gap-2 rounded-[30px] bg-fill px-[18px] text-[16px] font-bold active:brightness-95">
+            <Search size={20} strokeWidth={2} aria-hidden /> Search for a video
           </a>
         </Section>
       )}
@@ -251,12 +251,12 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
           <div>
             {b.sinceReturn && (
               <KV k="Since return">
-                {fmtKg(b.sinceReturn.weight)} kg × {b.sinceReturn.reps} <span className="text-ink-soft">· {fmtKg(Math.round(b.sinceReturn.max))} kg</span>
+                {fmtKg(b.sinceReturn.weight)} kg × {b.sinceReturn.reps} <span className="text-soft">({fmtKg(Math.round(b.sinceReturn.max))} kg)</span>
               </KV>
             )}
             {b.allTime && b.allTime !== b.sinceReturn && (
               <KV k="All-time">
-                {fmtKg(b.allTime.weight)} kg × {b.allTime.reps} <span className="text-ink-soft">· {fmtKg(Math.round(b.allTime.max))} kg{b.allTime.old ? `, ${b.allTime.old.when}` : ''}</span>
+                {fmtKg(b.allTime.weight)} kg × {b.allTime.reps} <span className="text-soft">({fmtKg(Math.round(b.allTime.max))} kg{b.allTime.old ? `, ${b.allTime.old.when}` : ''})</span>
               </KV>
             )}
           </div>
@@ -267,17 +267,17 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
           <div>
             {history.slice(0, 6).map((h, i) => (
               <KV key={i} k={dayName(h.day)}>
-                <span className="font-mono text-[14px]">{setsLine(e, h.sets)}</span>
-                {h.role !== 'accessory' && <span className="text-ink-soft"> · {h.role === 'heavy' ? 'heavy' : 'lighter'}</span>}
+                <span className="text-[15px]">{setsLine(e, h.sets)}</span>
+                {h.role !== 'accessory' && <span className="text-soft">, {h.role === 'heavy' ? 'heavy' : 'lighter'}</span>}
               </KV>
             ))}
           </div>
         </Section>
       )}
       {e.custom && (
-        <div className="pt-4">
+        <div>
           <Button
-            kind="outline"
+            kind="fill"
             className="w-full"
             onClick={async () => {
               if (await ask({ title: `Delete ${e.name}?`, text: 'Sessions where you did it keep their sets.', action: 'Delete', danger: true })) {

@@ -1,6 +1,6 @@
 // The way I'll really start (§13): quick start on 21 December, nothing for four weeks, back on
 // Monday 18 January, then four weeks of use, on the real screens at Pixel 9 size with made-up data.
-// On every visit it checks what must always hold: at most 3 open cards on Today, one orange button,
+// On every visit it checks what must always hold: at most 3 open cards on Today, one apricot button,
 // no broken numbers, nothing wider than the screen, no errors. Run: npm run fourweeks
 // ANSWER="Not logging" (or Ill) answers the welcome-back question differently.
 import { createRequire } from 'node:module';
@@ -44,15 +44,14 @@ const words = (sel = 'main') => page.evaluate((s) => (document.querySelector(s) 
 async function look(where) {
   const f = await page.evaluate(() => {
     const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-    const orange = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
-    const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: `color:${orange}` }));
+    const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color:var(--color-accent)' }));
     const rgb = getComputedStyle(probe).color;
     probe.remove();
     const main = document.querySelector('main') ?? document.body;
     return {
       text: main.innerText,
-      cards: [...main.querySelectorAll('section')].filter((s) => /^0\d/.test(s.innerText.trim())).length,
-      orange: [...main.querySelectorAll('button')].filter((b) => seen(b) && getComputedStyle(b).backgroundColor === rgb).map((b) => b.innerText.replace(/\s+/g, ' ')),
+      cards: main.querySelectorAll('[data-card]').length,
+      apricot: [...main.querySelectorAll('button')].filter((b) => seen(b) && getComputedStyle(b).backgroundColor === rgb).map((b) => b.innerText.replace(/\s+/g, ' ')),
       wide: document.documentElement.scrollWidth - innerWidth,
     };
   });
@@ -60,7 +59,7 @@ async function look(where) {
   if (broken) bad(`${where}: “${broken[0]}”`);
   if (!f.text.trim()) bad(`${where}: empty`);
   if (f.wide > 0) bad(`${where}: ${f.wide} px wider than the screen`);
-  if (f.orange.length > 1) bad(`${where}: ${f.orange.length} orange buttons (${f.orange.join(', ')})`);
+  if (f.apricot.length > 1) bad(`${where}: ${f.apricot.length} apricot buttons (${f.apricot.join(', ')})`);
   if (where === 'Today' && f.cards > 3) bad(`Today: ${f.cards} open cards`);
   return f.text.replace(/\n+/g, ' | ');
 }
@@ -68,29 +67,30 @@ async function visit(t) {
   time = t;
   await page.clock.setFixedTime(new Date(`${day}T${t}:00+01:00`));
   await page.goto(url);
-  await page.waitForSelector('main section');
+  // Loaded: something is there and the grey placeholders are gone. A day that's done has no card.
+  await page.waitForFunction(() => document.querySelector('main')?.innerText.trim() && !document.querySelector('.skeleton'));
   await page.waitForTimeout(60);
   return look('Today');
 }
 
 /** A whole workout by tapping, as planned. */
 async function workout() {
-  await press(/^Start /);
-  await page.waitForSelector('text=How are you today?');
+  await press('Get ready');
+  await page.waitForSelector('text=Feeling ok today');
   await look('Start');
   await press(/^Start /);
-  await page.waitForSelector('text=Finish here');
+  await page.waitForSelector('[data-kind]');
   let taps = 0;
   for (; taps < 150; taps++) {
-    if (await has('Finish')) break;
     if (await has('Skip rest')) {
       await press('Skip rest');
       continue;
     }
     const done = button(/^Done/);
+    if (!(await done.count())) break;
     // Finding the weight: plenty left on a light bar, 3 on a heavier one, as a person would say.
     const now = await words();
-    const kg = Number(/Done as planned \| ([\d.]+) kg/i.exec(now)?.[1] ?? 0);
+    const kg = Number(/Done as planned \| ([\d.]+) kg/.exec(now)?.[1] ?? 0);
     const left = page.getByRole('radio', { name: /finding the weight/i.test(now) && kg < 40 ? '5+' : '3', exact: true });
     if (await left.count()) await left.first().click();
     if (taps % 8 === 0) await look('Workout');
@@ -129,11 +129,11 @@ try {
       await page.waitForTimeout(300);
       say(`after the answer: ${(await look('Today')).slice(0, 260)}`);
     }
-    const now = t.split(' | ').find((x) => /WEEK \d|PAUSED/i.test(x)) ?? '';
+    const now = t.split(' | ').find((x) => /week \d|paused/i.test(x)) ?? '';
     if (now !== phase) say(`phase: ${(phase = now)}`);
     // Weigh-in: a slow loss, with the scale's daily noise; two mornings a week forgotten.
     const kg = Math.round((88.4 - Math.max(0, i - 21) * 0.07 + [0.3, -0.4, 0.1, 0.5, -0.2, -0.5, 0.2][(i * 3) % 7]) * 10) / 10;
-    if (i === 1 && (await has(/^Save .* kg$/))) await press(/^Save .* kg$/);
+    if (i === 1 && (await has('Save'))) await press('Save');
     else if (weekday !== 2 && weekday !== 5) await page.evaluate(([d, k]) => window.rackDemo.weigh(d, k), [day, kg]);
     await page.evaluate(([d, k]) => window.rackDemo.meal(d, 'breakfast', 'Oats with skyr', 540 + (k % 3) * 30, 30), [day, i]);
 

@@ -24,7 +24,7 @@ import { learnedBurn, reviewDay } from '../lib/review';
 import { TRACKING_NAMES } from '../engine/phases';
 import { dayName } from './HistoryScreen';
 
-const STATUS_WORD: Record<DayStatus, string> = { complete: '✓ complete', partial: 'partial', open: 'open', 'not-tracked': 'not tracked' };
+const STATUS_WORD: Record<DayStatus, string> = { complete: 'complete', partial: 'partial', open: 'open', 'not-tracked': 'not tracked' };
 const shortDate = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /** §6.2 weekly totals: each day of the week, and the average of the complete days. */
@@ -37,13 +37,13 @@ export function FoodWeekScreen({ nav }: { nav: Nav }) {
   }, [monday]);
   const isThisWeek = monday === weekStart(today);
   const weekNav = (
-    <div className="flex items-center justify-between border-b border-rule py-1">
-      <button aria-label="Week before" onClick={() => setMonday(addDays(monday, -7))} className="-ml-3 flex h-12 w-12 items-center justify-center active:bg-fill">
-        <ChevronLeft size={22} strokeWidth={1.6} />
+    <div className="flex items-center justify-between">
+      <button aria-label="Week before" onClick={() => setMonday(addDays(monday, -7))} className="-ml-3 flex h-12 w-12 items-center justify-center rounded-full active:bg-fill">
+        <ChevronLeft size={22} strokeWidth={2.2} />
       </button>
-      <span className="label font-medium">{isThisWeek ? 'This week' : `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`}</span>
-      <button aria-label="Next week" disabled={isThisWeek} onClick={() => setMonday(addDays(monday, 7))} className="-mr-3 flex h-12 w-12 items-center justify-center active:bg-fill disabled:opacity-25">
-        <ChevronRight size={22} strokeWidth={1.6} />
+      <span className="label font-bold">{isThisWeek ? 'This week' : `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`}</span>
+      <button aria-label="Next week" disabled={isThisWeek} onClick={() => setMonday(addDays(monday, 7))} className="-mr-3 flex h-12 w-12 items-center justify-center rounded-full active:bg-fill disabled:opacity-25">
+        <ChevronRight size={22} strokeWidth={2.2} />
       </button>
     </div>
   );
@@ -57,7 +57,7 @@ export function FoodWeekScreen({ nav }: { nav: Nav }) {
         {avg ? (
           <>
             <KcalProtein kcal={avg.kcal} protein={avg.protein} />
-            <p className="text-[15px] leading-snug text-ink-soft">
+            <p className="text-[15px] leading-snug text-soft">
               {avg.target !== undefined ? `Target about ${fmtNum(avg.target)} kcal and ${avg.proteinTarget} g protein. ` : ''}Only complete days count.
             </p>
           </>
@@ -67,24 +67,24 @@ export function FoodWeekScreen({ nav }: { nav: Nav }) {
       </Section>
       <Section label="Days">
         <div>
-          {data.length === 0 && <p className="text-[15px] text-ink-soft">Nothing yet.</p>}
+          {data.length === 0 && <p className="text-[15px] text-soft">Nothing yet.</p>}
           {data.map((d) => (
-            <div key={d.day} className="space-y-1.5 border-t border-rule py-2.5 first:border-t-0">
+            <div key={d.day} className="space-y-1.5 border-t border-line py-2.5 first:border-t-0">
               <div className="flex items-baseline gap-3">
-                <span className="w-24 shrink-0 text-[16px] font-medium">{d.day === today ? 'Today' : dayName(d.day).split(' ')[0]}</span>
-                <span className="min-w-0 flex-1 font-mono text-[14px]">{d.status === 'not-tracked' ? '–' : `${fmtNum(Math.round(d.kcal))} kcal · ${Math.round(d.protein)} g`}</span>
-                <span className="label shrink-0 text-[10.5px] text-ink-soft">{d.day === today && d.status !== 'complete' ? 'today' : STATUS_WORD[d.status]}</span>
+                <span className="w-24 shrink-0 text-[16px] font-bold">{d.day === today ? 'Today' : dayName(d.day).split(' ')[0]}</span>
+                <span className="min-w-0 flex-1 text-[15px]">{d.status === 'not-tracked' ? '–' : `${fmtNum(Math.round(d.kcal))} kcal, ${Math.round(d.protein)} g`}</span>
+                <span className="shrink-0 text-[15px] font-semibold text-soft">{d.day === today && d.status !== 'complete' ? 'today' : STATUS_WORD[d.status]}</span>
               </div>
               {d.status !== 'not-tracked' && (
-                <div className="relative h-2 border border-ink" aria-hidden>
-                  <div className={`absolute inset-y-0 left-0 ${d.complete ? 'bg-ink' : 'hatch'}`} style={{ width: `${Math.min(100, (d.kcal / top) * 100)}%` }} />
-                  {d.target !== undefined && <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: `${(d.target / top) * 100}%` }} />}
+                <div className="relative h-2.5 rounded-full bg-fill" aria-hidden>
+                  <div className={`absolute inset-y-0 left-0 rounded-full ${d.complete ? 'bg-bar' : 'bg-dot'}`} style={{ width: `${Math.min(100, (d.kcal / top) * 100)}%` }} />
+                  {d.target !== undefined && <div className="absolute -inset-y-1 w-[3px] rounded-full bg-ink shadow-[0_0_0_2px_var(--color-card)]" style={{ left: `${(d.target / top) * 100}%` }} />}
                 </div>
               )}
             </div>
           ))}
         </div>
-        <p className="text-[13.5px] leading-snug text-ink-soft">Solid bar: complete day. Hatched: not complete, left out of the average. The tick is that day’s target.</p>
+        <p className="text-[15px] leading-snug text-soft">Dark bar: a complete day. Lighter: not complete, left out of the average. The mark is that day’s target.</p>
       </Section>
     </Screen>
   );
@@ -101,27 +101,27 @@ export function FoodDataScreen({ nav }: { nav: Nav }) {
   if (!info || !count) return <Screen title="Food data" onBack={nav.back}><Skeleton /></Screen>;
   return (
     <Screen title="Food data" subtitle="The German food database (BLS) is part of Rack, so search works offline. Packs you scan come from Open Food Facts." onBack={nav.back}>
-      <Section n="01" label="Food database" right="built in">
+      <Section label="Food database" right="built in">
         <div>
           <KV k="Foods">{fmtNum(count)}</KV>
           <KV k="Version">BLS 4.0, December 2025</KV>
           <KV k="Per food">Calories, protein, carbs, fat, fibre, sugar, saturated fat and salt. The original has 138 values.</KV>
         </div>
       </Section>
-      <Section n="02" label="Your foods">
+      <Section label="Your foods">
         <div>
           <KV k="Scanned">{info.scanned === 1 ? '1 pack' : `${info.scanned} packs`}, kept on the phone</KV>
           <KV k="Your own">{info.mine === 1 ? '1 food' : `${info.mine} foods`}</KV>
         </div>
       </Section>
-      <Section n="03" label="Sources">
-        <p className="text-[14px] leading-relaxed text-ink-soft">
+      <Section label="Sources">
+        <p className="text-[15px] leading-relaxed text-soft">
           {BLS_CREDIT}{' '}
           <a href={BLS_DOI} target="_blank" rel="noreferrer" className="underline underline-offset-2">
             {BLS_DOI.replace('https://', '')}
           </a>
         </p>
-        <p className="text-[14px] leading-relaxed text-ink-soft">{OFF_CREDIT}</p>
+        <p className="text-[15px] leading-relaxed text-soft">{OFF_CREDIT}</p>
       </Section>
     </Screen>
   );
@@ -146,7 +146,7 @@ export function EatingScreen({ nav }: { nav: Nav }) {
       <Screen title="Targets" onBack={nav.back}>
         <Section>
           <p className="text-[17px] leading-snug">For calorie and protein targets I need your {body.missing.join(', ')}.</p>
-          <Button kind="solid" className="w-full" onClick={() => nav.open('me')}>
+          <Button className="w-full" onClick={() => nav.open('me')}>
             Fill in
           </Button>
         </Section>
@@ -163,21 +163,21 @@ export function EatingScreen({ nav }: { nav: Nav }) {
   const preview = t ? dayTargets(b, type, { proteinPerKg: pk, kcalAdjust: ph?.kcalAdjust, burnAdjust: adjust, tracking: t.tracking }) : undefined;
   return (
     <Screen title="Targets" subtitle="A first guess from a formula. Your weigh-ins and complete days correct it, through the weekly review." onBack={nav.back}>
-      <Section n="01" label="Set by your phase" right={st.label}>
+      <Section label="Set by your phase" right={st.label}>
         {st.now?.paused ? (
           <p className="text-[16px] leading-snug">Paused: no targets until you’re back.</p>
         ) : (
           <p className="text-[16px] leading-snug">{PHASE_EATS[type]}</p>
         )}
-        <Button kind="outline" className="w-full" onClick={() => nav.open('phase')}>
+        <Button kind="fill" className="w-full" onClick={() => nav.open('phase')}>
           Phase and plan
         </Button>
       </Section>
-      <Section n="02" label="What you burn in a day">
+      <Section label="What you burn in a day">
         <div>
           <KV k="At rest">{fmtNum(Math.round(restingNeed(b) / 10) * 10)} kcal</KV>
           <KV k="Formula">
-            about {fmtNum(Math.round((restingNeed(b) * factor) / 10) * 10)} kcal <span className="text-ink-soft">(× {factor}, {ACTIVE_WORD[b.activity ?? ACTIVITY_DEFAULT]} outside training)</span>
+            about {fmtNum(Math.round((restingNeed(b) * factor) / 10) * 10)} kcal <span className="text-soft">(× {factor}, {ACTIVE_WORD[b.activity ?? ACTIVITY_DEFAULT]} outside training)</span>
           </KV>
           {adjust !== 0 && <KV k="Review">{adjust > 0 ? '+' : '−'}{fmtNum(Math.abs(adjust))} kcal, from your own numbers</KV>}
           {learned?.value !== undefined && <KV k="Learned">about {fmtNum(learned.value)} kcal</KV>}
@@ -185,10 +185,10 @@ export function EatingScreen({ nav }: { nav: Nav }) {
             {b.kg.toFixed(1)} kg, {b.heightCm} cm, {b.age} years
           </KV>
         </div>
-        <p className="text-[14px] leading-snug text-ink-soft">Training is already in this. No calories are added back for workouts.</p>
+        <p className="text-[15px] leading-snug text-soft">Training is already in this. No calories are added back for workouts.</p>
       </Section>
       {preview && (
-        <Section n="03" label="Each day" right={t?.tracking === 'full' ? undefined : `${TRACKING_NAMES[t!.tracking!]} tracking`}>
+        <Section label="Each day" right={t?.tracking === 'full' ? undefined : `${TRACKING_NAMES[t!.tracking!]} tracking`}>
           <KcalProtein kcal={preview.kcal} protein={preview.protein} />
           <div>
             <KV k="On target">
@@ -197,22 +197,21 @@ export function EatingScreen({ nav }: { nav: Nav }) {
             <KV k="Fat">at least {preview.fat} g</KV>
             <KV k="Carbs">about {preview.carbs} g, the rest</KV>
           </div>
-          {t?.tracking === 'light' && <p className="text-[14px] leading-snug text-ink-soft">Light tracking: only meals and protein are shown during the day.</p>}
-          {t?.tracking === 'off' && <p className="text-[14px] leading-snug text-ink-soft">Tracking is off in this phase: only weigh-ins.</p>}
+          {t?.tracking === 'light' && <p className="text-[15px] leading-snug text-soft">Light tracking: only meals and protein are shown during the day.</p>}
+          {t?.tracking === 'off' && <p className="text-[15px] leading-snug text-soft">Tracking is off in this phase: only weigh-ins.</p>}
           {preview.floorLimited && <Box>Held at the limit: a Cut never goes lower than this for you. It just takes longer.</Box>}
         </Section>
       )}
-      <Section n="04" label="Protein" right="a minimum, more is fine">
+      <Section label="Protein" right="a minimum, more is fine">
         <Stepper
-          size="md"
           label="protein per kg"
           value={pk.toFixed(1)}
-          unit="g per kg of bodyweight"
+          unit="g" below="per kg of bodyweight"
           onStep={(d) => setPerKg(Math.min(PROTEIN_PER_KG.max, Math.max(PROTEIN_PER_KG.min, Math.round((pk + d * 0.1) * 10) / 10)))}
           onType={(n) => setPerKg(Math.min(PROTEIN_PER_KG.max, Math.max(PROTEIN_PER_KG.min, Math.round(n * 10) / 10)))}
         />
         <Button
-          kind={changed ? 'primary' : 'outline'}
+          kind={changed ? 'primary' : 'fill'}
           className="w-full"
           disabled={!changed || !ph}
           onClick={async () => {
@@ -224,13 +223,13 @@ export function EatingScreen({ nav }: { nav: Nav }) {
           {changed ? 'Save protein' : 'No changes'}
         </Button>
       </Section>
-      <Section n="05" label="Changes">
+      <Section label="Changes">
         <p className="text-[15px] leading-snug">The weekly review on {WEEKDAY[data.reviewDay]} can move calories by up to 150 kcal, once a week. A change by hand starts the next morning.</p>
         {log.length > 0 && (
           <ul className="space-y-1">
             {log.map((c) => (
               <li key={c.id} className="flex gap-3 text-[15px] leading-snug">
-                <span className="w-16 shrink-0 font-mono text-[13px] text-ink-soft">{shortDate(c.day ?? dayKey(c.at))}</span>
+                <span className="w-16 shrink-0 text-[15px] text-soft">{shortDate(c.day ?? dayKey(c.at))}</span>
                 <span>{changeWords(c)}</span>
               </li>
             ))}
@@ -293,11 +292,11 @@ export function RemindersScreen({ nav }: { nav: Nav }) {
                 if (!ok) toast('Notifications are off for Rack. Allow them in Android settings, then try again.', 5000);
               }}
             />
-            {on && quiet && <p className="text-[14px] leading-snug text-ink-soft">{at} falls in the quiet hours, so this one never rings. Move the meal time to change that.</p>}
+            {on && quiet && <p className="text-[15px] leading-snug text-soft">{at} falls in the quiet hours, so this one never rings. Move the meal time to change that.</p>}
           </Section>
         );
       })}
-      <p className="pt-3 text-[14px] leading-snug text-ink-soft">
+      <p className="px-1 text-[15px] leading-snug text-soft">
         The notification has the answer built in: “Ate my usual” (if the meal has a usual one), “Skipped” and “Open”. The first two work without opening Rack.
       </p>
     </Screen>

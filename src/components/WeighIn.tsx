@@ -16,9 +16,9 @@ const kg1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
  * §7 weigh-in: one number, pre-filled with the last one, nudged by 0.1. On Today until noon.
- * Weigh-in budget: nudge, nudge, Save = 3 taps.
+ * Weigh-in budget: nudge, nudge, Save = 3 taps. `bare` on the big card, which already says the trend.
  */
-export function WeighInCard({ day = dayKey(), onDone, primary }: { day?: string; onDone?: () => void; primary?: boolean }) {
+export function WeighInCard({ day = dayKey(), onDone, primary, bare }: { day?: string; onDone?: () => void; primary?: boolean; bare?: boolean }) {
   const data = useLiveQuery(async () => {
     const all = await weighIns();
     const before = all.filter((w) => w.day < day);
@@ -39,10 +39,10 @@ export function WeighInCard({ day = dayKey(), onDone, primary }: { day?: string;
     onDone?.();
   };
   return (
-    <div className="space-y-3">
-      <Stepper size="md" label="weight" value={fmtWeight(value)} unit={`kg${data.last === undefined ? '' : ` · last ${fmtWeight(data.last)}`}`} onStep={(d) => setKg(kg1(value + d * 0.1))} onType={(n) => setKg(kg1(n))} />
-      <Button kind={primary ? 'primary' : 'solid'} className="w-full" onClick={() => void save()}>
-        Save {fmtWeight(value)} kg
+    <div className="space-y-[18px]">
+      <Stepper label="weight" value={fmtWeight(value)} unit="kg" below={!bare && data.last !== undefined && `last time ${fmtWeight(data.last)}`} onStep={(d) => setKg(kg1(value + d * 0.1))} onType={(n) => setKg(kg1(n))} />
+      <Button kind={primary ? 'primary' : 'fill'} className="w-full" onClick={() => void save()}>
+        Save
       </Button>
     </div>
   );

@@ -7,7 +7,7 @@ interface Question {
   text?: ReactNode;
   /** The action, e.g. "Restore". */
   action: string;
-  /** Destructive: the action shows in the muted danger colour. */
+  /** Destructive: the action shows in the danger colour. */
   danger?: boolean;
   cancel?: string;
 }
@@ -47,19 +47,14 @@ export function ConfirmHost() {
   if (!q) return null;
   return (
     <Sheet title={q.title} onClose={() => answer(false)}>
-      {q.text && <div className="text-[16px] leading-relaxed text-ink-soft">{q.text}</div>}
+      {q.text && <div className="text-[16px] leading-relaxed text-soft">{q.text}</div>}
       <div className="flex gap-2">
-        <Button kind="solid" className="flex-1" onClick={() => answer(false)}>
+        <Button kind="fill" className="flex-1" onClick={() => answer(false)}>
           {q.cancel ?? 'Cancel'}
         </Button>
-        <button
-          onClick={() => answer(true)}
-          className={`inline-flex min-h-13 flex-1 items-center justify-center border-[1.5px] px-4 font-mono text-[13px] font-semibold tracking-[0.07em] uppercase active:bg-fill ${
-            q.danger ? 'border-danger text-danger' : 'border-ink text-ink'
-          }`}
-        >
+        <Button kind={q.danger ? 'fill' : 'primary'} className={`flex-1 ${q.danger ? '!text-danger' : ''}`} onClick={() => answer(true)}>
           {q.action}
-        </button>
+        </Button>
       </div>
     </Sheet>
   );

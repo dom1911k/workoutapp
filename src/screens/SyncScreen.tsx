@@ -67,10 +67,10 @@ export function SyncScreen({ nav }: { nav: Nav }) {
             ))}
             {!s.others.length && <KV k={laptop ? 'Phone' : 'Laptop'}>not connected yet{laptop ? '' : `. Open ${SITE} in Chrome there and sign in with the same Google account`}</KV>}
           </div>
-          <Button kind="outline" className="w-full" disabled={busy || s.busy} onClick={() => void run(syncNow)}>
+          <Button kind="fill" className="w-full" disabled={busy || s.busy} onClick={() => void run(syncNow)}>
             Sync now
           </Button>
-          <p className="text-[15px] leading-snug text-ink-soft">
+          <p className="text-[15px] leading-snug text-soft">
             It also runs by itself while Rack is open.{!laptop && ' Reminders and the widget hear about the laptop when Rack is opened here.'}
           </p>
         </Section>
@@ -97,14 +97,14 @@ export function SyncScreen({ nav }: { nav: Nav }) {
           <Button kind="quiet" className="w-full" onClick={() => void switchOff()}>
             Stop syncing
           </Button>
-          <p className="text-[14px] leading-snug text-ink-soft">Your data stays on the {here}. The files in Drive stay too: delete the Rack folder there if you don’t want them.</p>
+          <p className="text-[15px] leading-snug text-soft">Your data stays on the {here}. The files in Drive stay too: delete the Rack folder there if you don’t want them.</p>
         </Section>
       )}
       {s.on && laptop && (
         <Section label="This laptop">
-          <p className="text-[15px] leading-snug text-ink-soft">Your data is kept in this browser, so Rack opens at once and nothing is lost without internet. Photos stay on the phone.</p>
+          <p className="text-[15px] leading-snug text-soft">Your data is kept in this browser, so Rack opens at once and nothing is lost without internet. Photos stay on the phone.</p>
           <Button
-            kind="outline"
+            kind="fill"
             className="w-full"
             onClick={async () => {
               const ok = await ask({

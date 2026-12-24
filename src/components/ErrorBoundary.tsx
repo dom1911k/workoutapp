@@ -54,10 +54,10 @@ export class ErrorBoundary extends Component<Props, { error: Error | null; compo
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="mx-auto max-w-xl px-[18px] pt-safe pb-28">
-        <Section label="Problem" className="mt-8 border-t-2 border-ink">
-          <h2 className="text-[26px] leading-tight">This screen hit a problem</h2>
-          <p className="text-[16px] leading-relaxed text-ink-soft">
+      <div className="mx-auto max-w-xl px-5 pt-safe pb-28">
+        <Section>
+          <h2 className="text-[27px] leading-tight tracking-[-0.035em]">This screen hit a problem</h2>
+          <p className="text-[16px] leading-relaxed text-soft">
             Nothing you saved is lost. Go back to Today and carry on. If it happens again, tap Copy details and paste them into a
             chat with Claude.
           </p>
@@ -65,7 +65,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null; compo
             <Button onClick={this.props.onHome}>
               <Home size={18} /> Back to Today
             </Button>
-            <Button kind="outline" onClick={() => void copy(this.details()).then((ok) => this.setState({ copied: ok }))}>
+            <Button kind="fill" onClick={() => void copy(this.details()).then((ok) => this.setState({ copied: ok }))}>
               <Copy size={18} /> {this.state.copied ? 'Copied' : 'Copy details'}
             </Button>
           </div>

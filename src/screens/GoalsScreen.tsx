@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
-import { NumberField, Seg, TextField } from '../components/inputs';
+import { NumberField, Seg, Switch, TextField } from '../components/inputs';
 import { toast } from '../components/Toast';
 import { Box, Button, Screen, Section, Skeleton } from '../components/ui';
 import { canSet, KIND_NAMES, type Conflict, type Goal, type GoalKind, type GoalRole } from '../engine/goals';
@@ -30,19 +30,19 @@ export function GoalsScreen({ nav }: { nav: Nav }) {
   const parked = views.filter((v) => v.goal.role === 'parked' || v.goal.reached);
   return (
     <Screen title="Goals" meta={st.label} subtitle="One main goal and two others at a time. The rest are parked: kept, but quiet." onBack={nav.back}>
-      <Section n="01" label="Now" right={`${act.length} of 3`}>
-        {act.length === 0 && <p className="text-[15px] text-ink-soft">No active goals.</p>}
+      <Section label="Now" right={`${act.length} of 3`}>
+        {act.length === 0 && <p className="text-[15px] text-soft">No active goals.</p>}
         <div>
           {act.map((v) => (
             <GoalRow key={v.goal.id} v={v} onClick={() => nav.open('goal', { id: v.goal.id })} />
           ))}
         </div>
-        <Button kind="outline" className="w-full" onClick={() => nav.open('goal', { kind: 'new' })}>
+        <Button kind="fill" className="w-full" onClick={() => nav.open('goal', { kind: 'new' })}>
           Add a goal
         </Button>
       </Section>
       {parked.length > 0 && (
-        <Section n="02" label="Parked">
+        <Section label="Parked">
           <div>
             {parked.map((v) => (
               <GoalRow key={v.goal.id} v={v} quiet onClick={() => nav.open('goal', { id: v.goal.id })} />
@@ -56,17 +56,17 @@ export function GoalsScreen({ nav }: { nav: Nav }) {
 
 function GoalRow({ v, onClick, quiet }: { v: GoalView; onClick: () => void; quiet?: boolean }) {
   const g = v.goal;
-  const tag = g.reached ? 'Reached' : g.main ? 'Main · Push' : ROLE_WORD[g.role];
+  const tag = g.reached ? 'Reached' : g.main ? 'Main, Push' : ROLE_WORD[g.role];
   return (
-    <button onClick={onClick} className="block w-full border-t border-rule py-3 text-left first:border-t-0 active:bg-fill">
+    <button onClick={onClick} className="block w-full border-t border-line py-3 text-left first:border-t-0 active:opacity-60">
       <span className="flex items-baseline gap-2">
-        <span className={`min-w-0 flex-1 text-[18px] font-medium tracking-[-0.01em] ${quiet ? 'text-ink-soft' : ''}`}>{v.name}</span>
-        <span className="label shrink-0 text-[11px] text-ink-soft">{tag}</span>
+        <span className={`min-w-0 flex-1 text-[18px] font-bold tracking-[-0.01em] ${quiet ? 'text-soft' : ''}`}>{v.name}</span>
+        <span className="shrink-0 text-[15px] font-semibold text-soft">{tag}</span>
       </span>
       {!quiet && <span className="mt-0.5 block text-[15px] leading-snug">{progressWords(g, v.progress)}</span>}
       {!quiet && v.progress.share !== undefined && g.role === 'push' && (
-        <span className="mt-2 block h-[6px] border border-ink" aria-hidden>
-          <span className="block h-full bg-ink" style={{ width: `${Math.round(v.progress.share * 100)}%` }} />
+        <span className="mt-2 block h-2.5 overflow-hidden rounded-full bg-fill" aria-hidden>
+          <span className="block h-full rounded-full bg-bar" style={{ width: `${Math.round(v.progress.share * 100)}%` }} />
         </span>
       )}
     </button>
@@ -111,7 +111,7 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
         <Section label="What kind">
           <div>
             {(Object.keys(KIND_NAMES) as GoalKind[]).map((kind) => (
-              <button key={kind} onClick={() => setDraft(fresh(kind))} className="flex min-h-14 w-full items-center border-t border-rule text-left text-[18px] first:border-t-0 active:bg-fill">
+              <button key={kind} onClick={() => setDraft(fresh(kind))} className="flex min-h-14 w-full items-center border-t border-line text-left text-[18px] first:border-t-0 active:opacity-60">
                 {KIND_NAMES[kind]}
               </button>
             ))}
@@ -137,24 +137,24 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
   return (
     <Screen title={existing ? 'Goal' : KIND_NAMES[g.kind]} meta={g.phaseId && st.now?.phase.id === g.phaseId ? `with your ${PHASE_NAMES[phaseType]}` : undefined} onBack={nav.back}>
       {view && (
-        <Section n="01" label="Where it is">
+        <Section label="Where it is">
           <p className="text-[17px] leading-snug">{progressWords(g, view.progress)}</p>
         </Section>
       )}
-      <Section n={view ? '02' : '01'} label="The goal">
+      <Section label="The goal">
         {g.kind === 'lift' && (
           <>
             <Seg options={LIFTS} value={g.exerciseId ?? 'bench'} onChange={(exerciseId) => set({ exerciseId })} />
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <NumberField stack className="flex-1" label="Weight" unit="kg" value={g.weight} onChange={(weight) => set({ weight })} />
               <NumberField stack className="flex-1" label="Reps" decimal={false} value={g.reps} placeholder="max" onChange={(reps) => set({ reps })} />
             </div>
-            <p className="text-[14px] text-ink-soft">Without reps it’s an estimated max.</p>
+            <p className="text-[15px] text-soft">Without reps it’s an estimated max.</p>
           </>
         )}
         {g.kind === 'weight' && (
           <>
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <NumberField stack className="flex-1" label="Pace from" unit="% a wk" value={g.rate?.[0]} onChange={(a) => set({ rate: [a ?? 0, g.rate?.[1] ?? 0] })} />
               <NumberField stack className="flex-1" label="to" unit="% a wk" value={g.rate?.[1]} onChange={(b) => set({ rate: [g.rate?.[0] ?? 0, b ?? 0] })} />
             </div>
@@ -168,11 +168,11 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
         {g.kind === 'custom' && (
           <>
             <TextField label="Name" value={g.name ?? ''} placeholder="e.g. Pull-ups in a row" onChange={(name) => set({ name })} />
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <NumberField stack className="flex-1" label="Goal" value={g.target} onChange={(target) => set({ target })} />
-              <label className="flex flex-1 flex-col border-b-[1.5px] border-ink">
-                <span className="label pt-1 text-ink-soft">Unit</span>
-                <input value={g.unit ?? ''} onChange={(e) => set({ unit: e.target.value })} className="bg-transparent py-2 text-[17px] outline-none" />
+              <label className="field flex min-h-13 min-w-0 flex-1 flex-col px-[18px] pt-2">
+                <span className="text-[15px] leading-tight font-semibold text-soft">Unit</span>
+                <input value={g.unit ?? ''} onChange={(e) => set({ unit: e.target.value })} className="w-full min-w-0 bg-transparent py-1.5 text-[20px] font-bold outline-none" />
               </label>
             </div>
             <Seg
@@ -187,7 +187,7 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
               <div className="flex items-end gap-2">
                 <NumberField stack className="flex-1" label="Today’s number" value={value} onChange={setValue} />
                 <Button
-                  kind="solid"
+                  kind="fill"
                   disabled={value === undefined}
                   onClick={async () => {
                     await saveGoal({ ...existing, values: [...(existing.values ?? []).filter((x) => x.day !== dayKey()), { day: dayKey(), value: value! }] });
@@ -202,35 +202,36 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
           </>
         )}
       </Section>
-      <Section n={view ? '03' : '02'} label="Role">
+      <Section label="Role">
         <Seg options={(['push', 'hold', 'parked'] as GoalRole[]).map((r) => ({ value: r, label: ROLE_WORD[r] }))} value={g.role} onChange={(role) => set({ role, main: role === 'push' ? g.main : false })} />
-        <p className="text-[14px] leading-snug text-ink-soft">{g.role === 'push' ? 'Working to improve it.' : g.role === 'hold' ? 'It just mustn’t get worse.' : 'Kept, but quiet.'}</p>
+        <p className="text-[15px] leading-snug text-soft">{g.role === 'push' ? 'Working to improve it.' : g.role === 'hold' ? 'It just mustn’t get worse.' : 'Kept, but quiet.'}</p>
         {g.role === 'push' && (
-          <Button kind={g.main ? 'solid' : 'outline'} className="w-full" onClick={() => set({ main: !g.main })}>
-            {g.main ? 'Main goal ✓' : 'Make it the main goal'}
-          </Button>
+          <button role="switch" aria-checked={!!g.main} onClick={() => set({ main: !g.main })} className="flex min-h-12 w-full items-center gap-3 text-left active:opacity-60">
+            <span className="flex-1 text-[16px] font-semibold">My main goal</span>
+            <Switch on={!!g.main} />
+          </button>
         )}
       </Section>
       {warn && (
-        <Section>
+        <>
           <Box warn className="space-y-2.5">
             {warn.map((c) => (
               <p key={c.text}>{c.text}</p>
             ))}
             <div className="flex gap-2">
               {warn.find((c) => c.suggest) && (
-                <Button kind="solid" className="flex-1" onClick={() => (set({ role: warn.find((c) => c.suggest)!.suggest!.role, main: false }), setWarn(null))}>
+                <Button kind="fill" className="flex-1" onClick={() => (set({ role: warn.find((c) => c.suggest)!.suggest!.role, main: false }), setWarn(null))}>
                   Make it Hold
                 </Button>
               )}
-              <Button kind="outline" className="flex-1" onClick={() => void save(true)}>
+              <Button kind="fill" className="flex-1" onClick={() => void save(true)}>
                 Keep it anyway
               </Button>
             </div>
           </Box>
-        </Section>
+        </>
       )}
-      <div className="space-y-2 pt-3">
+      <div className="space-y-2">
         <Button big className="w-full" disabled={!ready || !!warn} onClick={() => void save()}>
           {existing ? 'Save' : 'Set this goal'}
         </Button>
@@ -245,18 +246,18 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
 }
 
 /** §3 "When a goal is reached: one calm card with three choices: hold it, set the next one, or park it." */
-export function ReachedBody({ v }: { v: GoalView }) {
+export function ReachedBody({ v, first }: { v: GoalView; first: boolean }) {
   return (
     <div className="space-y-3">
-      <p className="text-[17px] leading-snug">Reached: {v.name}.</p>
+      <p className="text-[17px] leading-snug">{v.name}.</p>
       <div className="flex gap-2">
-        <Button kind="solid" className="flex-1" onClick={() => void answerReached(v, 'next')}>
+        <Button kind={first ? 'primary' : 'fill'} className="flex-1" onClick={() => void answerReached(v, 'next')}>
           Next one
         </Button>
-        <Button kind="outline" className="flex-1" onClick={() => void answerReached(v, 'hold')}>
+        <Button kind="fill" className="flex-1" onClick={() => void answerReached(v, 'hold')}>
           Hold it
         </Button>
-        <Button kind="outline" className="flex-1" onClick={() => void answerReached(v, 'park')}>
+        <Button kind="fill" className="flex-1" onClick={() => void answerReached(v, 'park')}>
           Park
         </Button>
       </div>

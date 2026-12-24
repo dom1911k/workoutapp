@@ -49,7 +49,7 @@ export function SignInScreen({ onReady }: { onReady: () => void }) {
         </Section>
       ) : (
         <Section label="Almost there">
-          <p className="text-[16px] leading-relaxed text-ink-soft">This page opens on your laptop, so your network lets it through. It isn’t connected to your Google Drive yet: that’s the next step.</p>
+          <p className="text-[16px] leading-relaxed text-soft">This page opens on your laptop, so your network lets it through. It isn’t connected to your Google Drive yet: that’s the next step.</p>
         </Section>
       )}
     </Screen>

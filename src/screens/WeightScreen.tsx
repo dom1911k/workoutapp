@@ -40,7 +40,7 @@ export function WeightChart({ range }: { range: Range }) {
   const from = rangeFrom(range, phaseFrom, today);
   const pts = w.pts.filter((p) => p.day >= from);
   if (pts.length < 2)
-    return <p className="text-[15px] text-ink-soft">{range === 'phase' ? 'Too few weigh-ins in this phase for a line yet. 3 M shows more.' : 'No weigh-ins in this range.'}</p>;
+    return <p className="text-[15px] text-soft">{range === 'phase' ? 'Too few weigh-ins in this phase for a line yet. 3 M shows more.' : 'No weigh-ins in this range.'}</p>;
   const last = pts[pts.length - 1].day;
   const band = phase && phaseFrom && !st.now?.paused ? expectedBand(phase.type, phaseFrom, w.pts, last) : undefined;
   // Only the part of the band inside the chart: cut at the chart's first day.
@@ -51,10 +51,10 @@ export function WeightChart({ range }: { range: Range }) {
         unit="kg"
         step={0.5}
         band={shown}
-        points={pts.map((p) => ({ day: p.day, y: p.trend, raw: p.kg, label: `${dayName(p.day)} · ${fmtWeight(p.kg)} kg, trend ${fmtWeight(p.trend)}` }))}
+        points={pts.map((p) => ({ day: p.day, y: p.trend, raw: p.kg, label: `${dayName(p.day)}, ${fmtWeight(p.kg)} kg, trend ${fmtWeight(p.trend)}` }))}
       />
       {shown && phase && (
-        <p className="text-[13.5px] leading-snug text-ink-soft">
+        <p className="text-[15px] leading-snug text-soft">
           Shaded: where the trend should run in a {PHASE_NAMES[phase.type]}, {expectedWords(phase.type, w.last?.trend)}.
         </p>
       )}
@@ -81,7 +81,7 @@ export function WeightScreen({ nav }: { nav: Nav }) {
         <Section label="Trend" right={w.collecting ?? `${fmtWeight(w.last!.trend)} kg`}>
           <Seg options={RANGES} value={range} onChange={setRange} />
           <WeightChart range={range} />
-          <p className="text-[13.5px] text-ink-soft">The line is the trend, the dots the scale. Tap the chart for a day’s numbers.</p>
+          <p className="text-[15px] text-soft">The line is the trend, the dots the scale. Tap the chart for a day’s numbers.</p>
         </Section>
       )}
       {!w.all.length && (
@@ -90,17 +90,17 @@ export function WeightScreen({ nav }: { nav: Nav }) {
         </Empty>
       )}
       <Section label="Weigh-ins" right={`${w.all.length}`}>
-        <Button kind="outline" className="w-full" onClick={() => setEdit('new')}>
+        <Button kind="fill" className="w-full" onClick={() => setEdit('new')}>
           Add a weigh-in
         </Button>
         <div>
           {[...w.all].reverse().map((r) => {
             const p = w.pts.find((x) => x.day === r.day);
             return (
-              <button key={r.id} onClick={() => setEdit(r)} className="flex min-h-12 w-full items-baseline gap-3 border-t border-rule text-left first:border-t-0 active:bg-fill">
-                <span className="label w-[92px] shrink-0 text-[11px] text-ink-soft">{dayName(r.day)}</span>
-                <span className="flex-1 font-mono text-[17px]">{fmtWeight(r.kg)} kg</span>
-                {p && w.pts.length >= 5 && <span className="font-mono text-[13px] text-ink-soft">trend {fmtWeight(p.trend)}</span>}
+              <button key={r.id} onClick={() => setEdit(r)} className="flex min-h-14 w-full items-center gap-3 border-t border-line text-left first:border-t-0 active:opacity-60">
+                <span className="w-[92px] shrink-0 text-[15px] font-semibold text-soft">{dayName(r.day)}</span>
+                <span className="flex-1 text-[17px]">{fmtWeight(r.kg)} kg</span>
+                {p && w.pts.length >= 5 && <span className="text-[15px] text-soft">trend {fmtWeight(p.trend)}</span>}
               </button>
             );
           })}
@@ -130,7 +130,7 @@ function EditWeighIn({ row, onClose }: { row: WeighInRow; onClose: () => void })
       <NumberField label="Weight" unit="kg" value={kg} onChange={setKg} />
       <div className="flex gap-2">
         <Button
-          kind="outline"
+          kind="fill"
           className="flex-1"
           onClick={async () => {
             await db.weighIns.delete(row.id);
@@ -141,7 +141,6 @@ function EditWeighIn({ row, onClose }: { row: WeighInRow; onClose: () => void })
           Delete
         </Button>
         <Button
-          kind="solid"
           className="flex-1"
           disabled={!kg}
           onClick={async () => {

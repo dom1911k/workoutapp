@@ -16,10 +16,10 @@ import { useLiveQuery } from '../lib/live';
 import { FoodFlow, PrepTag } from './FoodFlow';
 import { ask as confirm } from './Confirm';
 import { numbers, RoughGrid } from './FoodSheets';
-import { NumberField, TextField } from './inputs';
+import { NumberField, Switch, TextField } from './inputs';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
-import { Box, Button } from './ui';
+import { Box, Button, List } from './ui';
 
 /**
  * §6.6 the AI helper's screens: the list to check (grams large with − and +), the wait, and
@@ -37,12 +37,12 @@ export function Asking({ model, since }: { model?: AiModel; since: number }) {
   return (
     <div className="space-y-2 py-2" role="status" aria-live="polite">
       <p className="text-[17px]">
-        Asking {model ? AI_MODEL_NAMES[model] : 'the AI'} … <span className="font-mono text-ink-soft">{Math.floor(s)} s</span>
+        Asking {model ? AI_MODEL_NAMES[model] : 'the AI'} … <span className="text-soft">{Math.floor(s)} s</span>
       </p>
-      <div className="h-2 border border-ink" aria-hidden>
-        <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${Math.min(100, (s / AI_TIMEOUT_S) * 100)}%` }} />
+      <div className="h-3.5 overflow-hidden rounded-full bg-fill" aria-hidden>
+        <div className="h-full rounded-full bg-bar transition-[width] duration-200" style={{ width: `${Math.min(100, (s / AI_TIMEOUT_S) * 100)}%` }} />
       </div>
-      <p className="text-[14px] text-ink-soft">Usually a few seconds. You can put the phone away; the list waits here.</p>
+      <p className="text-[15px] text-soft">Usually a few seconds. You can put the phone away; the list waits here.</p>
     </div>
   );
 }
@@ -50,11 +50,11 @@ export function Asking({ model, since }: { model?: AiModel; since: number }) {
 /** Grams, large, with − and + (5, 10 or 25 g steps). Tapping the number lets you type it. */
 function Grams({ g, onChange, label }: { g: number; onChange: (g: number) => void; label: string }) {
   const [typing, setTyping] = useState(false);
-  const btn = 'flex h-12 w-12 shrink-0 items-center justify-center border-[1.5px] border-ink active:bg-fill';
+  const btn = 'flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-fill active:brightness-95';
   return (
     <div className="flex items-center gap-2">
       <button aria-label={`Less ${label}`} className={btn} onClick={() => (lightTap(), onChange(gramStep(g, -1)))}>
-        <Minus size={20} strokeWidth={1.8} />
+        <Minus size={21} strokeWidth={2} />
       </button>
       {typing ? (
         <input
@@ -68,16 +68,16 @@ function Grams({ g, onChange, label }: { g: number; onChange: (g: number) => voi
             setTyping(false);
           }}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          className="w-24 bg-fill py-1 text-center font-mono text-[30px] font-medium outline-none"
+          className="w-24 rounded-[18px] bg-fill py-1 text-center text-[28px] font-bold outline-none"
         />
       ) : (
-        <button onClick={() => setTyping(true)} aria-label={`${label}: ${g} g. Tap to type`} className="min-h-12 w-24 text-center font-mono text-[30px] leading-none font-medium tracking-[-0.03em]">
+        <button onClick={() => setTyping(true)} aria-label={`${label}: ${g} g. Tap to type`} className="min-h-12 w-24 rounded-[18px] text-center text-[28px] leading-none font-bold tracking-[-0.03em] active:bg-fill">
           {fmtNum(g)}
-          <span className="ml-1 text-[14px] text-ink-soft">g</span>
+          <span className="ml-1 text-[15px] font-semibold tracking-normal text-soft">g</span>
         </button>
       )}
       <button aria-label={`More ${label}`} className={btn} onClick={() => (lightTap(), onChange(gramStep(g, 1)))}>
-        <Plus size={20} strokeWidth={1.8} />
+        <Plus size={21} strokeWidth={2} />
       </button>
     </div>
   );
@@ -92,37 +92,39 @@ export function ProposalList({ items, estimate, onChange }: { items: MealItem[];
   const total = mealNumbers(items);
   const guesses = items.some((i) => i.guess);
   return (
-    <div>
+    <div className="space-y-2.5">
+      <List>
       {items.map((it, k) => (
-        <div key={k} className="space-y-1.5 border-t border-rule py-2.5 first:border-t-0">
+        <div key={k} className="space-y-1 py-2.5">
           <div className="flex items-start gap-2">
-            <button className="min-h-12 min-w-0 flex-1 text-left active:bg-fill" onClick={() => setFlow({ swap: k })} aria-label={`${it.name}. Tap to pick another food`}>
-              <span className="block text-[16.5px] leading-snug">
+            <button className="min-h-12 min-w-0 flex-1 text-left active:opacity-60" onClick={() => setFlow({ swap: k })} aria-label={`${it.name}. Tap to pick another food`}>
+              <span className="block text-[16px] leading-snug font-bold tracking-[-0.012em]">
                 {it.name}
                 <PrepTag prep={it.prep} />
-                {it.guess && <span className="ml-1.5 inline-block bg-ink px-1 align-[2px] font-mono text-[10.5px] font-semibold tracking-[0.06em] text-bg uppercase">AI numbers</span>}
+                {it.guess && <span className="ml-1.5 inline-block rounded-full bg-fill px-2 align-[1px] text-[14px] font-semibold">AI numbers</span>}
               </span>
-              <span className="block font-mono text-[13px] text-ink-soft">
+              <span className="block text-[15px] text-soft">
                 {numbers({ ...it, estimate })}
-                {it.said ? ` · AI said “${it.said}”` : ''}
+                {it.said ? `, AI said “${it.said}”` : ''}
               </span>
             </button>
-            <button aria-label={`Take out ${it.name}`} className="-mr-2 flex h-12 w-12 shrink-0 items-center justify-center text-ink-soft active:bg-fill" onClick={() => onChange(items.filter((_, j) => j !== k))}>
-              <X size={20} strokeWidth={1.6} />
+            <button aria-label={`Take out ${it.name}`} className="-mr-3 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-soft active:bg-fill" onClick={() => onChange(items.filter((_, j) => j !== k))}>
+              <X size={21} strokeWidth={2} />
             </button>
           </div>
           {it.grams !== undefined && <Grams g={it.grams} label={it.name} onChange={(g) => onChange(items.map((x, j) => (j === k ? regram(x, g) : x)))} />}
         </div>
       ))}
-      {!items.length && <p className="py-2 text-[15px] text-ink-soft">Nothing left in the list.</p>}
-      <div className="flex items-center gap-3 border-t-[1.5px] border-ink pt-2">
-        <span className="min-w-0 flex-1 font-mono text-[15px] font-medium">Together: {numbers({ ...total, estimate })}</span>
-        <Button kind="quiet" onClick={() => setFlow({})}>
-          Add a food
+      {!items.length && <p className="py-2 text-[15px] text-soft">Nothing left in the list.</p>}
+      <div className="flex items-center gap-3 py-1.5">
+        <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold">Together: {numbers({ ...total, estimate })}</span>
+        <Button kind="fill" className="-mr-1.5 shrink-0" onClick={() => setFlow({})}>
+          <Plus size={20} strokeWidth={2.2} aria-hidden /> Add
         </Button>
       </div>
+      </List>
       {(guesses || estimate) && (
-        <p className="pt-1 text-[13.5px] leading-snug text-ink-soft">
+        <p className="px-1 text-[15px] leading-snug text-soft">
           {estimate ? '“~” marks an estimate: check the grams. ' : ''}
           {guesses ? '“AI numbers”: nothing in your foods or the database fitted, so these are the AI’s own. ' : ''}Tap a food to pick another.
         </p>
@@ -147,9 +149,9 @@ export function SavedMealHint({ id, onUse }: { id?: string; onUse: (m: SavedMeal
   const m = useLiveQuery(async () => (id ? (await savedMeals()).find((x) => x.id === id) : undefined), [id]);
   if (!m) return null;
   return (
-    <Box className="flex items-center gap-3">
-      <span className="min-w-0 flex-1">This looks like your {m.name}.</span>
-      <Button kind="outline" onClick={() => onUse(m)}>
+    <Box className="-mr-2.5 flex items-center gap-3">
+      <span className="min-w-0 flex-1 text-[16px] leading-snug font-semibold">This looks like your {m.name}.</span>
+      <Button kind="fill" onClick={() => onUse(m)}>
         Use it
       </Button>
     </Box>
@@ -165,12 +167,12 @@ export function Failed({ why, onRetry, onRough }: { why: AiFailure; onRetry?: ()
       <Box warn>{failureText(why, ai?.backOn)}</Box>
       <div className="flex gap-2">
         {onRough && (
-          <Button kind="solid" className="flex-1" onClick={onRough}>
+          <Button kind="fill" className="flex-1" onClick={onRough}>
             Rough guess instead
           </Button>
         )}
         {retry && (
-          <Button kind="outline" className="flex-1" onClick={onRetry}>
+          <Button kind="fill" className="flex-1" onClick={onRetry}>
             Try again
           </Button>
         )}
@@ -182,8 +184,8 @@ export function Failed({ why, onRetry, onRough }: { why: AiFailure; onRetry?: ()
 /** "Ask in the Claude app" (Part B): the way without a key, through my Claude subscription. */
 export function ClaudeButton({ main, onClick, big, disabled }: { main: boolean; onClick: () => void; big?: boolean; disabled?: boolean }) {
   return (
-    <Button kind={main ? 'primary' : 'outline'} big={big} disabled={disabled} className="w-full" onClick={onClick}>
-      <Send size={18} strokeWidth={1.8} aria-hidden /> {laptop ? 'Copy the request for Claude' : 'Ask in the Claude app'}
+    <Button kind={main ? 'primary' : 'fill'} big={big} disabled={disabled} className="w-full" onClick={onClick}>
+      <Send size={21} strokeWidth={2} aria-hidden /> {laptop ? 'Copy the request for Claude' : 'Ask in the Claude app'}
     </Button>
   );
 }
@@ -224,24 +226,24 @@ export function ClaudeWait({ sent, onPaste, onAgain, onRough, roughLabel = 'Roug
   };
   return (
     <div className="space-y-3">
-      <p className="text-[15.5px] leading-snug">{sentText(sent)}</p>
+      <p className="text-[16px] leading-snug">{sentText(sent)}</p>
       {bad === 'answer' && <Box warn>That doesn’t look like Claude’s answer. Copy the whole reply and paste again.</Box>}
       {bad === 'request' && <Box warn>That’s still the request. In Claude, copy the answer, then paste again.</Box>}
       <Button big className="w-full" disabled={busy} onClick={() => void paste()}>
-        <ClipboardPaste size={20} strokeWidth={1.8} aria-hidden /> Paste Claude’s answer
+        <ClipboardPaste size={21} strokeWidth={2} aria-hidden /> Paste Claude’s answer
       </Button>
       {manual !== null && (
         <div className="space-y-2">
-          <p className="text-[14px] leading-snug text-ink-soft">Rack couldn’t read the clipboard. {laptop ? 'Click the box and press Ctrl+V.' : 'Long-press the box and Paste.'}</p>
+          <p className="text-[15px] leading-snug text-soft">Rack couldn’t read the clipboard. {laptop ? 'Click the box and press Ctrl+V.' : 'Long-press the box and Paste.'}</p>
           <TextField multiline label="Claude’s answer" value={manual} onChange={setManual} />
-          <Button kind="solid" className="w-full" disabled={!manual.trim() || busy} onClick={() => void use(manual)}>
+          <Button kind="fill" className="w-full" disabled={!manual.trim() || busy} onClick={() => void use(manual)}>
             Use this
           </Button>
         </div>
       )}
       <div className="flex gap-2">
         {onRough && (
-          <Button kind="outline" className="flex-1" onClick={onRough}>
+          <Button kind="fill" className="flex-1" onClick={onRough}>
             {roughLabel}
           </Button>
         )}
@@ -325,14 +327,14 @@ export function DescribeSheet(
       {step.s === 'write' && (
         <div className="space-y-3">
           <TextField multiline label="What did you eat?" placeholder={EXAMPLE} value={text} onChange={write} />
-          <p className="text-[14px] leading-snug text-ink-soft">Grams where you know them, words where you don’t. You check the list before anything is saved.</p>
+          <p className="text-[15px] leading-snug text-soft">Grams where you know them, words where you don’t. You check the list before anything is saved.</p>
           {ai?.ready && (
             <Button className="w-full" disabled={!text.trim()} onClick={() => void go()}>
-              <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Make the list
+              <Sparkles size={21} strokeWidth={2} aria-hidden /> Make the list
             </Button>
           )}
           <ClaudeButton main={!ai?.ready} disabled={!text.trim()} onClick={() => void askClaude()} />
-          {ai?.paused && <p className="text-[14px] leading-snug text-ink-soft">{failureText('limit', ai.backOn)} Asking in the Claude app still works.</p>}
+          {ai?.paused && <p className="text-[15px] leading-snug text-soft">{failureText('limit', ai.backOn)} Asking in the Claude app still works.</p>}
         </div>
       )}
       {step.s === 'claude' && <ClaudeWait sent={step.sent} onPaste={pasted} onAgain={() => void askClaude()} onRough={rough} />}
@@ -353,7 +355,7 @@ export function DescribeSheet(
           <ProposalList items={items} estimate={step.p.estimate} onChange={setItems} />
           {props.mode === 'log' && <TextField label="Name in the diary" value={name} onChange={setName} />}
           <div className="flex gap-2">
-            <Button kind="outline" onClick={() => setStep({ s: 'write' })}>
+            <Button kind="fill" onClick={() => setStep({ s: 'write' })}>
               Change text
             </Button>
             <Button className="flex-1" disabled={!items.length} onClick={() => void finish()}>
@@ -375,9 +377,9 @@ export function fillWord(f: Fill): string {
 /** A photo from the photos table, or a line saying it isn't on this phone (after a restore). */
 export function PhotoView({ id, small }: { id?: string; small?: boolean }) {
   const p = useLiveQuery(async () => (await getPhoto(id)) ?? null, [id]);
-  if (p === undefined) return <div className={`skeleton bg-fill ${small ? 'h-28' : 'h-48'}`} aria-hidden />;
-  if (!p) return <p className="text-[14px] text-ink-soft">{laptop ? 'The photo is on your phone, not here.' : 'The photo isn’t on this phone (photos aren’t in backups).'}</p>;
-  return <img src={photoUrl(p)} alt="The meal photo" className={`w-full border border-ink object-cover ${small ? 'max-h-36' : 'max-h-64'}`} />;
+  if (p === undefined) return <div className={`skeleton rounded-[24px] bg-fill ${small ? 'h-28' : 'h-48'}`} aria-hidden />;
+  if (!p) return <p className="text-[15px] text-soft">{laptop ? 'The photo is on your phone, not here.' : 'The photo isn’t on this phone (photos aren’t in backups).'}</p>;
+  return <img src={photoUrl(p)} alt="The meal photo" className={`w-full rounded-[24px] object-cover ${small ? 'max-h-36' : 'max-h-64'}`} />;
 }
 
 /**
@@ -413,8 +415,8 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
     close();
   };
   const roughGrid = (
-    <div className="space-y-1.5">
-      <p className="text-[14px] text-ink-soft">How big was the plate, and how much protein?</p>
+    <div className="space-y-2.5">
+      <p className="text-[15px] text-soft">How big was the plate, and how much protein?</p>
       <RoughGrid
         onPick={async (size, protein) => {
           const before = e;
@@ -442,7 +444,7 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
       )}
       {!elsewhere && fill.state === 'waiting' && !fill.asked && (
         <div className="space-y-3">
-          <div className="flex gap-4">
+          <div className="flex gap-2">
             <NumberField stack className="w-36" label="Plate weight" unit="g" decimal={false} placeholder="optional" value={plateG ?? fill.plateG} onChange={setPlateG} />
             <div className="min-w-0 flex-1">
               <TextField label="Note" placeholder="optional: fried, half eaten…" value={note} onChange={setNote} />
@@ -450,11 +452,11 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
           </div>
           {ai.ready && (
             <Button className="w-full" onClick={send}>
-              <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Estimate
+              <Sparkles size={21} strokeWidth={2} aria-hidden /> Estimate
             </Button>
           )}
           <ClaudeButton main={!ai.ready} onClick={() => void askClaude()} />
-          {ai.paused && <p className="text-[14px] leading-snug text-ink-soft">{failureText('limit', ai.backOn)} Asking in the Claude app still works.</p>}
+          {ai.paused && <p className="text-[15px] leading-snug text-soft">{failureText('limit', ai.backOn)} Asking in the Claude app still works.</p>}
           {rough ? roughGrid : (
             <Button kind="quiet" className="w-full" onClick={() => setRough(true)}>
               Rough guess instead
@@ -492,10 +494,10 @@ export function FillSheet({ id, mealName, onClose }: { id: string; mealName: str
           />
           <ProposalList items={list} estimate onChange={setItems} />
           <TextField label="Name in the diary" value={name ?? fill.proposal.name ?? listName(list)} onChange={setName} />
-          <label className="flex min-h-12 items-center gap-3">
-            <input type="checkbox" checked={keep} onChange={(x) => setKeep(x.target.checked)} className="h-6 w-6 accent-ink" />
-            <span className="text-[16px]">Keep the photo in my diary</span>
-          </label>
+          <button role="switch" aria-checked={keep} onClick={() => setKeep(!keep)} className="flex min-h-12 w-full items-center gap-3 px-1 text-left">
+            <span className="flex-1 text-[16px] font-semibold">Keep the photo in my diary</span>
+            <Switch on={keep} />
+          </button>
           <Button className="w-full" big disabled={!list.length} onClick={async () => {
             const done = await finishFill(e, { items: list, name: name ?? fill.proposal?.name, keepPhoto: keep });
             closeWith(`Logged: ${numbers(done)}.`);
@@ -527,7 +529,7 @@ export function FillCardBody({ e, first, onOpen }: { e: Entry; first: boolean; o
       <p className="text-[16px] leading-snug">
         {ready ? 'The list from your photo is ready to check.' : e.fill?.state === 'sending' ? 'Estimating from your photo …' : e.fill?.asked ? 'Sent to the Claude app, waiting for its answer.' : 'A photo, not filled in yet.'}
       </p>
-      <Button big={first} kind={first ? 'primary' : 'solid'} className="w-full" onClick={onOpen}>
+      <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={onOpen}>
         {ready ? 'Check the list' : 'Fill in'}
       </Button>
     </div>
@@ -559,11 +561,11 @@ export function CameraBody({ day, meal, name, first, onFill }: { day: string; me
   return (
     <div className="flex gap-2">
       {!laptop && (
-        <Button big={first} kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => void photo()}>
-          <Camera size={18} strokeWidth={1.8} aria-hidden /> Photo
+        <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={() => void photo()}>
+          <Camera size={21} strokeWidth={2} aria-hidden /> Photo
         </Button>
       )}
-      <Button big={first} kind="outline" className="flex-1" onClick={() => void ate()}>
+      <Button kind="fill" className="flex-1" onClick={() => void ate()}>
         Ate
       </Button>
     </div>
@@ -574,13 +576,13 @@ export function CameraBody({ day, meal, name, first, onFill }: { day: string; me
 export function RangeBody({ r }: { r: DayRange }) {
   return (
     <div className="space-y-1">
-      <p className="font-mono text-[22px] leading-tight font-medium">
+      <p className="text-[23px] leading-tight font-bold tracking-[-0.028em]">
         {fmtNum(r.kcal[0])}–{fmtNum(r.kcal[1])} kcal
       </p>
-      <p className="font-mono text-[16px]">
+      <p className="text-[16px]">
         {r.protein[0]}–{r.protein[1]} g protein
       </p>
-      <p className="text-[14px] leading-snug text-ink-soft">
+      <p className="text-[15px] leading-snug text-soft">
         Roughly, from {r.with} {r.with === 1 ? 'meal' : 'meals'}
         {r.without ? `; ${r.without} without numbers` : ''}.
       </p>

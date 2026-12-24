@@ -190,6 +190,21 @@ const until = async (what, test, { must = false, ms = 8000, nudged = [] } = {}) 
   return ok;
 };
 const click = (page, name, role = 'button') => page.getByRole(role, { name }).first().click();
+/** The menu's Add, then Food: the sheet for this time of day. */
+const addFood = async (page) => {
+  await page.getByRole('navigation').getByRole('button', { name: /^Add( something)?$/ }).click();
+  await click(page, 'Food');
+};
+/** On the phone, pages with a back arrow have no tab bar: back until it's there. */
+const phoneTab = async (page, name) => {
+  for (let i = 0; i < 5 && !(await page.getByRole('button', { name: 'Add something' }).count()); i++) {
+    await click(page, 'Back');
+    await page.waitForTimeout(200);
+  }
+  await click(page, name);
+};
+/** The way out of a workout is on the set screen. */
+const inWorkout = (page) => page.getByRole('button', { name: 'Finish', exact: true });
 const shot = (page, name) => page.screenshot({ path: `${shotsTo}/app-check-${name}.png` });
 const TABLES = ['sessions', 'sets', 'foodLog', 'meals', 'usualMeals', 'weighIns', 'phases', 'goals', 'equipmentProfiles', 'pastRecords', 'foods'];
 
@@ -228,16 +243,16 @@ try {
   await until('Laptop: a closed Google window is explained', () => lap.getByRole('alert').count());
   google.refuse = false;
   await click(lap, 'Sign in with Google');
-  await until('Laptop: opens with the phone’s data', () => lap.getByRole('heading', { name: 'Today' }).count(), { must: true });
+  await until('Laptop: opens with the phone’s data', () => lap.getByRole('button', { name: 'Today' }).count(), { must: true });
   for (const t of TABLES) check(`Same ${t} on both`, (await same(t)) && (await table(lap, t)).length > 0, `${(await table(phone, t)).length} and ${(await table(lap, t)).length}`);
   await shot(lap, 'today');
 
   // Food logged on the laptop.
   const before = (await table(phone, 'foodLog')).length;
   await click(lap, 'Eat');
-  await click(lap, /^Add to/);
+  await addFood(lap);
   await click(lap, /^Korean beef and rice/);
-  await click(lap, /^Add to/);
+  await addFood(lap);
   await click(lap, 'Search');
   await lap.getByPlaceholder('Reis, Skyr').fill('Reis');
   await click(lap, /Reis poliert, roh/);
@@ -247,7 +262,7 @@ try {
   await click(lap, /^(Log|Add)\b.*kcal/);
   await until('Phone: food logged on the laptop arrives by itself', async () => (await table(phone, 'foodLog')).length === before + 2, { ms: 26_000 });
   check('Phone: its reminders hear about it', await phone.evaluate(() => window.native.some(([m]) => m === 'setLogged')));
-  await click(lap, /^Add to/);
+  await addFood(lap);
   await click(lap, 'Search');
   await lap.getByPlaceholder('Reis, Skyr').fill('pretend');
   await click(lap, 'Search online');
@@ -258,7 +273,7 @@ try {
   await until('Laptop: Esc closes what’s open', async () => !(await lap.getByRole('dialog').count()));
 
   // "Describe" without a key: by way of claude.ai and the clipboard.
-  await click(lap, /^Add to/);
+  await addFood(lap);
   await click(lap, 'Describe');
   await lap.getByRole('textbox').last().fill('150 g salmon and rice');
   await click(lap, 'Copy the request for Claude');
@@ -274,16 +289,16 @@ try {
 
   // Tomorrow's dinner planned on the laptop, and a line of my own: the phone has them for the shop.
   await click(lap, 'Next day');
-  await click(lap, /^Plan Dinner/);
+  await click(lap, 'Plan, Dinner');
   await click(lap, /^Tofu stir-fry/);
   await click(lap, 'All the rest', 'radio');
   await click(lap, /^Your usual|^Plan \d/);
-  await lap.getByText('planned', { exact: true }).waitFor();
+  await lap.getByText(/^planned, /).waitFor();
   await click(lap, /^Shopping list/);
   await lap.getByPlaceholder(/^Coffee/).fill('Kitchen roll');
   await lap.keyboard.press('Enter');
   await lap.getByRole('checkbox', { name: 'Kitchen roll' }).waitFor();
-  await click(phone, /^Eat$/);
+  await phoneTab(phone, /^Eat$/);
   await click(phone, /^Shopping list/);
   await until('Phone: tomorrow’s dinner from the laptop is on the shopping list, and my own line', async () => (await phone.getByText(/Tofu stir-fry.*\(/).count()) && (await phone.getByRole('checkbox', { name: 'Kitchen roll' }).count()) && (await same('pots')), { nudged: [phone] });
   await click(phone, 'Kitchen roll', 'checkbox');
@@ -293,10 +308,10 @@ try {
 
   // A workout started on the laptop.
   await click(lap, 'Train');
+  await click(lap, 'Get ready');
+  await lap.waitForSelector('text=Feeling ok today');
   await click(lap, /^Start /);
-  await lap.waitForSelector('text=How are you today?');
-  await click(lap, /^Start /);
-  await lap.waitForSelector('text=Finish here');
+  await inWorkout(lap).waitFor();
   for (let i = 0; i < 4; i++) {
     if (await lap.getByRole('button', { name: 'Skip rest' }).count()) await click(lap, 'Skip rest');
     await click(lap, /^Done/);
@@ -305,11 +320,11 @@ try {
   await until('Phone: the laptop’s sets arrive', async () => (await same('sets')) && (await same('sessions')), { nudged: [phone] });
   await shot(lap, 'workout');
   await lap.goBack();
-  await until('Laptop: the browser’s Back stays in Rack', async () => (await lap.getByRole('heading', { name: 'Today' }).count()) || (await lap.getByRole('button', { name: /^Start |Back to/ }).count()));
+  await until('Laptop: the browser’s Back stays in Rack', async () => (await lap.getByRole('button', { name: 'Today' }).count()) || (await lap.getByRole('button', { name: /^Get ready|Back to/ }).count()));
   await click(lap, 'Today');
   await click(lap, /Back to your workout/);
-  await lap.waitForSelector('text=Finish here');
-  await click(phone, 'Today');
+  await inWorkout(lap).waitFor();
+  await phoneTab(phone, 'Today');
   await until('Phone: offers to go on with that workout', () => phone.getByRole('button', { name: /Back to your workout/ }).count());
 
   // Both without internet, both change something.
@@ -341,7 +356,7 @@ try {
   // Google's own time limit: used up before the next call, without a refusal.
   await lap.evaluate(() => sessionStorage.setItem('rack.google.token', JSON.stringify({ token: 'old', until: Date.now() + 30_000 })));
   await lap.reload();
-  await until('Laptop: after a reload the data is there at once, only the sign-in is missing', async () => (await lap.getByRole('button', { name: 'Sign in' }).count()) && (await lap.getByText('Finish here').count() + (await lap.getByRole('button', { name: /Back to your workout/ }).count())));
+  await until('Laptop: after a reload the data is there at once, only the sign-in is missing', async () => (await lap.getByRole('button', { name: 'Sign in' }).count()) && (await inWorkout(lap).count() + (await lap.getByRole('button', { name: /Back to your workout/ }).count())));
   await click(lap, 'Sign in');
   await until('Laptop: signed in again', () => lap.getByText(/^Synced \d/).count());
 
@@ -350,12 +365,12 @@ try {
   await lapCtx.setOffline(true);
   await lap.goto('about:blank');
   await lap.goto('http://localhost:5301/').catch(() => undefined);
-  await until('Laptop: opens without internet, with the workout', async () => (await lap.getByText('Finish here').count()) + (await lap.getByRole('button', { name: /Back to your workout/ }).count()) > 0);
+  await until('Laptop: opens without internet, with the workout', async () => (await inWorkout(lap).count()) + (await lap.getByRole('button', { name: /Back to your workout/ }).count()) > 0);
   await until('Laptop: says it isn’t synced', () => lap.getByText(/Not synced/).count());
   await shot(lap, 'opened-offline');
-  if (await lap.getByText('Finish here').count()) await click(lap, 'Back');
+  if (await inWorkout(lap).count()) await click(lap, 'Back');
   await click(lap, 'Eat');
-  await click(lap, /^Add to/);
+  await addFood(lap);
   await click(lap, 'Search');
   await lap.getByPlaceholder('Reis, Skyr').fill('Magerquark');
   await until('Laptop: finds food without internet', () => lap.getByText('66 kcal').count());
@@ -372,7 +387,7 @@ try {
   check('Nothing is sent back and forth when nothing changed', !google.calls.slice(calls).some((c) => c.startsWith('PATCH')), google.calls.slice(calls).join(', '));
 
   // Off the laptop again.
-  if (await lap.getByText('Finish here').count()) {
+  if (await inWorkout(lap).count()) {
     await click(lap, 'Back');
   }
   await click(lap, 'Settings');
@@ -385,7 +400,7 @@ try {
   // The two meals and the dinner planned for tomorrow.
   check('Phone: still has everything', (await table(phone, 'foodLog')).length === before + 3);
   await click(lap, 'Sign in with Google');
-  await until('Laptop: signing in brings it all back, the open workout included', async () => (await lap.getByText('Finish here').count()) && (await same('sets')) && (await same('foodLog')), { nudged: [phone] });
+  await until('Laptop: signing in brings it all back, the open workout included', async () => (await inWorkout(lap).count()) && (await same('sets')) && (await same('foodLog')), { nudged: [phone] });
 
   // A new phone, with a quick start and a weigh-in of its own, joins later.
   const [newCtx, fresh] = await android('new phone');

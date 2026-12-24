@@ -17,15 +17,15 @@ export function GapBody({ gap, first }: { gap: { from: string; days: number }; f
   };
   return (
     <div className="space-y-3">
-      <p className="text-[20px] leading-snug">{gap.days} days without an entry. Were you away, ill, or just not logging?</p>
+      <p className="text-[17px] leading-snug">Were you away, ill, or just not logging?</p>
       <div className="flex gap-2">
-        <Button kind={first ? 'primary' : 'solid'} className="flex-1" onClick={go('away')}>
+        <Button kind={first ? 'primary' : 'fill'} className="flex-1" onClick={go('away')}>
           Away
         </Button>
-        <Button kind="outline" className="flex-1" onClick={go('ill')}>
+        <Button kind="fill" className="flex-1" onClick={go('ill')}>
           Ill
         </Button>
-        <Button kind="outline" className="flex-[1.4]" onClick={go('not-logging')}>
+        <Button kind="fill" className="flex-[1.4]" onClick={go('not-logging')}>
           Not logging
         </Button>
       </div>
@@ -46,12 +46,11 @@ export function BackHomeBody({ st, nav, first }: { st: Steer; nav: Nav; first: b
   const p = st.now?.paused;
   return (
     <div className="space-y-3">
-      <p className="text-[20px] leading-snug">Back home?</p>
       <div className="flex gap-2">
-        <Button kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={() => void comeBack(nav)}>
+        <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={() => void comeBack(nav)}>
           Yes, I’m back
         </Button>
-        <Button kind="outline" className="flex-1" onClick={() => p && void updatePause(p.id, { until: addDays(dayKey(), 1) })}>
+        <Button kind="fill" className="flex-1" onClick={() => p && void updatePause(p.id, { until: addDays(dayKey(), 1) })}>
           Not yet
         </Button>
       </div>
@@ -63,8 +62,7 @@ export function BackHomeBody({ st, nav, first }: { st: Steer; nav: Nav; first: b
 export function IllBody({ nav, first }: { nav: Nav; first: boolean }) {
   return (
     <div className="space-y-3">
-      <p className="text-[20px] leading-snug">Get well. Nothing to do here.</p>
-      <Button kind={first ? 'primary' : 'outline'} className="w-full" onClick={() => void comeBack(nav)}>
+      <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={() => void comeBack(nav)}>
         I’m better
       </Button>
     </div>
@@ -80,10 +78,10 @@ export function AteBody({ meal, name, first }: { meal: string; name: string; fir
   };
   return (
     <div className="flex gap-2">
-      <Button kind={first ? 'primary' : 'solid'} className="flex-1" onClick={() => void ate(false)()}>
+      <Button kind={first ? 'primary' : 'fill'} className="flex-1" onClick={() => void ate(false)()}>
         Ate
       </Button>
-      <Button kind="outline" className="flex-1" onClick={() => void ate(true)()}>
+      <Button kind="fill" className="flex-1" onClick={() => void ate(true)()}>
         Ate, with protein
       </Button>
     </div>
@@ -106,10 +104,10 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
       <div className="space-y-3">
         <p className="text-[17px] leading-snug">{q.cutWeeks} weeks of cutting. Two weeks at maintenance now lets body and head catch up; then the Cut carries on where it was.</p>
         <div className="flex gap-2">
-          <Button kind={first ? 'primary' : 'solid'} className="flex-[2]" onClick={go('break')}>
+          <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={go('break')}>
             Two weeks at maintenance
           </Button>
-          <Button kind="outline" className="flex-1" onClick={go('keep-cutting')}>
+          <Button kind="fill" className="flex-1" onClick={go('keep-cutting')}>
             Keep cutting
           </Button>
         </div>
@@ -122,21 +120,21 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
       </p>
       <div className="grid grid-cols-2 gap-2">
         {next ? (
-          <Button kind={first && !q.breakFirst ? 'primary' : 'solid'} onClick={go('next')}>
+          <Button kind={first && !q.breakFirst ? 'primary' : 'fill'} onClick={go('next')}>
             On to {next}
           </Button>
         ) : (
-          <Button kind={first && !q.breakFirst ? 'primary' : 'solid'} onClick={() => nav.open('phase')}>
+          <Button kind={first && !q.breakFirst ? 'primary' : 'fill'} onClick={() => nav.open('phase')}>
             Choose next
           </Button>
         )}
-        <Button kind={first && q.breakFirst ? 'primary' : 'outline'} onClick={go('break')}>
+        <Button kind={first && q.breakFirst ? 'primary' : 'fill'} onClick={go('break')}>
           2 weeks maintain
         </Button>
-        <Button kind="outline" onClick={go('extend')}>
+        <Button kind="fill" onClick={go('extend')}>
           2 weeks longer
         </Button>
-        <Button kind="outline" onClick={go('later')}>
+        <Button kind="fill" onClick={go('later')}>
           Ask me later
         </Button>
       </div>
@@ -145,17 +143,17 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
 }
 
 /** §2 the suggested first plan, shown once as a proposal I can edit. */
-export function ProposalBody({ st, nav }: { st: Steer; nav: Nav }) {
+export function ProposalBody({ st, nav, first }: { st: Steer; nav: Nav; first: boolean }) {
   const plan = st.phases.filter((p) => !p.start).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const words = plan.map((p) => `${PHASE_NAMES[p.type]} ${p.weeks ? `${p.weeks} weeks` : 'open'}`).join(', then ');
   return (
     <div className="space-y-3">
       <p className="text-[17px] leading-snug">After the {st.now ? PHASE_NAMES[st.now.phase.type] : 'Re-entry'}, the suggested plan: {words}. Then you choose.</p>
       <div className="flex gap-2">
-        <Button kind="solid" className="flex-1" onClick={() => void setMeta('proposalSeen', true)}>
+        <Button kind={first ? 'primary' : 'fill'} className="flex-1" onClick={() => void setMeta('proposalSeen', true)}>
           Looks good
         </Button>
-        <Button kind="outline" className="flex-1" onClick={() => (void setMeta('proposalSeen', true), nav.open('phase'))}>
+        <Button kind="fill" className="flex-1" onClick={() => (void setMeta('proposalSeen', true), nav.open('phase'))}>
           Change it
         </Button>
       </div>
@@ -168,7 +166,7 @@ export function ReviewBody({ nav, first, day }: { nav: Nav; first: boolean; day:
   return (
     <div className="space-y-3">
       <p className="text-[17px] leading-snug">About 3 minutes: how the week went, and at most one change.{day !== dayKey() ? ` From ${dayName(day)}.` : ''}</p>
-      <Button kind={first ? 'primary' : 'solid'} className="w-full" onClick={() => nav.open('review')}>
+      <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={() => nav.open('review')}>
         Weekly review
       </Button>
     </div>

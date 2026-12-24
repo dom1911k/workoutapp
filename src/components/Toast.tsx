@@ -49,13 +49,11 @@ export function Toasts() {
   return (
     <div
       role="status"
-      className={`fixed inset-x-0 z-50 mx-auto flex w-fit max-w-[92%] items-center gap-1 bg-ink text-center text-[15px] text-bg transition-opacity duration-300 ${
-        t.undo ? 'py-1 pr-1 pl-4' : 'pointer-events-none px-4 py-2'
+      className={`note rise shadow-float fixed inset-x-5 left-[calc(var(--side)+20px)] z-50 mx-auto flex min-h-13 max-w-[536px] items-center gap-2.5 rounded-[26px] bg-note pl-[18px] text-[16px] leading-snug font-semibold text-on-hero transition-opacity duration-300 ${
+        t.undo ? 'py-1 pr-1.5' : 'pointer-events-none py-3 pr-[18px]'
       } ${fading ? 'opacity-0' : 'opacity-100'}`}
-      // Above the main buttons at the bottom (Done on the workout screen, + on Eat), never over them.
-      style={{ bottom: 'calc(10.5rem + env(safe-area-inset-bottom))' }}
     >
-      <span className={t.undo ? 'py-1' : ''}>{t.text}</span>
+      <span className="min-w-0 flex-1">{t.text}</span>
       {t.undo && (
         <button
           onClick={() => {
@@ -63,7 +61,7 @@ export function Toasts() {
             setT(null);
             void u();
           }}
-          className="label min-h-11 px-3 text-bg underline decoration-accent decoration-2 underline-offset-4 active:bg-bg/15"
+          className="min-h-12 shrink-0 rounded-full px-4 font-bold text-accent active:bg-on-hero/10"
         >
           Undo
         </button>

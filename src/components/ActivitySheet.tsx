@@ -43,8 +43,8 @@ function Form({ a, all, onClose }: { a?: Activity; all: Activity[]; onClose: () 
   };
   const ok = name.trim() && mins > 0 && mins <= ACTIVITY_MAX_MIN && felt;
   return (
-    <Sheet title={a ? a.name : 'Other activity'} onClose={onClose}>
-      <div className="-mx-[18px] overflow-x-auto px-[18px]">
+    <Sheet title={a ? a.name : 'Hike or bike'} onClose={onClose}>
+      <div className="no-bar -mx-5 overflow-x-auto px-5">
         <Seg
           fit
           options={[...names.map((n) => ({ value: n, label: n })), { value: '\u0000own', label: 'Other' }]}
@@ -53,7 +53,7 @@ function Form({ a, all, onClose }: { a?: Activity; all: Activity[]; onClose: () 
         />
       </div>
       {own && <TextField label="What" placeholder="Climbing" value={name} onChange={setName} />}
-      <div className="flex gap-4">
+      <div className="flex gap-2">
         <NumberField stack className="flex-1" label="Hours" unit="h" decimal={false} value={h} onChange={setH} />
         <NumberField stack className="flex-1" label="Minutes" unit="min" decimal={false} value={m} onChange={setM} />
       </div>
@@ -62,11 +62,11 @@ function Form({ a, all, onClose }: { a?: Activity; all: Activity[]; onClose: () 
         <Seg options={FELT} value={felt} onChange={setFelt} />
       </div>
       <DateField label="Day" value={day} max={today} onChange={setDay} />
-      <p className="text-[14px] leading-snug text-ink-soft">Only noted. Calories and next session stay as they are.</p>
+      <p className="text-[15px] leading-snug text-soft">Only noted. Calories and next session stay as they are.</p>
       <div className="flex gap-2">
         {a && (
           <Button
-            kind="outline"
+            kind="fill"
             className="flex-1"
             onClick={async () => {
               await deleteActivity(a.id);
@@ -78,7 +78,6 @@ function Form({ a, all, onClose }: { a?: Activity; all: Activity[]; onClose: () 
           </Button>
         )}
         <Button
-          kind="solid"
           className="flex-[2]"
           disabled={!ok}
           onClick={async () => {

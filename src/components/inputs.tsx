@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, Clock, Minus, Plus } from 'lucide-react';
 import { parseNum } from '../lib/num';
-import { Num } from './ui';
 
-/** A row of choices in one ruled box, the chosen one in solid ink. 48 dp, or 56 on the workout screen. */
+/** The chosen pill in a row is dark (light on the green), the others only text. */
+const pill = (on: boolean) => (on ? 'bg-pick text-on-pick' : 'active:bg-line');
+
+/**
+ * A row of choices in one round track, the chosen one a filled pill. 48 dp, or 56 on the workout
+ * screen. An option can have a second line (`sub`), like the minutes of a session's size.
+ */
 export function Seg<T extends string | number>({ options, value, onChange, big, fit, className = '' }: {
-  options: { value: T; label: ReactNode }[];
+  options: { value: T; label: ReactNode; sub?: ReactNode }[];
   value: T | undefined;
   onChange: (v: T) => void;
   big?: boolean;
@@ -14,8 +19,8 @@ export function Seg<T extends string | number>({ options, value, onChange, big, 
   className?: string;
 }) {
   return (
-    <div className={`flex border-[1.5px] border-ink ${fit ? 'min-w-full w-max' : ''} ${className}`} role="radiogroup">
-      {options.map((o, i) => {
+    <div className={`flex rounded-[34px] bg-fill p-[5px] ${fit ? 'w-max min-w-full' : ''} ${className}`} role="radiogroup">
+      {options.map((o) => {
         const on = o.value === value;
         return (
           <button
@@ -23,9 +28,10 @@ export function Seg<T extends string | number>({ options, value, onChange, big, 
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`label ${fit ? 'flex-auto whitespace-nowrap px-2' : 'min-w-0 flex-1 px-1.5'} ${big ? 'min-h-14' : 'min-h-12'} ${i ? 'border-l-[1.5px] border-ink' : ''} ${on ? 'bg-ink text-bg' : 'active:bg-fill'}`}
+            className={`rounded-[29px] text-[16px] leading-[1.2] font-bold tracking-[-0.01em] ${fit ? 'flex-auto px-3.5 whitespace-nowrap' : 'min-w-0 flex-1 px-1'} ${o.sub ? 'min-h-[58px]' : big ? 'min-h-14' : 'min-h-12 in-[.on-hero]:min-h-14'} ${pill(on)}`}
           >
             {o.label}
+            {o.sub && <span className="block text-[14px] font-semibold tracking-normal">{o.sub}</span>}
           </button>
         );
       })}
@@ -36,15 +42,15 @@ export function Seg<T extends string | number>({ options, value, onChange, big, 
 /** Several of a row can be on (weekdays). */
 export function Toggles<T extends string | number>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T[]; onChange: (v: T[]) => void }) {
   return (
-    <div className="flex border-[1.5px] border-ink">
-      {options.map((o, i) => {
+    <div className="flex gap-1.5">
+      {options.map((o) => {
         const on = value.includes(o.value);
         return (
           <button
             key={String(o.value)}
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])}
-            className={`label min-h-12 min-w-0 flex-1 ${i ? 'border-l-[1.5px] border-ink' : ''} ${on ? 'bg-ink text-bg' : 'active:bg-fill'}`}
+            className={`min-h-12 min-w-0 flex-1 rounded-full text-[15px] font-bold ${on ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}
           >
             {o.label}
           </button>
@@ -54,10 +60,17 @@ export function Toggles<T extends string | number>({ options, value, onChange }:
   );
 }
 
+/** A switch: on is dark with the knob at the right. The whole row it sits in should be the button. */
+export const Switch = ({ on }: { on: boolean }) => (
+  <span className={`flex h-8 w-[54px] shrink-0 items-center rounded-full px-1 ${on ? 'justify-end bg-pick' : 'justify-start bg-fill shadow-[inset_0_0_0_2px_var(--color-dot)]'}`} aria-hidden>
+    <span className={`h-6 w-6 rounded-full ${on ? 'bg-on-pick' : 'bg-dot'}`} />
+  </span>
+);
+
 /** §5.4: "How many more could you have done?" 0–5+. The chosen one is filled, and named for screen readers. */
 export function ReserveChips({ value, onChange, label = 'How many more could you have done?' }: { value: number | undefined; onChange: (n: number) => void; label?: string }) {
   return (
-    <div className="flex gap-1.5" role="radiogroup" aria-label={label}>
+    <div className="flex gap-[7px]" role="radiogroup" aria-label={label}>
       {[0, 1, 2, 3, 4, 5].map((n) => {
         const on = value === n;
         return (
@@ -66,7 +79,7 @@ export function ReserveChips({ value, onChange, label = 'How many more could you
             role="radio"
             aria-checked={on}
             onClick={() => onChange(n)}
-            className={`flex min-h-14 flex-1 items-center justify-center border-[1.5px] font-mono text-[22px] font-medium ${on ? 'border-ink bg-ink text-bg' : 'border-ink active:bg-fill'}`}
+            className={`flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-[28px] text-[19px] font-bold ${on ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}
           >
             {n === 5 ? '5+' : n}
           </button>
@@ -98,8 +111,8 @@ export function NumberField({ value, onChange, unit, placeholder, decimal = true
     }
   }, [value]);
   return (
-    <label className={`flex min-h-12 min-w-0 border-b-[1.5px] border-ink focus-within:border-accent ${stack ? 'flex-col' : 'items-baseline gap-2'} ${className}`}>
-      {label && <span className={`label shrink-0 text-ink-soft ${stack ? 'pt-1' : 'w-28'}`}>{label}</span>}
+    <label className={`field flex min-h-13 min-w-0 in-[.on-hero]:min-h-14 px-[18px] ${stack ? 'flex-col pt-2' : 'items-center gap-2'} ${className}`}>
+      {label && <span className={`shrink-0 text-[15px] leading-tight font-semibold text-soft ${stack ? '' : 'w-28'}`}>{label}</span>}
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
       <input
         value={text}
@@ -114,9 +127,9 @@ export function NumberField({ value, onChange, unit, placeholder, decimal = true
           last.current = n;
           onChange(n);
         }}
-        className="w-0 min-w-0 flex-1 bg-transparent py-2 font-mono text-[22px] font-medium outline-none placeholder:text-ink-faint"
+        className="w-0 min-w-0 flex-1 bg-transparent py-1.5 text-[20px] font-bold outline-none placeholder:font-medium placeholder:text-soft"
       />
-      {unit && <span className="shrink-0 font-mono text-[14px] text-ink-soft">{unit}</span>}
+      {unit && <span className="shrink-0 text-[15px] text-soft">{unit}</span>}
       </span>
     </label>
   );
@@ -134,11 +147,11 @@ export function TimeField({ value, onChange, label, stack, className = '' }: {
   className?: string;
 }) {
   return (
-    <label className={`relative flex min-h-12 min-w-0 border-b-[1.5px] border-ink focus-within:border-accent ${stack ? 'flex-col' : 'items-center gap-2'} ${className}`}>
-      {label && <span className={`label shrink-0 text-ink-soft ${stack ? 'pt-1' : 'w-28'}`}>{label}</span>}
-      <span className="flex flex-1 items-center gap-2 py-2">
-        <span className={`flex-1 font-mono text-[22px] font-medium ${value ? '' : 'text-ink-faint'}`}>{value || '--:--'}</span>
-        <Clock size={20} strokeWidth={1.75} className="shrink-0 text-ink-soft" aria-hidden />
+    <label className={`field relative flex min-h-13 min-w-0 px-[18px] ${stack ? 'flex-col pt-2' : 'items-center gap-2'} ${className}`}>
+      {label && <span className={`shrink-0 text-[15px] leading-tight font-semibold text-soft ${stack ? '' : 'w-28'}`}>{label}</span>}
+      <span className="flex flex-1 items-center gap-2 py-1.5">
+        <span className={`flex-1 text-[20px] font-bold ${value ? '' : 'text-soft'}`}>{value || '--:--'}</span>
+        <Clock size={20} strokeWidth={1.75} className="shrink-0 text-soft" aria-hidden />
       </span>
       <input
         type="time"
@@ -187,64 +200,116 @@ function useHold(fn: () => void) {
   };
 }
 
-/**
- * A big number with − and + on either side. The buttons step (holding goes faster); tapping
- * the number lets you type it. `size` picks the workout screen's huge numbers or a smaller one.
- */
-export function Stepper({ value, unit, onStep, onType, size = 'md', label, typeDecimal = true }: {
+/** The two round buttons that step a number; holding one goes faster. */
+function useSteps(onStep: (dir: 1 | -1) => void) {
+  return { minus: useHold(() => onStep(-1)), plus: useHold(() => onStep(1)) };
+}
+
+/** A number that can also be typed: tap it. */
+function TapNumber({ value, label, onType, decimal, className }: { value: string; label: string; onType?: (n: number) => void; decimal: boolean; className: string }) {
+  const [typing, setTyping] = useState(false);
+  if (typing && onType)
+    return (
+      <input
+        autoFocus
+        inputMode={decimal ? 'decimal' : 'numeric'}
+        defaultValue={value}
+        aria-label={label}
+        onBlur={(e) => {
+          const n = parseNum(e.target.value);
+          if (n !== undefined) onType(n);
+          setTyping(false);
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+        className={`w-full min-w-0 rounded-[24px] bg-fill text-center font-bold outline-none ${className}`}
+      />
+    );
+  return (
+    <button onClick={() => onType && setTyping(true)} aria-label={`${label}: ${value}. Tap to type`} className={`max-w-full min-w-16 truncate font-bold ${className}`}>
+      {value}
+    </button>
+  );
+}
+
+const ROUND = 'flex shrink-0 touch-none select-none items-center justify-center rounded-full bg-fill active:brightness-90';
+
+/** A number with − and + on either side. The buttons step (holding goes faster); tapping the number lets you type it. */
+export function Stepper({ value, unit, below, onStep, onType, label, typeDecimal = true }: {
   value: string;
+  /** Next to the number, e.g. "kg". */
   unit?: ReactNode;
+  /** A quiet line under it. */
+  below?: ReactNode;
   onStep: (dir: 1 | -1) => void;
   onType?: (n: number) => void;
-  size?: 'xl' | 'lg' | 'md';
   label: string;
   typeDecimal?: boolean;
 }) {
-  const [typing, setTyping] = useState(false);
-  const minus = useHold(() => onStep(-1));
-  const plus = useHold(() => onStep(1));
-  const btn = size === 'md' ? 'h-14 w-14' : 'h-16 w-16';
-  const num = size === 'xl' ? 'text-[92px] leading-[0.95] tracking-[-0.06em] low:text-[76px] tall:text-[132px]' : size === 'lg' ? 'text-[72px] leading-[0.95] tracking-[-0.05em]' : 'text-[56px] leading-none tracking-[-0.04em]';
+  const { minus, plus } = useSteps(onStep);
   return (
     <div className="flex items-center justify-between gap-2">
-      <button aria-label={`Less ${label}`} {...minus} className={`${btn} flex shrink-0 touch-none select-none items-center justify-center border-[1.5px] border-ink active:bg-fill`}>
-        <Minus size={size === 'md' ? 22 : 28} strokeWidth={1.8} />
+      <button aria-label={`Less ${label}`} {...minus} className={`${ROUND} h-15 w-15`}>
+        <Minus size={26} strokeWidth={2.2} />
       </button>
       <div className="flex min-w-0 flex-1 flex-col items-center">
-        {typing && onType ? (
-          <input
-            autoFocus
-            inputMode={typeDecimal ? 'decimal' : 'numeric'}
-            defaultValue={value}
-            aria-label={label}
-            onBlur={(e) => {
-              const n = parseNum(e.target.value);
-              if (n !== undefined) onType(n);
-              setTyping(false);
-            }}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            className={`w-full min-w-0 bg-fill text-center font-mono font-medium outline-none ${num}`}
-          />
-        ) : (
-          <button onClick={() => onType && setTyping(true)} aria-label={`${label}: ${value}. Tap to type`} className={`max-w-full truncate font-medium ${num}`}>
-            <Num>{value}</Num>
-          </button>
-        )}
-        {unit && <span className="mt-1 font-mono text-[13.5px] font-medium text-ink-soft">{unit}</span>}
+        <span className="flex max-w-full items-baseline justify-center gap-1.5">
+          <TapNumber value={value} label={label} onType={onType} decimal={typeDecimal} className="text-[56px] leading-none tracking-[-0.05em]" />
+          {unit && <span className="text-[17px] font-semibold text-soft">{unit}</span>}
+        </span>
+        {below && <span className="mt-1 text-center text-[15px] text-soft">{below}</span>}
       </div>
-      <button aria-label={`More ${label}`} {...plus} className={`${btn} flex shrink-0 touch-none select-none items-center justify-center border-[1.5px] border-ink active:bg-fill`}>
-        <Plus size={size === 'md' ? 22 : 28} strokeWidth={1.8} />
+      <button aria-label={`More ${label}`} {...plus} className={`${ROUND} h-15 w-15`}>
+        <Plus size={26} strokeWidth={2.2} />
       </button>
     </div>
   );
 }
 
-/** A text field on a rule. */
-export function TextField({ value, onChange, placeholder, label, multiline }: { value: string; onChange: (s: string) => void; placeholder?: string; label?: string; multiline?: boolean }) {
-  const cls = 'w-full min-w-0 bg-transparent py-2 text-[17px] outline-none placeholder:text-ink-faint';
+/**
+ * The workout's number: a panel with a very large number and − and + under it, 64 dp. Two of them
+ * stand next to each other. A long value (a band's name, 112.5) gets a smaller size, never cut off.
+ */
+export function NumberPanel({ value, unit, onStep, onType, label, typeDecimal = true, small }: {
+  value: string;
+  unit: ReactNode;
+  onStep: (dir: 1 | -1) => void;
+  onType?: (n: number) => void;
+  label: string;
+  typeDecimal?: boolean;
+  /** Both numbers a step smaller, when the screen also has to show a superset or a question. */
+  small?: boolean;
+}) {
+  const { minus, plus } = useSteps(onStep);
+  const size =
+    value.length > 6
+      ? 'text-[32px] leading-[68px] tracking-[-0.04em]'
+      : value.length > 4
+        ? 'text-[58px] leading-[68px]'
+        : value.length > 3 || small
+          ? 'text-[72px] leading-[68px]'
+          : 'text-[84px] leading-[80px]';
   return (
-    <label className="flex flex-col border-b-[1.5px] border-ink focus-within:border-accent">
-      {label && <span className="label pt-1 text-ink-soft">{label}</span>}
+    <div className="surface flex min-w-0 flex-1 flex-col items-center justify-end gap-3 !rounded-[34px] px-2.5 pt-5 pb-3.5 tall:gap-4 tall:py-8">
+      <TapNumber value={value} label={label} onType={onType} decimal={typeDecimal} className={`${size} tracking-[-0.06em] tall:text-[112px] tall:leading-[108px]`} />
+      <div className="text-center text-[16px] leading-tight font-semibold text-soft">{unit}</div>
+      <div className="flex gap-2.5">
+        <button aria-label={`Less ${label}`} {...minus} className={`${ROUND} h-16 w-16`}>
+          <Minus size={28} strokeWidth={2.2} />
+        </button>
+        <button aria-label={`More ${label}`} {...plus} className={`${ROUND} h-16 w-16`}>
+          <Plus size={28} strokeWidth={2.2} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A text field. Its label is a small line inside, above the text. */
+export function TextField({ value, onChange, placeholder, label, multiline }: { value: string; onChange: (s: string) => void; placeholder?: string; label?: string; multiline?: boolean }) {
+  const cls = `w-full min-w-0 bg-transparent text-[17px] font-semibold outline-none placeholder:font-medium placeholder:text-soft ${label ? 'pt-0.5 pb-2.5' : 'min-h-13 py-2.5'}`;
+  return (
+    <label className="field flex flex-col px-[18px]">
+      {label && <span className="pt-2.5 text-[15px] leading-tight font-semibold text-soft">{label}</span>}
       {multiline ? (
         <textarea value={value} rows={3} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
       ) : (
@@ -259,10 +324,10 @@ const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric'
 /** A day, shown as "Thu 17 Dec 2026" whatever the phone's language; the phone's date picker opens on a tap. */
 export function DateField({ value, onChange, min, max, label }: { value: string; onChange: (day: string) => void; min?: string; max?: string; label?: string }) {
   return (
-    <label className="relative flex min-h-12 min-w-0 items-center gap-2 border-b-[1.5px] border-ink focus-within:border-accent">
-      {label && <span className="label w-28 shrink-0 text-ink-soft">{label}</span>}
-      <span className="flex-1 py-2 font-mono text-[20px] font-medium">{DATE.format(new Date(`${value}T12:00`)).replace(',', '')}</span>
-      <CalendarDays size={20} strokeWidth={1.75} className="shrink-0 text-ink-soft" aria-hidden />
+    <label className="field relative flex min-h-13 min-w-0 items-center gap-2 px-[18px]">
+      {label && <span className="w-24 shrink-0 text-[15px] font-semibold text-soft">{label}</span>}
+      <span className="flex-1 py-1.5 text-[18px] font-bold">{DATE.format(new Date(`${value}T12:00`)).replace(',', '')}</span>
+      <CalendarDays size={20} strokeWidth={1.75} className="shrink-0 text-soft" aria-hidden />
       <input
         type="date"
         value={value}

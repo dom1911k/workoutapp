@@ -12,7 +12,7 @@ import { useAi } from '../lib/ai';
 import { NumberField, Seg, TextField, TimeField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
-import { Box, Button, Empty, RowButton, Screen, Section, Skeleton } from '../components/ui';
+import { Button, Empty, RowButton, Screen, Section, Skeleton } from '../components/ui';
 import { mealAt, mealNumbers, type Anchor, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
 import { portionOf, regram, scaleItems, type Per100 } from '../engine/foods';
 import { TEMPLATES } from '../engine/templates';
@@ -40,7 +40,7 @@ export function MealTimesScreen({ nav }: { nav: Nav }) {
       {list.map((x, i) => (
         <Section key={x.id} label={x.name || 'Meal'} right={x.main ? 'main meal' : 'optional'}>
           <TextField label="Name" value={x.name} onChange={(name) => change(list.map((y, k) => (k === i ? { ...y, name } : y)))} />
-          <div className="flex items-end gap-4">
+          <div className="flex gap-2">
             <TimeField stack className="flex-1" label="Time" value={x.time} onChange={(time) => change(list.map((y, k) => (k === i ? { ...y, time } : y)))} />
             <NumberField stack className="w-28" label="Share" unit="%" decimal={false} value={Math.round(x.share * 100)} onChange={(n) => n !== undefined && change(list.map((y, k) => (k === i ? { ...y, share: n / 100 } : y)))} />
           </div>
@@ -59,11 +59,11 @@ export function MealTimesScreen({ nav }: { nav: Nav }) {
           )}
         </Section>
       ))}
-      <p className="py-2 text-[14px] text-ink-soft">
+      <p className="px-1 text-[15px] text-soft">
         Shares add up to {total}%{total !== 100 ? ', they’re scaled to 100% when targets arrive' : ''}. They split calories and protein once there are targets.
       </p>
       {list.length < ANCHORS_MAX && (
-        <Button kind="outline" className="w-full" onClick={() => change([...list, { id: newId(), name: 'Snack', time: '21:00', share: SNACK_SHARE, main: false }])}>
+        <Button kind="fill" className="w-full" onClick={() => change([...list, { id: newId(), name: 'Snack', time: '21:00', share: SNACK_SHARE, main: false }])}>
           Add a meal time
         </Button>
       )}
@@ -80,8 +80,8 @@ export function MealsScreen({ nav }: { nav: Nav }) {
   const templates = TEMPLATES.map((t, i) => ({ ...t, i })).filter((t) => !names.has(t.name.toLowerCase()));
   return (
     <Screen title="My meals" onBack={nav.back}>
-      <Section label="Usual meals" right="one tap to log">
-        <div>
+      <Section label="Usual meals" right="one tap to log" className="!py-0">
+        <div className="rows">
           {anchors.map((a) =>
             [false, true].map((weekend) => {
               const u = usuals.find((x) => x.anchor === a.id && x.weekend === weekend);
@@ -90,7 +90,7 @@ export function MealsScreen({ nav }: { nav: Nav }) {
                 <RowButton
                   key={`${a.id}${weekend}`}
                   title={u ? u.name : `Usual ${a.name.toLowerCase()}${weekend ? ' at weekends' : ''}`}
-                  detail={u ? `${a.name}${weekend ? ', Sat and Sun' : u && usuals.some((x) => x.anchor === a.id && x.weekend) ? ', Mon to Fri' : ''} · ${numbers(mealNumbers(u.items))}` : weekend ? 'Add a different one for Saturday and Sunday' : 'Not set'}
+                  detail={u ? `${a.name}${weekend ? ', Sat and Sun' : u && usuals.some((x) => x.anchor === a.id && x.weekend) ? ', Mon to Fri' : ''}, ${numbers(mealNumbers(u.items))}` : weekend ? 'Add a different one for Saturday and Sunday' : 'Not set'}
                   onClick={() => nav.open('meal', { id: u?.id ?? 'new', usual: `${a.id}${weekend ? ':weekend' : ''}` })}
                 />
               );
@@ -104,23 +104,23 @@ export function MealsScreen({ nav }: { nav: Nav }) {
             <p>Build one here while you cook, or save any logged entry with “Save as my meal”. Then it’s three taps.</p>
           </Empty>
         )}
-        <div>
+        <div className="rows">
           {[...saved].sort((a, b) => a.name.localeCompare(b.name)).map((m) => (
             <RowButton
               key={m.id}
               title={m.name}
-              detail={m.template ? 'Amounts still to fill in' : `${m.pot ? `pot${m.pot.servings ? ` for ${m.pot.servings}` : ''} · ` : ''}${numbers(mealNumbers(m.items))}`}
+              detail={m.template ? 'Amounts still to fill in' : `${m.pot ? `pot${m.pot.servings ? ` for ${m.pot.servings}` : ''}, ` : ''}${numbers(mealNumbers(m.items))}`}
               onClick={() => nav.open('meal', { id: m.id })}
             />
           ))}
         </div>
-        <Button kind="outline" className="w-full" onClick={() => nav.open('meal', { id: 'new' })}>
+        <Button kind="fill" className="w-full" onClick={() => nav.open('meal', { id: 'new' })}>
           Build a new meal
         </Button>
       </Section>
       {templates.length > 0 && (
-        <Section label="Dishes you cook" right="fill in the amounts">
-          <div>
+        <Section label="Dishes you cook" right="fill in the amounts" className="!py-0">
+          <div className="rows">
             {templates.map((t) => (
               <RowButton key={t.i} title={t.name} detail={t.items.map((x) => x.name).join(', ')} onClick={() => nav.open('meal', { id: 'new', template: String(t.i) })} />
             ))}
@@ -236,51 +236,49 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
   return (
     <Screen title={cur.name || (usual ? 'Usual meal' : 'New meal')} meta={usual ? `${a?.name ?? ''}${weekendFlag ? ', Saturday and Sunday' : ''}` : cur.pot ? 'Cooking a pot' : 'Saved meal'} onBack={nav.back}>
       {draft && (restored || stored) && (
-        <Section>
-          <Box>
-            {restored && !stored ? 'Your unsaved meal from before.' : 'Changes not saved yet.'}{' '}
-            <button className="font-semibold underline underline-offset-4" onClick={() => setDraft(null)}>
-              Throw them away
-            </button>
-          </Box>
-        </Section>
+        <div className="surface flex items-center gap-3 py-1.5 pr-2 pl-[18px] text-[15px] leading-snug">
+          <span className="flex-1">{restored && !stored ? 'Your unsaved meal from before.' : 'Changes not saved yet.'}</span>
+          <Button kind="fill" className="!min-h-12" onClick={() => setDraft(null)}>
+            Throw them away
+          </Button>
+        </div>
       )}
       <Section>
         <TextField label="Name" placeholder={usual ? 'Oats with berries' : 'Salmon rice'} value={cur.name} onChange={(name) => change({ name })} />
       </Section>
       <Section label="What’s in it" right={cur.items.length ? `${cur.items.length} ${cur.items.length === 1 ? 'item' : 'items'}` : undefined}>
-        {!cur.items.length && <p className="text-[15px] leading-snug text-ink-soft">{laptop ? 'Search for each thing and type the grams. Packs you scanned on the phone are found too.' : 'Scan each pack as it goes in and type the grams. The camera is ready for the next one straight away. Loose things come from search.'}</p>}
+        {!cur.items.length && <p className="text-[15px] leading-snug text-soft">{laptop ? 'Search for each thing and type the grams. Packs you scanned on the phone are found too.' : 'Scan each pack as it goes in and type the grams. The camera is ready for the next one straight away. Loose things come from search.'}</p>}
         <div>
           {cur.items.map((it, k) => (
-            <button key={k} onClick={() => setEditing(k)} className="block min-h-12 w-full border-t border-rule py-2 text-left first:border-t-0 active:bg-fill">
-              <span className="block text-[16.5px] leading-snug">
+            <button key={k} onClick={() => setEditing(k)} className="block min-h-14 w-full border-t border-line py-2.5 text-left first:border-t-0 active:opacity-60">
+              <span className="block text-[16px] leading-snug font-bold">
                 {it.name || 'Item'}
                 <PrepTag prep={it.prep} />
               </span>
-              <span className={`block font-mono text-[13px] ${it.kcal === undefined && it.protein === undefined ? 'font-semibold text-ink' : 'text-ink-soft'}`}>
-                {it.grams !== undefined ? `${fmtNum(it.grams)} g · ` : ''}
+              <span className={`block text-[15px] ${it.kcal === undefined && it.protein === undefined ? 'font-semibold text-ink' : 'text-soft'}`}>
+                {it.grams !== undefined ? `${fmtNum(it.grams)} g, ` : ''}
                 {itemLine(it)}
               </span>
             </button>
           ))}
         </div>
         {(total.kcal !== undefined || total.protein !== undefined) && (
-          <p className="border-t-[1.5px] border-ink pt-2 font-mono text-[14.5px] font-medium">
+          <p className="border-t border-line pt-3 text-[16px] font-bold">
             {cur.pot ? 'Whole pot' : 'Together'}: {numbers(total)}
             {unfinished ? ' so far' : ''}
           </p>
         )}
         <div className={`grid gap-2 ${laptop ? 'grid-cols-2' : 'grid-cols-3'}`}>
           {!laptop && (
-            <Button kind="solid" onClick={() => setFlow({ start: 'scan' })}>
-              <ScanLine size={18} strokeWidth={1.8} aria-hidden /> Scan
+            <Button kind="fill" onClick={() => setFlow({ start: 'scan' })}>
+              <ScanLine size={18} strokeWidth={2} aria-hidden /> Scan
             </Button>
           )}
-          <Button kind={laptop ? 'solid' : 'outline'} onClick={() => setFlow({ start: 'search' })}>
+          <Button kind="fill" onClick={() => setFlow({ start: 'search' })}>
             Search
           </Button>
           <Button
-            kind="outline"
+            kind="fill"
             onClick={() => {
               change({ items: [...cur.items, { name: '' }] });
               setEditing(cur.items.length);
@@ -290,11 +288,11 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
           </Button>
         </div>
         {ai && (
-          <Button kind="outline" className="w-full" onClick={() => setDescribe(true)}>
-            <Sparkles size={18} strokeWidth={1.8} aria-hidden /> Describe it
+          <Button kind="fill" className="w-full" onClick={() => setDescribe(true)}>
+            <Sparkles size={18} strokeWidth={2} aria-hidden /> Describe it
           </Button>
         )}
-        {scaleTotal !== undefined && <p className="font-mono text-[13px] text-ink-soft">Kitchen scale last showed {fmtNum(scaleTotal)} g</p>}
+        {scaleTotal !== undefined && <p className="text-[15px] text-soft">Kitchen scale last showed {fmtNum(scaleTotal)} g</p>}
       </Section>
       {!usual && (
         <Section label="Who eats it">
@@ -308,11 +306,11 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
           />
           {cur.pot && (
             <>
-              <div className="flex gap-4">
+              <div className="flex gap-2">
                 <NumberField stack className="flex-1" label="Servings" unit="in the pot" decimal={false} value={cur.pot.servings} onChange={(servings) => change({ pot: { ...cur.pot, servings } })} />
                 <NumberField stack className="flex-1" label="Finished pot" unit="g, if weighed" decimal={false} value={cur.pot.potG} onChange={(potG) => change({ pot: { ...cur.pot, potG } })} />
               </div>
-              <p className="text-[14px] leading-snug text-ink-soft">
+              <p className="text-[15px] leading-snug text-soft">
                 The items are the whole pot. Each time, you log your portion: a share, servings, or the grams on your plate. {cur.pot.servings && total.kcal !== undefined ? `One serving is ${numbers(portionOf(total, 1 / cur.pot.servings))}.` : ''}
               </p>
             </>
@@ -323,7 +321,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
         <Section label="Change it">
           <div className="grid grid-cols-3 gap-2">
             <Button
-              kind="outline"
+              kind="fill"
               onClick={async () => {
                 const copy: SavedMeal = { ...saved, id: newId(), name: `${saved.name} (copy)`, uses: {}, lastUsed: undefined };
                 await saveMeal(copy);
@@ -333,11 +331,11 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
             >
               Duplicate
             </Button>
-            <Button kind="outline" onClick={() => setScale(true)}>
+            <Button kind="fill" onClick={() => setScale(true)}>
               Scale
             </Button>
             <Button
-              kind="outline"
+              kind="fill"
               onClick={async () => {
                 if (!(await ask({ title: `Delete ${saved.name}?`, text: 'Meals already logged keep their numbers.', action: 'Delete', danger: true }))) return;
                 await db.meals.delete(saved.id);
@@ -347,13 +345,13 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
               Delete
             </Button>
           </div>
-          <p className="text-[14px] text-ink-soft">To swap one ingredient, tap it.</p>
+          <p className="text-[15px] text-soft">To swap one ingredient, tap it.</p>
         </Section>
       )}
-      <div className="flex gap-2 pt-3">
+      <div className="flex gap-2">
         {usual && stored && (
           <Button
-            kind="outline"
+            kind="fill"
             className="flex-1"
             onClick={async () => {
               if (!(await ask({ title: `Delete ${stored.name}?`, text: 'Meals already logged keep their numbers.', action: 'Delete', danger: true }))) return;
@@ -366,7 +364,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
         )}
         <Button
           big
-          kind={!draft && stored ? 'outline' : 'primary'}
+          kind={!draft && stored ? 'fill' : 'primary'}
           className="flex-[2]"
           disabled={!items.length || (!draft && !!stored)}
           onClick={async () => {
@@ -458,16 +456,16 @@ function ItemSheet({ item, onChange, onRemove, onSwap, onClose }: { item: MealIt
     <Sheet title={item.name || 'Item'} onClose={onClose}>
       {fromFood ? (
         <>
-          <p className="-mt-2 text-[14px] text-ink-soft">
+          <p className="text-[15px] text-soft">
             {item.prep && <PrepTag prep={item.prep} />} {per100Line(item.per100 as Per100)}
           </p>
           <NumberField label="Amount" unit="g" decimal={false} autoFocus={item.grams === undefined} value={item.grams} onChange={(g) => onChange(g ? regram(item, g) : { ...item, grams: undefined, kcal: undefined, protein: undefined, carbs: undefined, fat: undefined })} />
-          <p className="font-mono text-[14px]">{item.grams ? numbers(item) : 'Type the grams.'}</p>
+          <p className="text-[15px]">{item.grams ? numbers(item) : 'Type the grams.'}</p>
         </>
       ) : (
         <>
           <TextField label="Name" placeholder="Kimchi" value={item.name} onChange={(name) => onChange({ ...item, name })} />
-          <div className="flex gap-4">
+          <div className="flex gap-2">
             <NumberField stack className="flex-1" label="Calories" decimal={false} unit="kcal" value={item.kcal} onChange={(kcal) => onChange({ ...item, kcal })} />
             <NumberField stack className="flex-1" label="Protein" unit="g" value={item.protein} onChange={(protein) => onChange({ ...item, protein })} />
           </div>
@@ -475,14 +473,14 @@ function ItemSheet({ item, onChange, onRemove, onSwap, onClose }: { item: MealIt
         </>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Button kind="outline" onClick={onSwap}>
+        <Button kind="fill" onClick={onSwap}>
           Swap
         </Button>
-        <Button kind="outline" onClick={onRemove}>
+        <Button kind="fill" onClick={onRemove}>
           Remove
         </Button>
       </div>
-      <Button kind="solid" className="w-full" onClick={onClose}>
+      <Button className="w-full" onClick={onClose}>
         Done
       </Button>
     </Sheet>
@@ -496,13 +494,13 @@ function ScaleSheet({ onScale, onClose }: { onScale: (k: number) => void; onClos
     <Sheet title="Scale it" onClose={onClose}>
       <div className="grid grid-cols-4 gap-2">
         {[0.5, 0.75, 1.5, 2].map((x) => (
-          <Button key={x} kind="outline" onClick={() => onScale(x)}>
+          <Button key={x} kind="fill" onClick={() => onScale(x)}>
             × {fmtNum(x, 2)}
           </Button>
         ))}
       </div>
       <NumberField label="Or by" unit="×" value={k} onChange={setK} />
-      <Button kind="solid" className="w-full" disabled={!k || k <= 0} onClick={() => k && onScale(k)}>
+      <Button className="w-full" disabled={!k || k <= 0} onClick={() => k && onScale(k)}>
         Scale
       </Button>
     </Sheet>

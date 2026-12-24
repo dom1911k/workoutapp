@@ -490,7 +490,36 @@ Plain words in the app, gym terms only behind a small "?":
 
 ### 10.6 Look
 
-**"Logbook"** (chosen on 16 December 2026 instead of the Japan Quest look, so the app has a look of its own; see `docs/mockups.html`): a printed training log. Black ink on off-white paper, white on near-black at night. Ruled lines and numbered sections instead of cards. Numbers, labels, tabs and buttons in IBM Plex Mono, text and titles in IBM Plex Sans. Square corners, no shadows, no decorative icons. One loud colour, signal orange, always as a fill with black text on it. Plates are drawn in the colours of my own plates: 15 kg yellow, 10 kg green, 5 kg red, 2.5 kg blue, 1.25 kg black (changeable in my gym). Orange marks only the one next thing on a screen; other confirmations are solid ink. Icon: a black barbell drawing on signal orange. Dark mode from the start, since I may train in the evening. Workout screen: very large numbers, high contrast, touch targets of at least 56 dp, 48 dp elsewhere. A short vibration confirms a logged set or meal. App text in English. Metric only, 24-hour clock, weeks start Monday.
+**"One thing now"** (chosen on 24 December 2026; it replaces "Logbook", the printed training log with square corners, ruled lines, typewriter letters and orange). The drawings are in `docs/redesign.html`, which also holds the exact sizes. If a drawing and this text disagree, the drawing wins.
+
+- **One big green card shows the one next thing.** Everything else is a white list or tile with hairlines on a calm, light green page. The workout is dark green from start to end, in light mode too.
+- **Apricot is only for the one next action on a screen**, plus progress inside a workout and planned food on a bar. Every other button is a filled shape or plain text. Red stays for deleting and for pain rules, yellow for the safety bars. Never red for food or weight, and never a meaning by colour alone.
+- **Lettering:** Manrope (500 to 800), built in. Normal case everywhere: no capitals, no typewriter letters, no numbers in boxes. Figures that change keep their width.
+- **Shapes:** big card 34 px corners, lists 30 px, buttons and chips fully round. No outlines around controls. One soft shadow, under the tab bar and the undo note.
+- **Sizes:** main button 60 px, Done in a workout 84 px, round buttons 48 px, in a workout 64 px. Text 15 to 17 px. Touch targets at least 56 dp in a workout, 48 dp elsewhere.
+- **Drawings:** one per kind of card (scale, breakfast bowl, dinner bowl, plate, rack, night), drawn for Rack. A usual meal that isn't oats gets the plate. Weight plates are drawn in the colours of my own: 15 kg yellow, 10 kg green, 5 kg red, 2.5 kg blue, 1.25 kg black (changeable in my gym).
+- **Motion:** a new card rises a little and fades in (320 ms). Nothing moves with "reduce motion".
+- **Tab bar:** Today, Train, **+**, Eat, Progress. **+** adds food, a workout, a weigh-in, or a hike or bike ride. Pages with a back arrow have no tab bar. On the laptop a menu on the left has the same entries, "Add" included.
+
+| Name | Light | Dark | For |
+|---|---|---|---|
+| bg | `#EFF3EE` | `#0D1713` | Page |
+| card | `#FFFFFF` | `#16241D` | Lists, tiles, tab bar |
+| fill | `#E0E8DF` | `#22352C` | Round buttons, tracks |
+| line | `#DDE5DC` | `#24372D` | Hairlines inside lists |
+| ink | `#14241D` | `#EEF4ED` | Text |
+| soft | `#4F5F58` | `#A5B6AC` | Second line of text |
+| hero | `#17392E` | `#1E4536` | The big card, workout screens |
+| on hero | `#F2F7F1` | `#F2F7F1` | Text on it |
+| hero soft | `#BACFC4` | `#C2D6CB` | Second line on it |
+| hero fill | `#28503F` | `#2C5A48` | Panels and buttons on it |
+| hero line | `#2F5A48` | `#356653` | Hairlines on it |
+| accent | `#FFB184` | `#FFB184` | The one loud button |
+| on accent | `#2B1206` | `#2B1206` | Text on it |
+
+**The workout screen.** "Done as planned" is fixed to the bottom, in the same place in every state. If it gets tight, only the part above it scrolls. "How many more could you have done?" is asked on the rest screen. It stays on the set screen in two cases: when my answer sets the next weight (finding the weight), and when there's no rest after that set. Skip, one more set and "Undo last set" are under More.
+
+The app icon stays as it was: a black barbell drawing on orange. A short vibration confirms a logged set or meal. App text in English. Metric only, 24-hour clock, weeks start Monday.
 
 ### 10.7 Home screen widget (settled 22 December 2026)
 
@@ -608,6 +637,8 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 **Stage 6: the four ideas above.** Leftovers (6.3), shopping list (6.3), other activities (5.8), home screen widget (10.7).
 
 **Stage 7: the laptop.** Rack as a website, with training and food logging, synced with the phone through my Google Drive (11.1). Asked for on 22 December 2026, still before the 4 weeks start.
+
+**Stage 8: one thing now.** The new look and a calmer Today, from `docs/REDESIGN_PROMPT.md`, asked for on 24 December 2026. In three steps, with a stop after each: A, the look and the workout screens (10.6). B, Today without a clock. C, the rest: the note, the widget, Progress, Settings, the laptop, the quick start. The 4 weeks without new features still start when I'm back in mid January.
 
 ## 14. Not in scope
 

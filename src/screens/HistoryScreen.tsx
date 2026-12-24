@@ -36,8 +36,8 @@ export function HistoryScreen({ nav }: { nav: Nav }) {
   const weeks = [...new Set([...sessions.map((x) => x.s.day), ...other.map((x) => x.day)].map((d) => weekStart(d)))].sort().reverse();
   return (
     <Screen title="History" onBack={nav.back}>
-      <div className="pt-3">
-        <Button kind="outline" className="w-full" onClick={() => nav.open('logPast')}>
+      <div>
+        <Button kind="fill" className="w-full" onClick={() => nav.open('logPast')}>
           Log a past session
         </Button>
       </div>
@@ -67,11 +67,11 @@ export function HistoryScreen({ nav }: { nav: Nav }) {
 
 function HistoryRow({ day, title, detail, onClick, plain }: { day: string; title: string; detail: string; onClick: () => void; plain?: boolean }) {
   return (
-    <button onClick={onClick} className="flex min-h-14 w-full items-baseline gap-3 border-t border-rule py-2 text-left first:border-t-0 active:bg-fill">
-      <span className="label w-[86px] shrink-0 text-[11px] text-ink-soft">{dayName(day)}</span>
+    <button onClick={onClick} className="flex min-h-14 w-full items-center gap-3 border-t border-line py-2 text-left first:border-t-0 active:opacity-60">
+      <span className="w-[86px] shrink-0 text-[15px] font-semibold text-soft">{dayName(day)}</span>
       <span className="min-w-0 flex-1">
-        <span className={`block text-[17px] ${plain ? 'italic' : 'font-medium'}`}>{title}</span>
-        <span className="block font-mono text-[13px] text-ink-soft">{detail}</span>
+        <span className={`block text-[17px] ${plain ? 'font-semibold text-soft' : 'font-bold'}`}>{title}</span>
+        <span className="block text-[15px] text-soft">{detail}</span>
       </span>
     </button>
   );
@@ -81,12 +81,12 @@ const SessionRowButton = ({ s, sets, onClick }: { s: SessionRow; sets: number; o
   <HistoryRow
     day={s.day}
     title={s.name}
-    detail={`${SIZE_NAME[s.size]} · ${sets} set${sets === 1 ? '' : 's'}${s.past ? ' · logged later' : ` · ${Math.max(1, Math.round(((s.endedAt ?? s.touchedAt) - s.startedAt) / 60000))} min`}${s.lighterWeek ? ' · lighter week' : ''}`}
+    detail={`${SIZE_NAME[s.size]}, ${sets} set${sets === 1 ? '' : 's'}${s.past ? ', logged later' : `, ${Math.max(1, Math.round(((s.endedAt ?? s.touchedAt) - s.startedAt) / 60000))} min`}${s.lighterWeek ? ', lighter week' : ''}`}
     onClick={onClick}
   />
 );
 
-const ActivityRow = ({ a, onClick }: { a: Activity; onClick: () => void }) => <HistoryRow plain day={a.day} title={a.name} detail={`${lengthText(a.mins)} · ${a.felt}`} onClick={onClick} />;
+const ActivityRow = ({ a, onClick }: { a: Activity; onClick: () => void }) => <HistoryRow plain day={a.day} title={a.name} detail={`${lengthText(a.mins)}, ${a.felt}`} onClick={onClick} />;
 
 /** One past session: correct a set, delete a set, or delete the session (§5.7). */
 export function SessionScreen({ nav, id }: { nav: Nav; id: string }) {
@@ -102,7 +102,7 @@ export function SessionScreen({ nav, id }: { nav: Nav; id: string }) {
   const { s, sets, bands } = data;
   const bandName = (b?: string) => bands.find((x) => x.id === b)?.name;
   return (
-    <Screen title={s.name} meta={`${dayName(s.day)} · ${SIZE_NAME[s.size]}${s.past ? ' · logged later' : ''}`} onBack={nav.back}>
+    <Screen title={s.name} meta={`${dayName(s.day)}, ${SIZE_NAME[s.size]}${s.past ? ', logged later' : ''}`} onBack={nav.back}>
       {s.items.map((item) => {
         const mine = sets.filter((r) => r.itemKey === item.key);
         if (!mine.length) return null;
@@ -110,25 +110,25 @@ export function SessionScreen({ nav, id }: { nav: Nav; id: string }) {
           <Section key={item.key} label={item.name} right={setsLine(item, mine, bandName)}>
             <div>
               {mine.map((r, n) => (
-                <button key={r.id} onClick={() => setEdit(r)} className="flex min-h-12 w-full items-center gap-3 border-t border-rule text-left first:border-t-0 active:bg-fill">
-                  <span className="label w-20 shrink-0 text-[11px] text-ink-soft">
+                <button key={r.id} onClick={() => setEdit(r)} className="flex min-h-14 w-full items-center gap-3 border-t border-line text-left first:border-t-0 active:opacity-60">
+                  <span className="w-20 shrink-0 text-[15px] font-semibold text-soft">
                     {n + 1} {KIND[r.kind]}
                   </span>
-                  <span className="flex-1 font-mono text-[16px]">
+                  <span className="flex-1 text-[16px]">
                     {setsLine(item, [{ ...r, kind: 'work' }], bandName)}
-                    {r.reserve !== undefined && <span className="text-ink-soft"> · {r.reserve === 5 ? '5+' : r.reserve} left</span>}
+                    {r.reserve !== undefined && <span className="text-soft">, {r.reserve === 5 ? '5+' : r.reserve} left</span>}
                   </span>
-                  <span className="label text-[11px] text-ink-soft">Edit</span>
+                  <span className="text-[15px] font-semibold text-soft">Edit</span>
                 </button>
               ))}
             </div>
           </Section>
         );
       })}
-      <div className="pt-4">
+      <div>
         <Button
-          kind="outline"
-          className="w-full !border-danger !text-danger"
+          kind="fill"
+          className="w-full !text-danger"
           onClick={async () => {
             if (await ask({ title: `Delete ${s.name}?`, text: 'The session and its sets are deleted. Progress is worked out again without it.', action: 'Delete', danger: true })) {
               await discardSession(s);
@@ -156,7 +156,7 @@ function EditSetSheet({ row, weighted, onClose }: { row: SetRow; weighted: boole
       <ReserveChips value={reserve} onChange={setReserve} />
       <div className="flex gap-2">
         <Button
-          kind="outline"
+          kind="fill"
           className="flex-1"
           onClick={async () => {
             await db.sets.delete(row.id);
@@ -167,7 +167,6 @@ function EditSetSheet({ row, weighted, onClose }: { row: SetRow; weighted: boole
           Delete set
         </Button>
         <Button
-          kind="solid"
           className="flex-1"
           disabled={!reps || (weighted && !weight)}
           onClick={async () => {
@@ -200,13 +199,13 @@ export function LogPastScreen({ nav }: { nav: Nav }) {
   };
   return (
     <Screen title="Log a past session" subtitle="For a session you did without the app. It counts like any other." onBack={nav.back}>
-      <Section n="01" label="Day">
+      <Section label="Day">
         <DateField value={day} max={today} onChange={setDay} />
       </Section>
-      <Section n="02" label="Session">
-        <div className="border-[1.5px] border-ink">
-          {[...p.sessions.map((x) => ({ id: x.id as string | null, name: x.name })), { id: null, name: 'Free session' }].map((x, i) => (
-            <button key={x.name} role="radio" aria-checked={t === x.id} onClick={() => setT(x.id)} className={`flex min-h-12 w-full items-center px-3 text-left text-[16px] ${i ? 'border-t border-rule' : ''} ${t === x.id ? 'bg-ink text-bg' : 'active:bg-fill'}`}>
+      <Section label="Session">
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Session">
+          {[...p.sessions.map((x) => ({ id: x.id as string | null, name: x.name })), { id: null, name: 'Free session' }].map((x) => (
+            <button key={x.name} role="radio" aria-checked={t === x.id} onClick={() => setT(x.id)} className={`min-h-13 rounded-[28px] px-3 text-[16px] leading-tight font-bold ${x.id === null ? 'col-span-2' : ''} ${t === x.id ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}>
               {x.name}
             </button>
           ))}
@@ -219,7 +218,7 @@ export function LogPastScreen({ nav }: { nav: Nav }) {
           />
         )}
       </Section>
-      <div className="pt-3">
+      <div>
         <Button big className="w-full" onClick={() => void go()}>
           Log the sets
         </Button>

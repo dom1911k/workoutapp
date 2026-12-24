@@ -50,7 +50,7 @@ describe('the home screen widget through the day (§10.7)', () => {
     const o = { logged: ['breakfast', 'lunch', 'snack'], weighedToday: true };
     expect(said(o, '17:29')).toBe('Dinner [Add]');
     expect(said(o, '17:30')).toBe('Upper B [Start]');
-    expect(at(o, '17:30')?.label).toBe('Next · 18:30');
+    expect(at(o, '17:30')?.label).toBe('Next, 18:30');
     expect(said(o, '20:29')).toBe('Upper B [Start]');
     expect(said(o, '20:30')).toBe('Dinner [Add]');
     expect(said({ ...o, logged: [...o.logged, 'dinner'] }, '20:30')).toBe('Upper B [Start]');

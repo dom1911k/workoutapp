@@ -37,24 +37,24 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
   const save = (p: Partial<typeof s>) => saveSettings({ ...s, ...p });
   return (
     <Screen title="Training" onBack={nav.back}>
-      <Section n="01" label="Programme">
-        <Seg options={PROGRAMMES.map((p) => ({ value: p.id, label: p.name.replace(': ', ' · ') }))} value={s.programmeId} onChange={(programmeId) => void save({ programmeId })} />
-        <p className="text-[14px] text-ink-soft">{PROGRAMMES.find((p) => p.id === s.programmeId)!.sessions.map((x) => x.name).join(', ')}, in a queue. Switching keeps all your history.</p>
+      <Section label="Programme">
+        <Seg options={PROGRAMMES.map((p) => ({ value: p.id, label: p.name }))} value={s.programmeId} onChange={(programmeId) => void save({ programmeId })} />
+        <p className="text-[15px] text-soft">{PROGRAMMES.find((p) => p.id === s.programmeId)!.sessions.map((x) => x.name).join(', ')}, in a queue. Switching keeps all your history.</p>
       </Section>
-      <Section n="02" label="Preferred days" right="a soft plan">
+      <Section label="Preferred days" right="a soft plan">
         <Toggles options={WEEKDAYS_SHORT.map((label, value) => ({ value, label: label.slice(0, 2) }))} value={s.days} onChange={(days) => void save({ days: [...days].sort() })} />
         <TimeField label="Around" value={s.time} onChange={(time) => void save({ time })} />
       </Section>
-      <Section n="03" label="Usual length">
+      <Section label="Usual length">
         <Seg options={(['full', 'short', 'minimum'] as Size[]).map((v) => ({ value: v, label: `${SIZE_MINUTES[v][0]}–${SIZE_MINUTES[v][1]}` }))} value={s.size} onChange={(size) => void save({ size })} />
       </Section>
-      <Section n="04" label="Phase" right={st.label}>
+      <Section label="Phase" right={st.label}>
         <p className="text-[15px] leading-snug">The phase sets how the main lifts progress, the targets and how much you track.</p>
-        <Button kind="outline" className="w-full" onClick={() => nav.open('phase')}>
+        <Button kind="fill" className="w-full" onClick={() => nav.open('phase')}>
           Phase and plan
         </Button>
         {st.lighterWeek ? (
-          <Button kind="outline" className="w-full" onClick={() => void save({ lighterWeekFrom: undefined, lighterWeekCountFrom: today })}>
+          <Button kind="fill" className="w-full" onClick={() => void save({ lighterWeekFrom: undefined, lighterWeekCountFrom: today })}>
             End the lighter week
           </Button>
         ) : (
@@ -65,17 +65,17 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
           )
         )}
       </Section>
-      <Section n="05" label="What hurts">
-        {!inj.length && !stops.length && <p className="text-[15px] text-ink-soft">Nothing noted.</p>}
+      <Section label="What hurts">
+        {!inj.length && !stops.length && <p className="text-[15px] text-soft">Nothing noted.</p>}
         <div>
           {inj.map((i) => (
             <KV key={i.id} k={i.now ? 'Hurts now' : 'Old injury'}>
-              <span className="flex items-baseline gap-2">
+              <span className="flex items-center gap-2">
                 <span className="flex-1">
                   {area(i.area)}
-                  {i.trigger && <span className="text-ink-soft">, {i.trigger}</span>}
+                  {i.trigger && <span className="text-soft">, {i.trigger}</span>}
                 </span>
-                <button className="label min-h-12 px-2 text-[11px] underline" onClick={() => void db.injuries.put({ ...i, cleared: today } as never).then(() => toast('Noted as fine again.'))}>
+                <button className="-mr-1 min-h-12 shrink-0 rounded-full bg-fill px-4 text-[15px] font-bold active:brightness-95" onClick={() => void db.injuries.put({ ...i, cleared: today } as never).then(() => toast('Noted as fine again.'))}>
                   Fine now
                 </button>
               </span>
@@ -83,21 +83,21 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
           ))}
           {stops.map((p) => (
             <KV key={p.exerciseId} k="Stopped">
-              <span className="flex items-baseline gap-2">
+              <span className="flex items-center gap-2">
                 <span className="flex-1">
                   {p.name}, after pain on {dayName(p.day)}
                 </span>
-                <button className="label min-h-12 px-2 text-[11px] underline" onClick={() => void clearPainStop(p.exerciseId)}>
+                <button className="-mr-1 min-h-12 shrink-0 rounded-full bg-fill px-4 text-[15px] font-bold active:brightness-95" onClick={() => void clearPainStop(p.exerciseId)}>
                   Try again
                 </button>
               </span>
             </KV>
           ))}
         </div>
-        <Button kind="outline" className="w-full" onClick={() => setHurts(true)}>
+        <Button kind="fill" className="w-full" onClick={() => setHurts(true)}>
           Something hurts
         </Button>
-        <p className="text-[13.5px] text-ink-soft">The app never diagnoses. If something keeps coming back, a doctor or physio is the right person.</p>
+        <p className="text-[15px] text-soft">The app never diagnoses. If something keeps coming back, a doctor or physio is the right person.</p>
       </Section>
       {hurts && <HurtsSheet onClose={() => setHurts(false)} />}
     </Screen>
@@ -137,7 +137,7 @@ export function MeScreen({ nav }: { nav: Nav }) {
           value={p.activity}
           onChange={(activity) => change({ ...p, activity })}
         />
-        <p className="text-[14px] text-ink-soft">Active outside training. Your weight comes from the weigh-ins.</p>
+        <p className="text-[15px] text-soft">Active outside training. Your weight comes from the weigh-ins.</p>
       </Section>
     </Screen>
   );

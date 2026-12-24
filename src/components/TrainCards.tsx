@@ -13,17 +13,19 @@ const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-d
 
 /**
  * §5.7: a workout still open. Within 3 hours: back to it. Left open longer: Finish it or Discard,
- * asked once, without blame.
+ * asked once, without blame. `bare` on the big card, whose title already says which one.
  */
-export function ActiveCard({ nav, o }: { nav: Nav; o: Overview }) {
+export function ActiveCard({ nav, o, bare }: { nav: Nav; o: Overview; bare?: boolean }) {
   const s = o.active!;
   if (!o.stale)
     return (
-      <div className="space-y-2">
-        <p className="text-[18px] leading-snug">
-          <b className="font-semibold">{s.name}</b> is open, started at {time(s.startedAt)}.
-        </p>
-        <Button big className="w-full" onClick={() => nav.open('workout', { id: s.id })}>
+      <div className="space-y-3">
+        {!bare && (
+          <p className="text-[17px] leading-snug">
+            <b>{s.name}</b> is open, started at {time(s.startedAt)}.
+          </p>
+        )}
+        <Button className="w-full" onClick={() => nav.open('workout', { id: s.id })}>
           Back to your workout
         </Button>
       </div>
@@ -33,13 +35,12 @@ export function ActiveCard({ nav, o }: { nav: Nav; o: Overview }) {
 
 function StaleCard({ nav, s }: { nav: Nav; s: SessionRow }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <p className="text-[17px] leading-snug">
-        <b className="font-semibold">{s.name}</b> from {s.day === dayKey() ? 'today' : s.day} was left open. The last set was at {time(s.touchedAt)}.
+        <b>{s.name}</b> from {s.day === dayKey() ? 'today' : s.day} was left open. The last set was at {time(s.touchedAt)}.
       </p>
       <div className="flex gap-2">
         <Button
-          kind="solid"
           className="flex-1"
           onClick={async () => {
             const done = await finishSession(s);
@@ -49,7 +50,7 @@ function StaleCard({ nav, s }: { nav: Nav; s: SessionRow }) {
           Finish it
         </Button>
         <Button
-          kind="outline"
+          kind="fill"
           className="flex-1"
           onClick={async () => {
             if (await ask({ title: 'Discard this workout?', text: 'Its sets are deleted. This can’t be undone.', action: 'Discard', danger: true })) {
@@ -72,12 +73,12 @@ export function OfferCards({ o }: { o: Overview }) {
       {o.reentryOffer && (
         <Box className="space-y-2.5">
           <p>
-            Last session with real weights was {o.reentryOffer.days} days ago. Re-entry for {o.reentryOffer.weeks} week{o.reentryOffer.weeks > 1 ? 's' : ''} brings you back gently: lighter, more
+            Your last workout with real weights was {o.reentryOffer.days} days ago. Re-entry for {o.reentryOffer.weeks} week{o.reentryOffer.weeks > 1 ? 's' : ''} brings you back gently: lighter, more
             reps, plenty in reserve.
           </p>
           <div className="flex gap-2">
             <Button
-              kind="solid"
+              kind="fill"
               className="flex-1"
               onClick={async () => {
                 await insertPhase('reentry', o.reentryOffer!.weeks, o.today);
@@ -86,7 +87,7 @@ export function OfferCards({ o }: { o: Overview }) {
             >
               Start Re-entry
             </Button>
-            <Button kind="outline" className="flex-1" onClick={() => setMeta('reentryOfferDismissed', o.done.filter((d) => !d.lightOnly).pop()?.day ?? o.today)}>
+            <Button kind="fill" className="flex-1" onClick={() => setMeta('reentryOfferDismissed', o.done.filter((d) => !d.lightOnly).pop()?.day ?? o.today)}>
               No, carry on
             </Button>
           </div>
@@ -97,7 +98,7 @@ export function OfferCards({ o }: { o: Overview }) {
           <p>Six steady weeks, or a few heavy sessions that felt hard. A lighter week (half the sets, about 10% less weight) lets the body catch up.</p>
           <div className="flex gap-2">
             <Button
-              kind="solid"
+              kind="fill"
               className="flex-1"
               onClick={async () => {
                 await saveSettings({ ...o.settings, lighterWeekFrom: o.today });
@@ -106,7 +107,7 @@ export function OfferCards({ o }: { o: Overview }) {
             >
               Lighter week
             </Button>
-            <Button kind="outline" className="flex-1" onClick={() => setMeta('lighterWeekDismissed', o.today)}>
+            <Button kind="fill" className="flex-1" onClick={() => setMeta('lighterWeekDismissed', o.today)}>
               Not now
             </Button>
           </div>

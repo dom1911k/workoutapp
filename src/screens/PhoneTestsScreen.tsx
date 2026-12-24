@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Copy, TriangleAlert } from 'lucide-react';
 import type { Nav } from '../App';
-import { Box, Button, Num, Screen, Section } from '../components/ui';
+import { Box, Button, Screen, Section } from '../components/ui';
 import { toast } from '../components/Toast';
 import { NAMES, readLabel, wordsOf, type LabelReading, type Nutrient } from '../engine/label';
 import { PHONE_TEST_TIMER_S, REST_EXTEND_S } from '../engine/tuning';
@@ -25,21 +25,21 @@ const secs = (ms: number) => `${(Math.abs(ms) / 1000).toFixed(1)} s`;
 function Mark({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
     <li className="flex items-start gap-2 text-[15px] leading-snug">
-      {ok ? <Check size={18} strokeWidth={2.2} className="mt-0.5 shrink-0 text-ink" aria-label="good" /> : <TriangleAlert size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-warn" aria-label="look" />}
+      {ok ? <Check size={18} strokeWidth={2.2} className="mt-0.5 shrink-0 text-ink" aria-label="good" /> : <TriangleAlert size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-ink" aria-label="look" />}
       <span>{children}</span>
     </li>
   );
 }
 
-function TestCard({ n, title, children }: { n: string; title: string; children: ReactNode }) {
+function TestCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Section n={n} label={title}>
+    <Section label={title}>
       {children}
     </Section>
   );
 }
 
-const ONLY_PHONE = <p className="text-[14px] text-ink-soft">Only works on the phone, not in this browser preview.</p>;
+const ONLY_PHONE = <p className="text-[15px] text-soft">Only works on the phone, not in this browser preview.</p>;
 
 // ---- 1. Rest timer ----
 
@@ -94,8 +94,8 @@ function TimerTest({ report }: { report: (s: string) => void }) {
   };
 
   return (
-    <TestCard n="01" title="Rest timer, screen off">
-      <ol className="list-decimal space-y-1 pl-5 text-[16px] leading-relaxed marker:font-mono marker:text-ink-soft">
+    <TestCard title="Rest timer, screen off">
+      <ol className="list-decimal space-y-1 pl-5 text-[16px] leading-relaxed marker:text-soft">
         <li>Play some music.</li>
         <li>Tap Start, then lock the phone and put it down.</li>
         <li>After 3 minutes it should vibrate and chime, and the music should only dip, not stop.</li>
@@ -106,38 +106,38 @@ function TimerTest({ report }: { report: (s: string) => void }) {
         <Box>
           <p>Rack shows the rest timer as a notification, so you see it on the lock screen and can add 30 s or skip from there.</p>
           <div className="mt-3 flex gap-2">
-            <Button kind="solid" className="flex-1" onClick={() => void start(true)}>
+            <Button className="!min-h-13 flex-1" onClick={() => void start(true)}>
               Allow and start
             </Button>
-            <Button kind="outline" className="flex-1" onClick={() => void start(false)}>
+            <Button kind="fill" className="flex-1" onClick={() => void start(false)}>
               Start without
             </Button>
           </div>
         </Box>
       )}
       {t?.running ? (
-        <div className="border-y-2 border-ink py-4 text-center">
-          <Num className="block text-[88px] leading-none font-medium tracking-[-0.05em]">{mmss(t.endAt - now)}</Num>
-          <p className="mt-2 text-[15px] text-ink-soft">Lock the phone now and put it down.</p>
+        <div className="py-2 text-center">
+          <p className="text-[88px] leading-none font-bold tracking-[-0.06em]">{mmss(t.endAt - now)}</p>
+          <p className="mt-2 text-[15px] text-soft">Lock the phone now and put it down.</p>
           <div className="mt-3 flex gap-2">
-            <Button big kind="outline" className="flex-1 normal-case" onClick={() => void Rack.extendTimer({ seconds: REST_EXTEND_S }).then(setT)}>
+            <Button kind="fill" className="flex-1" onClick={() => void Rack.extendTimer({ seconds: REST_EXTEND_S }).then(setT)}>
               +{REST_EXTEND_S} s
             </Button>
-            <Button big kind="outline" className="flex-1" onClick={() => void Rack.skipTimer().then(setT)}>
+            <Button kind="fill" className="flex-1" onClick={() => void Rack.skipTimer().then(setT)}>
               Skip
             </Button>
           </div>
         </div>
       ) : (
         !asking && (
-          <Button big kind="solid" className="w-full" disabled={!isNative && !demo} onClick={() => void tapStart()}>
+          <Button kind="fill" className="w-full" disabled={!isNative && !demo} onClick={() => void tapStart()}>
             Start 3-minute timer
           </Button>
         )
       )}
       {verdict && !t?.running && (
         <div>
-          <p className="label mb-2 text-ink-soft">Last time it rang{demo ? ' · example' : ''}</p>
+          <p className="label mb-2">Last time it rang{demo ? ', example' : ''}</p>
           <ul className="space-y-1">
             {verdict.lines.map(([ok, text]) => (
               <Mark key={text} ok={ok}>
@@ -177,7 +177,7 @@ function ScanTest({ report }: { report: (s: string) => void }) {
   };
 
   return (
-    <TestCard n="02" title="Barcode scanner">
+    <TestCard title="Barcode scanner">
       <p className="text-[16px] leading-relaxed">Scan any pack in the kitchen. The camera should open straight away, without asking for permission.</p>
       {!isNative && !demo && ONLY_PHONE}
       {ready === false && (
@@ -188,13 +188,13 @@ function ScanTest({ report }: { report: (s: string) => void }) {
           </Button>
         </Box>
       )}
-      <Button big kind="solid" className="w-full" disabled={!isNative && !demo} onClick={() => void scan()}>
+      <Button kind="fill" className="w-full" disabled={!isNative && !demo} onClick={() => void scan()}>
         Scan a barcode
       </Button>
       {res?.value && (
         <ul className="space-y-1">
           <Mark ok>
-            Read <b className="font-mono font-semibold">{res.value}</b> ({res.format?.replace('_', '-')})
+            Read <b>{res.value}</b> ({res.format?.replace('_', '-')})
           </Mark>
           <Mark ok={(res.ms ?? 0) < 6000}>{secs(res.ms ?? 0)} from tap to result, including aiming</Mark>
         </ul>
@@ -240,27 +240,27 @@ function LabelTest({ report }: { report: (s: string) => void }) {
   };
 
   return (
-    <TestCard n="03" title="Read a nutrition label">
+    <TestCard title="Read a nutrition label">
       <p className="text-[16px] leading-relaxed">
         Photograph the nutrition table on a German pack: hold the phone straight and let the table fill most of the photo. Then check
         the numbers below against the pack.
       </p>
       {!isNative && !demo && ONLY_PHONE}
-      <Button big kind="solid" className="w-full" disabled={!isNative && !demo} onClick={() => void shoot()}>
+      <Button kind="fill" className="w-full" disabled={!isNative && !demo} onClick={() => void shoot()}>
         Photograph a label
       </Button>
       {err && <p className="text-[15px] text-ink">{err}. Try again with more light.</p>}
       {reading && (
         <div>
-          <p className="label mb-2 text-ink-soft">
-            Per 100 g{reading.column === 'first column' ? ' · first column, no heading found' : ''}
-            {demo ? ' · example' : ''}
+          <p className="label mb-2">
+            Per 100 g{reading.column === 'first column' ? ', first column, no heading found' : ''}
+            {demo ? ', example' : ''}
           </p>
-          <dl className="grid grid-cols-2 gap-x-5 border-t-2 border-ink text-[15px]">
+          <dl className="grid grid-cols-2 gap-x-5 text-[15px]">
             {ORDER.map((k) => (
-              <div key={k} className={`flex justify-between border-b border-rule py-1.5 ${k === 'kcal' || k === 'protein' ? 'font-semibold' : ''}`}>
+              <div key={k} className={`flex justify-between border-b border-line py-1.5 ${k === 'kcal' || k === 'protein' ? 'font-semibold' : ''}`}>
                 <dt>{NAMES[k]}</dt>
-                <dd className="font-mono">{reading.values[k] === undefined ? '–' : `${reading.values[k]}${k === 'kcal' ? '' : ' g'}`}</dd>
+                <dd className="">{reading.values[k] === undefined ? '–' : `${reading.values[k]}${k === 'kcal' ? '' : ' g'}`}</dd>
               </div>
             ))}
           </dl>
@@ -278,7 +278,7 @@ function LabelTest({ report }: { report: (s: string) => void }) {
               <Button kind="quiet" className="-ml-4" onClick={() => setShowRaw((x) => !x)}>
                 {showRaw ? 'Hide' : 'Show'} what the phone read
               </Button>
-              {showRaw && <pre className="max-h-64 overflow-auto bg-fill p-3 font-mono text-[12px] leading-snug whitespace-pre-wrap">{lines.map((l) => l.text).join('\n')}</pre>}
+              {showRaw && <pre className="max-h-64 overflow-auto rounded-[24px] bg-fill p-4 text-[14px] leading-snug whitespace-pre-wrap">{lines.map((l) => l.text).join('\n')}</pre>}
             </>
           )}
         </div>
@@ -335,8 +335,8 @@ export function PhoneTestsScreen({ nav }: { nav: Nav }) {
       <LabelTest report={report('label')} />
       <StorageCard report={report('storage')} />
       <Section>
-        <Button kind="outline" className="w-full" onClick={() => void copy()}>
-          <Copy size={18} strokeWidth={1.8} /> Copy all results
+        <Button kind="fill" className="w-full" onClick={() => void copy()}>
+          <Copy size={18} strokeWidth={2} /> Copy all results
         </Button>
       </Section>
     </Screen>

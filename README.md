@@ -4,8 +4,8 @@ A personal Android app for training in a home gym, eating enough at regular time
 both by phase (getting back into it, cutting, maintaining, building). One person, one Pixel. It
 works offline. If you switch it on, a laptop shares the data through your own Google Drive.
 
-The full description is in [`docs/SPEC.md`](docs/SPEC.md). The mock-ups are in
-[`docs/mockups.html`](docs/mockups.html) (download it and open it in a browser). How the weekly
+The full description is in [`docs/SPEC.md`](docs/SPEC.md). The drawings of the look are in
+[`docs/redesign.html`](docs/redesign.html) (download it and open it in a browser). How the weekly
 review steers 8 made-up people over 16 weeks: [`docs/simulation.md`](docs/simulation.md). Ideas for
 later: [`docs/IDEAS.md`](docs/IDEAS.md).
 
@@ -19,7 +19,8 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 4 | AI helper (plus “Ask in the Claude app”) | done |
 | 5 | Look back | done |
 | 6 | Leftovers, shopping list, other activities, home screen widget | done |
-| 7 | The laptop: Rack as a website, synced through Google Drive | this build |
+| 7 | The laptop: Rack as a website, synced through Google Drive | done |
+| 8 | One thing now: a new look and a calmer Today ([`docs/REDESIGN_PROMPT.md`](docs/REDESIGN_PROMPT.md)) | step A done, B and C to come |
 
 ## Install on the phone
 

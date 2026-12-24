@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Check, ClipboardCopy, Minus, Plus, X } from 'lucide-react';
+import { ClipboardCopy, Minus, Plus, X } from 'lucide-react';
 import type { Nav } from '../App';
 import { Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
-import { Button, Empty, Screen, Section, Skeleton } from '../components/ui';
+import { Button, Empty, List, Screen, Section, Skeleton, Tick } from '../components/ui';
 import { addOwn, dropOwn, freshPlan, lastDay, listText, needText, tick, tickOwn, touched, type ShoppingPlan } from '../engine/shopping';
 import { SHOPPING } from '../engine/tuning';
 import { copyText } from '../lib/claudeApp';
@@ -26,7 +26,7 @@ function forWhat(d: Data): string {
   const { plan } = d;
   const usual = d.usuals.filter((u) => !plan.off.includes(u.id) && d.times.get(u.id)).map((u) => `${u.name} ${d.times.get(u.id)} ×`);
   const cook = d.meals.filter((m) => plan.cook[m.id]).map((m) => `${m.name}${plan.cook[m.id] > 1 ? ` ${plan.cook[m.id]} ×` : ''}`);
-  return [...usual, ...cook, ...d.planned.map((e) => `${e.name} (${onDay(e.day)})`)].join(' · ');
+  return [...usual, ...cook, ...d.planned.map((e) => `${e.name} (${onDay(e.day)})`)].join(', ');
 }
 
 /** §6.3 what to buy for the week: from my usual meals, dishes I pick, and planned meals. */
@@ -49,7 +49,7 @@ export function ShoppingScreen({ nav }: { nav: Nav }) {
     <Screen title="Shopping list" meta={`${dayName(plan.from)} to ${dayName(lastDay(plan))}`} onBack={nav.back}>
       <Section label="For">
         <p className="text-[16px] leading-snug">{what || 'Nothing picked yet.'}</p>
-        <Button kind={list.length ? 'outline' : 'primary'} className="w-full" onClick={() => setChoose(true)}>
+        <Button kind={list.length ? 'fill' : 'primary'} className="w-full" onClick={() => setChoose(true)}>
           {list.length ? 'Change' : 'Pick meals'}
         </Button>
       </Section>
@@ -57,12 +57,12 @@ export function ShoppingScreen({ nav }: { nav: Nav }) {
         <Section label="To buy" right={open ? `${open} of ${all} left` : 'all ticked'}>
           <ul>
             {list.map((x) => (
-              <li key={x.key} className="border-t border-rule first:border-t-0">
+              <li key={x.key} className="border-t border-line first:border-t-0">
                 <Line name={x.name} detail={needText(x)} got={x.got} onTick={() => change(tick(plan, x))} />
               </li>
             ))}
             {own.map((o) => (
-              <li key={o.id} className="flex border-t border-rule first:border-t-0">
+              <li key={o.id} className="flex border-t border-line first:border-t-0">
                 <Line name={o.name} got={o.got} onTick={() => change(tickOwn(plan, o.id))} />
                 <button
                   aria-label={`Take out ${o.name}`}
@@ -70,18 +70,18 @@ export function ShoppingScreen({ nav }: { nav: Nav }) {
                     change(dropOwn(plan, o.id));
                     toast(`${o.name} taken out.`, { undo: () => saveShopping(plan) });
                   }}
-                  className="flex w-12 shrink-0 items-center justify-center text-ink-soft active:bg-fill"
+                  className="-mr-3 flex h-13 w-12 shrink-0 items-center justify-center self-center rounded-full text-soft active:bg-fill"
                 >
-                  <X size={18} strokeWidth={1.8} />
+                  <X size={18} strokeWidth={2} />
                 </button>
               </li>
             ))}
           </ul>
           <OwnField name={name} onChange={setName} onAdd={add} />
-          {list.length > 0 && <p className="text-[14px] leading-snug text-ink-soft">Rack doesn’t know what’s in your cupboard: tick what you already have.</p>}
+          {list.length > 0 && <p className="text-[15px] leading-snug text-soft">Rack doesn’t know what’s in your cupboard: tick what you already have.</p>}
           {open > 0 && (
-            <Button kind="outline" className="w-full" onClick={async () => toast((await copyText(listText(list, own), 'Shopping list')) ? 'Copied: paste it into a message.' : 'Copying didn’t work.')}>
-              <ClipboardCopy size={18} strokeWidth={1.8} /> Copy what’s left
+            <Button kind="fill" className="w-full" onClick={async () => toast((await copyText(listText(list, own), 'Shopping list')) ? 'Copied: paste it into a message.' : 'Copying didn’t work.')}>
+              <ClipboardCopy size={18} strokeWidth={2} /> Copy what’s left
             </Button>
           )}
           {touched(plan) && (
@@ -118,14 +118,12 @@ function Line({ name, detail, got, onTick }: { name: string; detail?: string; go
         lightTap();
         onTick();
       }}
-      className="flex min-h-13 w-full min-w-0 flex-1 items-center gap-3 py-2 text-left active:bg-fill"
+      className="flex min-h-13 w-full min-w-0 flex-1 items-center gap-3 py-2 text-left active:opacity-60"
     >
-      <span className={`flex h-7 w-7 shrink-0 items-center justify-center border-[1.5px] border-ink ${got ? 'bg-ink text-bg' : ''}`} aria-hidden>
-        {got && <Check size={18} strokeWidth={2.6} />}
-      </span>
-      <span className={`min-w-0 flex-1 ${got ? 'text-ink-soft line-through' : ''}`}>
-        <span className="block text-[17px] leading-snug">{name}</span>
-        {detail && <span className="block font-mono text-[13.5px] text-ink-soft">{detail}</span>}
+      <Tick on={got} />
+      <span className={`min-w-0 flex-1 ${got ? 'text-soft line-through' : ''}`}>
+        <span className={`block text-[17px] leading-snug ${got ? '' : 'font-bold'}`}>{name}</span>
+        {detail && <span className="block text-[15px] text-soft">{detail}</span>}
       </span>
     </button>
   );
@@ -144,7 +142,7 @@ function OwnField({ name, onChange, onAdd }: { name: string; onChange: (s: strin
       <div className="min-w-0 flex-1">
         <TextField label="Something else" placeholder="Coffee, kitchen roll …" value={name} onChange={onChange} />
       </div>
-      <Button kind="outline" disabled={!name.trim()}>
+      <Button kind="fill" disabled={!name.trim()}>
         Add
       </Button>
     </form>
@@ -164,48 +162,50 @@ function ChooseSheet({ d, onChange, onClose }: { d: Data; onChange: (p: Shopping
       </div>
       {usuals.length > 0 && (
         <div>
-          <div className="label pb-1">Usual meals</div>
+          <div className="label pb-2">Usual meals</div>
+          <List>
           {usuals.map((u) => {
             const on = !plan.off.includes(u.id);
             return (
-              <button key={u.id} role="checkbox" aria-checked={on} onClick={() => onChange({ ...plan, off: on ? [...plan.off, u.id] : plan.off.filter((x) => x !== u.id) })} className="flex min-h-13 w-full items-center gap-3 border-t border-rule py-2 text-left active:bg-fill">
-                <span className={`flex h-7 w-7 shrink-0 items-center justify-center border-[1.5px] border-ink ${on ? 'bg-ink text-bg' : ''}`} aria-hidden>
-                  {on && <Check size={18} strokeWidth={2.6} />}
-                </span>
+              <button key={u.id} role="checkbox" aria-checked={on} onClick={() => onChange({ ...plan, off: on ? [...plan.off, u.id] : plan.off.filter((x) => x !== u.id) })} className="flex min-h-14 w-full items-center gap-3 py-2 text-left active:opacity-60">
+                <Tick on={on} />
                 <span className="min-w-0 flex-1 text-[17px] leading-snug">{u.name}</span>
-                <span className="font-mono text-[14px] text-ink-soft">{d.times.get(u.id)} ×</span>
+                <span className="text-[15px] text-soft">{d.times.get(u.id)} ×</span>
               </button>
             );
           })}
+          </List>
         </div>
       )}
       <div>
-        <div className="label pb-1">Dishes to make</div>
-        {!d.meals.length && <p className="text-[15px] text-ink-soft">No saved meals yet. Build them under My meals.</p>}
+        <div className="label pb-2">Dishes to make</div>
+        {!d.meals.length && <p className="text-[15px] text-soft">No saved meals yet. Build them under My meals.</p>}
+        {d.meals.length > 0 && <List>
         {d.meals.map((m) => {
           const n = plan.cook[m.id] ?? 0;
           return (
-            <div key={m.id} className="flex items-center gap-1 border-t border-rule">
+            <div key={m.id} className="flex min-h-16 items-center gap-1.5">
               <span className="min-w-0 flex-1 py-2 text-[17px] leading-snug">
-                {m.name}
-                {m.pot && <span className="block font-mono text-[13px] text-ink-soft">whole pot{m.pot.servings ? ` for ${m.pot.servings}` : ''}</span>}
+                <b>{m.name}</b>
+                {m.pot && <span className="block text-[15px] text-soft">whole pot{m.pot.servings ? ` for ${m.pot.servings}` : ''}</span>}
                 {/* Planned under Eat: it's on the list already, so + would be a second pot. */}
-                {d.planned.some((e) => e.mealId === m.id) && <span className="block font-mono text-[13px] text-ink-soft">planned {d.planned.filter((e) => e.mealId === m.id).map((e) => onDay(e.day)).join(', ')}, on the list</span>}
+                {d.planned.some((e) => e.mealId === m.id) && <span className="block text-[15px] text-soft">planned {d.planned.filter((e) => e.mealId === m.id).map((e) => onDay(e.day)).join(', ')}, on the list</span>}
               </span>
-              <button aria-label={`${m.name}, one less`} disabled={!n} onClick={() => cook(m.id, n - 1)} className="flex h-13 w-12 items-center justify-center active:bg-fill disabled:opacity-25">
+              <button aria-label={`${m.name}, one less`} disabled={!n} onClick={() => cook(m.id, n - 1)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-fill active:brightness-95 disabled:opacity-35">
                 <Minus size={20} strokeWidth={2} />
               </button>
-              <span className={`w-6 text-center font-mono text-[18px] ${n ? 'font-semibold' : 'text-ink-soft'}`}>{n}</span>
-              <button aria-label={`${m.name}, one more`} onClick={() => cook(m.id, n + 1)} className="flex h-13 w-12 items-center justify-center active:bg-fill">
+              <span className={`w-6 text-center text-[18px] ${n ? 'font-bold' : 'text-soft'}`}>{n}</span>
+              <button aria-label={`${m.name}, one more`} onClick={() => cook(m.id, n + 1)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-fill active:brightness-95">
                 <Plus size={20} strokeWidth={2} />
               </button>
             </div>
           );
         })}
+        </List>}
       </div>
-      {!d.planned.length && <p className="text-[14px] leading-snug text-ink-soft">Dishes you plan under Eat, with the arrow to the next days, get on the list by themselves.</p>}
-      {other.length > 0 && <p className="text-[14px] leading-snug text-ink-soft">Planned and on the list too: {other.map((e) => `${e.name} (${onDay(e.day)})`).join(', ')}.</p>}
-      <Button kind="solid" className="w-full" onClick={onClose}>
+      {!d.planned.length && <p className="text-[15px] leading-snug text-soft">Dishes you plan under Eat, with the arrow to the next days, get on the list by themselves.</p>}
+      {other.length > 0 && <p className="text-[15px] leading-snug text-soft">Planned and on the list too: {other.map((e) => `${e.name} (${onDay(e.day)})`).join(', ')}.</p>}
+      <Button className="w-full" onClick={onClose}>
         Show the list
       </Button>
     </Sheet>
