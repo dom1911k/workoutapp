@@ -11,10 +11,13 @@ need: never send that).
 ## 1. Switch the website on (GitHub)
 
 1. Open https://github.com/dom1911k/workoutapp/settings/pages
-2. Under **Build and deployment → Source**, choose **GitHub Actions**. There's nothing to save.
+2. Under **Build and deployment → Source**, choose **GitHub Actions**, even if it already seems to be
+   chosen. Then **reload the page**: it has to still say GitHub Actions.
 3. Open https://github.com/dom1911k/workoutapp/actions/workflows/website.yml → **Run workflow** →
    **Run workflow**. After 2 minutes https://dom1911k.github.io/workoutapp/ shows "Rack" and "Almost
-   there".
+   there". If the run ends with a red cross ("Ensure GitHub Pages has been enabled"), the choice in
+   step 2 wasn't kept. Then choose **Deploy from a branch** there, pick the only branch, **Save**,
+   switch the source to **GitHub Actions**, and run it again.
 4. **Open that address on the work laptop now.** If it's blocked there, stop: the rest wouldn't help.
 
 ## 2. Create the access (Google)
