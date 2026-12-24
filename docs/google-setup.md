@@ -16,7 +16,7 @@ need: never send that).
 3. Open https://github.com/dom1911k/workoutapp/actions/workflows/website.yml → **Run workflow** →
    **Run workflow**. After 2 minutes https://dom1911k.github.io/workoutapp/ shows "Rack" and "Almost
    there". If the run ends with a red cross ("Ensure GitHub Pages has been enabled"), the choice in
-   step 2 wasn't kept. Then choose **Deploy from a branch** there, pick the only branch, **Save**,
+   step 2 wasn't kept. Then choose **Deploy from a branch** there, pick `claude/quirky-sagan-2911kf`, **Save**,
    switch the source to **GitHub Actions**, and run it again.
 4. **Open that address on the work laptop now.** If it's blocked there, stop: the rest wouldn't help.
 
