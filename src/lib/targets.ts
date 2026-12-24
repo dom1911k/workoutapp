@@ -98,11 +98,11 @@ export const changes = async (n = 20) => ((await db.changes.orderBy('at').revers
 
 /**
  * After a change that moves the targets (mode, protein, height, how active): today takes it
- * now if nothing is logged yet, otherwise tomorrow morning (§2).
+ * now if nothing is logged yet, otherwise tomorrow morning (§2). A meal planned for today isn't.
  */
 export async function retarget(): Promise<'now' | 'tomorrow'> {
   const today = dayKey();
-  const logged = await db.foodLog.where('day').equals(today).count();
+  const logged = await db.foodLog.where('day').equals(today).filter((e) => !(e as { planned?: boolean }).planned).count();
   if (logged) return 'tomorrow';
   const row = (await db.days.get(today)) as DayRow | undefined;
   if (row?.targets) await db.days.put({ ...row, targets: undefined });

@@ -62,9 +62,12 @@ export async function steer(today = dayKey()): Promise<Steer> {
   return { today, phases, pauses, now, label, training: trainingPhaseOf(now), lighterWeek };
 }
 
+/** A meal that's only planned (§6.2) isn't something I logged. */
+const notPlanned = (e: unknown) => !(e as { planned?: boolean }).planned;
+
 /** Did anything of today already depend on the old phase (food logged, a workout)? */
 export async function usedToday(today = dayKey()) {
-  const food = await db.foodLog.where('day').equals(today).count();
+  const food = await db.foodLog.where('day').equals(today).filter(notPlanned).count();
   const sessions = await db.sessions.where('day').equals(today).count();
   return food + sessions > 0;
 }
@@ -279,7 +282,7 @@ export const backHome = (p: Pause | undefined, today = dayKey()) => backHomeDue(
 /** The last day with any entry: food, a weigh-in or a workout. */
 export async function lastEntryDay(before = dayKey()): Promise<string | undefined> {
   const days = await Promise.all([
-    db.foodLog.where('day').below(before).last(),
+    db.foodLog.where('day').below(before).reverse().filter(notPlanned).first(),
     db.weighIns.where('day').below(before).last(),
     db.sessions.where('day').below(before).last(),
   ]);

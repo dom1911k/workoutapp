@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SavedMeal } from '../engine/food';
 import { db } from './db';
-import { combineEntries, confirmPlanned, copyEntries, deleteEntry, entriesOn, logFromPot, logSaved, saveEntry, savedMeals, saveMeal, undoLog } from './food';
+import { combineEntries, confirmPlanned, copyEntries, deleteEntry, entriesOn, logFromPot, logSaved, removeEntry, saveEdited, saveEntry, savedMeals, saveMeal, undoLog } from './food';
 import { finishPot, openPots, potsFor, reopenPot, setLeft, tidyPots } from './pots';
 
 const SUN = '2026-12-20';
@@ -76,6 +76,35 @@ describe('leftovers in the diary (§6.3)', () => {
     expect((await openPots())[0].left).toBeCloseTo(0.2);
     await confirmPlanned(e);
     expect((await openPots())[0].left).toBeCloseTo(0.2);
+  });
+
+  it('planned for Monday: not left over until it’s cooked, but its rest can be planned for Tuesday', async () => {
+    const e = await logSaved(await meal(), 'dinner', MON, { share: 0.4, keep: 'rest', planned: true });
+    const open = await openPots(SUN);
+    expect(open[0].toCook).toBe(true);
+    expect(potsFor(open, MON)).toHaveLength(0);
+    expect(potsFor(open, TUE)[0].left).toBeCloseTo(0.6);
+    // Monday went by without "Ate it": it was never cooked, as far as Rack knows.
+    expect(await openPots(TUE)).toEqual([]);
+    await confirmPlanned(e);
+    expect((await openPots(TUE))[0]).toMatchObject({ pot: { cooked: MON } });
+    expect((await openPots(TUE))[0].toCook).toBeUndefined();
+  });
+
+  it('a planned dish takes its pot along to another day, and out of the plan; Undo brings both back', async () => {
+    const e = await logSaved(await meal(), 'dinner', MON, { share: 0.4, keep: 'rest', planned: true });
+    await saveEdited({ ...e, day: TUE });
+    expect((await openPots(SUN))[0].pot.cooked).toBe(TUE);
+    const back = await removeEntry((await entriesOn(TUE))[0]);
+    expect([await db.pots.count(), await db.foodLog.count()]).toEqual([0, 0]);
+    await back();
+    expect((await openPots(SUN))[0].left).toBeCloseTo(0.6);
+  });
+
+  it('a portion that was eaten and is deleted by hand leaves the pot, as before', async () => {
+    const e = await logSaved(await meal(), 'dinner', SUN, { share: 0.4, keep: 'rest' });
+    await removeEntry(e);
+    expect((await openPots(SUN))[0].left).toBeCloseTo(1);
   });
 
   it('“Same as yesterday” comes out of the pot while there’s enough, then only copies the numbers', async () => {

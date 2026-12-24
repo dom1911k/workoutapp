@@ -567,6 +567,8 @@ export const LEFTOVER = { offerDays: 3, emptyBelow: 0.03, restUpTo: 1.5 } as con
 
 /** §6.3 the shopping list covers this many days from tomorrow; 7 unless I pick another. My choice. */
 export const SHOPPING = { days: [3, 5, 7], usual: 7 } as const;
+/** §6.2 meals can be planned this many days ahead: as far as the longest shopping list goes. My choice. */
+export const PLAN_DAYS = 7;
 
 /** §5.8 names offered for the first activity; after that my own come first. Lengths up to 24 h. */
 export const ACTIVITY_NAMES = ['Hike', 'Walk', 'Bike', 'Swim', 'Run'] as const;

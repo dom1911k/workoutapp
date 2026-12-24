@@ -151,7 +151,7 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
     const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries, time) : undefined;
     const missingY = hour < WEIGH_IN_UNTIL_HOUR ? askAboutYesterday(y.anchors, y.entries) : [];
     const weighed = w.all.find((x) => x.day === today);
-    const lastFood = f.entries.filter((e) => e.kind === 'food').pop()?.at;
+    const lastFood = f.entries.filter((e) => e.kind === 'food' && !e.planned).pop()?.at;
     const planMins = o.settings.time ? mins(o.settings.time) : undefined;
     const beforeTraining = o.plan.training && !o.trainedToday && planMins !== undefined && mins(time) >= planMins - 180;
     const snack = beforeTraining && (lastFood === undefined ? hour >= 12 : now - lastFood > SNACK_BEFORE_TRAINING_H * 3_600_000);

@@ -44,8 +44,8 @@ export interface WidgetInput {
   usuals: UsualMeal[];
   /** Meals already logged or skipped today. */
   logged: string[];
-  /** Planned for today and not eaten yet: meal id → name. */
-  planned: Record<string, string>;
+  /** Planned for a day's meal and not eaten yet, by name (§6.2). */
+  planned: (day: string, meal: string) => string | undefined;
   /** Leftovers: the pot to offer on a day, if any (§6.3). */
   leftover: (day: string) => string | undefined;
   weighedToday: boolean;
@@ -90,7 +90,7 @@ function itemsOn(o: WidgetInput, day: string, today: boolean): WidgetItem[] {
     const sorted = [...o.anchors].sort((a, b) => mins(a.time) - mins(b.time));
     for (const a of sorted) {
       if (today && o.logged.includes(a.id)) continue;
-      const planned = today ? o.planned[a.id] : undefined;
+      const planned = o.planned(day, a.id);
       const usual = usualFor(o.usuals, a.id, day);
       const left = a.main && a !== sorted[0] ? o.leftover(day) : undefined;
       out.push(

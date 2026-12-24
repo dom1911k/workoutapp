@@ -20,4 +20,5 @@ Made by `npm run taps` (also part of `npm run screens`) with made-up data in the
 | A note on what worked | – | 4 | – | Train → My best times → Add a note → Save | plus typing |
 | The rest of yesterday’s pot | – | 1 | – | Ate the rest |  |
 | Shopping list from the usual meals | – | 2 | – | Eat → Shopping list |  |
+| Tomorrow’s dinner planned | – | 4 | – | Eat → › → + Dinner → Korean beef | a dish cooked as a pot: 1 more |
 | Another swim like last time | – | 3 | – | Train → Other activity → Save | the last one is filled in |

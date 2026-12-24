@@ -49,6 +49,12 @@ describe('how long it’s offered', () => {
     expect(offered(pot(), '2026-12-23')).toBe(true);
     expect(offered(pot(), '2026-12-24')).toBe(false);
   });
+  it('only planned: for the days after, not for the day it’s cooked', () => {
+    expect(offered(pot(), '2026-12-20', true)).toBe(false);
+    expect(offered(pot(), '2026-12-21', true)).toBe(true);
+    expect(cookedWhen('2026-12-20', '2026-12-18', true)).toBe('to cook on Sunday');
+    expect(cookedWhen('2026-12-20', '2026-12-20', true)).toBe('to cook today');
+  });
   it('not for a day before it was cooked', () => expect(offered(pot(), '2026-12-19')).toBe(false));
   it('says when, in words', () => {
     expect(cookedWhen('2026-12-20', '2026-12-20')).toBe('cooked today');

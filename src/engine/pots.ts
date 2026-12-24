@@ -64,15 +64,16 @@ export function firstOffer(left: number, usual?: number): { share: number; rest:
 const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00Z`) - Date.parse(`${a}T12:00Z`)) / 86_400_000);
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
 
-/** Fresh enough to be offered at the next meal. */
-export const offered = (pot: CookedPot, day: string) => {
+/** Fresh enough to be offered at the next meal. One that's only planned: on the days after it's cooked. */
+export const offered = (pot: CookedPot, day: string, toCook = false) => {
   const d = days(pot.cooked, day);
-  return d >= 0 && d <= LEFTOVER.offerDays;
+  return d >= (toCook ? 1 : 0) && d <= LEFTOVER.offerDays;
 };
 
-/** "cooked today", "cooked on Sunday", "cooked 9 days ago". */
-export function cookedWhen(cooked: string, day: string): string {
+/** "cooked today", "cooked on Sunday", "cooked 9 days ago"; only planned: "to cook on Friday". */
+export function cookedWhen(cooked: string, day: string, toCook = false): string {
   const d = days(cooked, day);
+  if (toCook) return d === 0 ? 'to cook today' : `to cook on ${WEEKDAY.format(new Date(`${cooked}T12:00Z`))}`;
   if (d <= 0) return 'cooked today';
   if (d === 1) return 'cooked yesterday';
   return d < 7 ? `cooked on ${WEEKDAY.format(new Date(`${cooked}T12:00Z`))}` : `cooked ${d} days ago`;

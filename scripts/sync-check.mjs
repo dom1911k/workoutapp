@@ -279,6 +279,25 @@ try {
   await lap.keyboard.press('Escape');
   await lap.keyboard.press('Escape');
 
+  // Tomorrow's dinner planned on the laptop, and a line of my own: the phone has them for the shop.
+  await click(lap, 'Next day');
+  await click(lap, /^Plan Dinner/);
+  await click(lap, /^Tofu stir-fry/);
+  await click(lap, 'All the rest', 'radio');
+  await click(lap, /^Your usual|^Plan \d/);
+  await lap.getByText('planned', { exact: true }).waitFor();
+  await click(lap, /^Shopping list/);
+  await lap.getByPlaceholder(/^Coffee/).fill('Kitchen roll');
+  await lap.keyboard.press('Enter');
+  await lap.getByRole('checkbox', { name: 'Kitchen roll' }).waitFor();
+  await click(phone, /^Eat$/);
+  await click(phone, /^Shopping list/);
+  await until('Phone: tomorrow’s dinner from the laptop is on the shopping list, and my own line', async () => (await phone.getByText(/Tofu stir-fry.*\(/).count()) && (await phone.getByRole('checkbox', { name: 'Kitchen roll' }).count()) && (await same('pots')), { nudged: [phone] });
+  await click(phone, 'Kitchen roll', 'checkbox');
+  await until('Laptop: ticked on the phone is ticked here', () => lap.getByRole('checkbox', { name: 'Kitchen roll', checked: true }).count(), { nudged: [lap] });
+  await shot(phone, 'shopping');
+  await click(lap, 'Back');
+
   // A workout started on the laptop.
   await click(lap, 'Train');
   await click(lap, /^Start /);
@@ -360,7 +379,8 @@ try {
   await until('Laptop: back to the sign-in page', () => lap.getByRole('button', { name: 'Sign in with Google' }).count());
   const left = await lap.evaluate(async () => ({ db: (await indexedDB.databases()).map((d) => d.name), keys: [...Object.keys(localStorage), ...Object.keys(sessionStorage)] }));
   check('Laptop: nothing of mine is left in the browser', (await table(lap, 'foodLog')).length === 0 && !left.keys.some((k) => /google/.test(k)), JSON.stringify(left));
-  check('Phone: still has everything', (await table(phone, 'foodLog')).length === before + 2);
+  // The two meals and the dinner planned for tomorrow.
+  check('Phone: still has everything', (await table(phone, 'foodLog')).length === before + 3);
   await click(lap, 'Sign in with Google');
   await until('Laptop: signing in brings it all back, the open workout included', async () => (await lap.getByText('Finish here').count()) && (await same('sets')) && (await same('foodLog')), { nudged: [phone] });
 

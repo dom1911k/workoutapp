@@ -5,9 +5,12 @@ import { dayPicture, type DayPicture, type Targets } from '../engine/targets';
 import { dayKey } from '../lib/day';
 import { db } from '../lib/db';
 import { fmtNum } from '../lib/num';
-import { bodyNow, ensureDayTargets, type DayRow } from '../lib/targets';
+import { bodyNow, ensureDayTargets, targetsFor, type DayRow } from '../lib/targets';
 
-/** The day's targets, live. Today gets its copy taken the first time it's looked at (§11). */
+/**
+ * The day's targets, live. Today gets its copy taken the first time it's looked at (§11). A day
+ * ahead shows what its phase would give it now; nothing is saved, since that may still change.
+ */
 export function useDayTargets(day: string): { t?: Targets; missing: string[] } | undefined {
   useEffect(() => {
     if (day === dayKey()) void ensureDayTargets(day);
@@ -15,6 +18,7 @@ export function useDayTargets(day: string): { t?: Targets; missing: string[] } |
   return useLiveQuery(async () => {
     const row = (await db.days.get(day)) as DayRow | undefined;
     if (row?.targets) return { t: row.targets, missing: [] };
+    if (day > dayKey()) return { t: await targetsFor(day), missing: [] };
     return { missing: (await bodyNow()).missing };
   }, [day]);
 }
@@ -49,7 +53,14 @@ export function leftSentence(p: DayPicture, t: Targets): string {
  * §6.1, §6.5 the top of the Eat screen: eaten against the band, the next meal's target and
  * what's left. Only calories and protein up front; carbs and fat one tap away.
  */
-export function DayTargets({ t, anchors, entries, isToday }: { t: Targets; anchors: Anchor[]; entries: Entry[]; isToday: boolean }) {
+export function DayTargets({ t, anchors, entries, isToday, ahead }: {
+  t: Targets;
+  anchors: Anchor[];
+  entries: Entry[];
+  isToday: boolean;
+  /** §6.2 a day I'm planning: how the plan adds up, nothing is eaten yet. */
+  ahead?: boolean;
+}) {
   const [more, setMore] = useState(false);
   const p = dayPicture(t, anchors, entries, isToday ? hhmm() : '23:59');
   const food = entries.filter((e) => e.kind === 'food' && !e.planned);
@@ -59,13 +70,27 @@ export function DayTargets({ t, anchors, entries, isToday }: { t: Targets; ancho
   const max = Math.max(t.high, p.eaten.kcal + p.planned.kcal) * 1.04;
   const pc = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
   const next = isToday ? p.ahead[0] : undefined;
+  const shown = ahead ? p.planned : p.eaten;
+  const sentence = ahead
+    ? p.over !== undefined
+      ? `The plan is around ${fmtNum(p.over)} over the target.`
+      : p.onTarget
+        ? 'The plan is on target.'
+        : `Not planned yet: about ${kcalText(p.left.kcal)} and ${p.left.protein} g protein.`
+    : isToday
+      ? leftSentence(p, t)
+      : p.onTarget
+        ? 'On target.'
+        : p.over !== undefined
+          ? `Around ${fmtNum(p.over)} over.`
+          : `${fmtNum(Math.max(0, t.kcal - Math.round(p.eaten.kcal)))} kcal under the target.`;
   // §2 Light tracking: meals eaten and protein only, no calories shown. Off: weigh-ins only.
   if (t.tracking === 'off') return <p className="border-b border-rule py-3 text-[15px] leading-snug text-ink-soft">Tracking is off in this phase: weigh-ins only. Logging food is still fine.</p>;
   if (t.tracking === 'light')
     return (
       <div className="space-y-1 border-b border-rule py-3">
         <span className="font-mono text-[15px] font-medium">
-          {Math.round(p.eaten.protein)} <span className="text-ink-soft">of {t.protein} g protein</span>
+          {Math.round(shown.protein)} <span className="text-ink-soft">of {t.protein} g protein</span>
         </span>
         <p className="text-[15px] leading-snug text-ink-soft">Light tracking: meals and protein only.</p>
       </div>
@@ -74,10 +99,10 @@ export function DayTargets({ t, anchors, entries, isToday }: { t: Targets; ancho
     <div className="space-y-2 border-b border-rule py-3">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-mono text-[15px] font-medium">
-          {fmtNum(Math.round(p.eaten.kcal))} <span className="text-ink-soft">of {fmtNum(t.kcal)} kcal</span>
+          {fmtNum(Math.round(shown.kcal))} <span className="text-ink-soft">of {fmtNum(t.kcal)} kcal</span>
         </span>
         <span className="font-mono text-[15px] font-medium">
-          {Math.round(p.eaten.protein)} <span className="text-ink-soft">of {t.protein} g protein</span>
+          {Math.round(shown.protein)} <span className="text-ink-soft">of {t.protein} g protein</span>
         </span>
       </div>
       {/* Eaten (ink), planned (hatched), and the band as two ticks. The words below say the same. */}
@@ -88,10 +113,12 @@ export function DayTargets({ t, anchors, entries, isToday }: { t: Targets; ancho
         <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: pc(t.high) }} />
       </div>
       {next && !p.comesInLow && <p className="text-[16px] leading-snug">{mealTargetText(next)}</p>}
-      <p className="text-[16px] leading-snug">{isToday ? leftSentence(p, t) : p.onTarget ? 'On target.' : p.over !== undefined ? `Around ${fmtNum(p.over)} over.` : `${fmtNum(Math.max(0, t.kcal - Math.round(p.eaten.kcal)))} kcal under the target.`}</p>
-      <button onClick={() => setMore(!more)} aria-expanded={more} className="label min-h-12 text-[11px] text-ink-soft active:bg-fill">
-        {more ? 'Less' : 'Carbs and fat'}
-      </button>
+      <p className="text-[16px] leading-snug">{sentence}</p>
+      {!ahead && (
+        <button onClick={() => setMore(!more)} aria-expanded={more} className="label min-h-12 text-[11px] text-ink-soft active:bg-fill">
+          {more ? 'Less' : 'Carbs and fat'}
+        </button>
+      )}
       {more && (
         <p className="font-mono text-[13.5px] leading-relaxed text-ink-soft">
           Carbs {Math.round(carbs)} g of about {t.carbs} g · fat {Math.round(fat)} g, at least {t.fat} g

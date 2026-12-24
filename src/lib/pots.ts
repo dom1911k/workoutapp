@@ -14,28 +14,34 @@ export interface OpenPot {
   usual?: number;
   /** The one tap: the rest, or my usual portion. */
   offer: { share: number; rest: boolean };
+  /** Planned, not cooked yet (§6.2): only there to plan its leftovers. */
+  toCook?: boolean;
 }
 
 const entriesSince = async (day: string) => (await db.foodLog.where('day').aboveOrEqual(day).toArray()) as unknown as Entry[];
 
-/** Every pot with something left, the oldest first: that one should be eaten first. */
-export async function openPots(): Promise<OpenPot[]> {
+/**
+ * Every pot with something left, the oldest first: that one should be eaten first. A dish that's
+ * only planned isn't in the fridge yet, and if its day passed without "Ate it", it never was.
+ */
+export async function openPots(today = dayKey()): Promise<OpenPot[]> {
   const pots = ((await db.pots.orderBy('cooked').toArray()) as unknown as CookedPot[]).filter((p) => !p.done);
   if (!pots.length) return [];
   const entries = await entriesSince(pots[0].cooked);
   const out: OpenPot[] = [];
   for (const pot of pots) {
     const left = leftOf(pot, entries);
-    if (!left) continue;
+    const toCook = !!entries.find((e) => e.id === pot.startedBy)?.planned;
+    if (!left || (toCook && pot.cooked < today)) continue;
     const meal = pot.mealId ? ((await db.meals.get(pot.mealId)) as unknown as SavedMeal | undefined) : undefined;
     const usual = meal?.pot?.usualShare;
-    out.push({ pot, left, usual, offer: firstOffer(left, usual) });
+    out.push({ pot, left, usual, offer: firstOffer(left, usual), ...(toCook ? { toCook } : {}) });
   }
   return out;
 }
 
 /** The ones to offer at a meal on this day. */
-export const potsFor = (open: OpenPot[], day: string) => open.filter((o) => offered(o.pot, day));
+export const potsFor = (open: OpenPot[], day: string) => open.filter((o) => offered(o.pot, day, o.toCook));
 
 /** The first portion of a freshly cooked pot was logged and something is kept. */
 export async function startPot(m: { id: string; name: string; items: MealItem[]; pot?: SavedMeal['pot'] }, day: string, share: number, keep: Keep): Promise<CookedPot | undefined> {
@@ -47,12 +53,20 @@ export async function startPot(m: { id: string; name: string; items: MealItem[];
 
 export const setStartedBy = (id: string, entryId: string) => db.pots.update(id, { startedBy: entryId });
 
-/** Undo of a first portion: the pot it started goes with it. */
-export async function dropPotStartedBy(e: Entry) {
-  for (const p of e.pots ?? []) {
-    const pot = (await db.pots.get(p.id)) as unknown as CookedPot | undefined;
-    if (pot?.startedBy === e.id) await db.pots.delete(pot.id);
-  }
+/** The pots an entry was the first portion of. */
+const startedPots = async (e: Entry) => ((await db.pots.bulkGet((e.pots ?? []).map((p) => p.id))) as unknown as (CookedPot | undefined)[]).filter((p): p is CookedPot => p?.startedBy === e.id);
+
+/** Undo of a first portion: the pot it started goes with it. Returns them, to put them back. */
+export async function dropPotStartedBy(e: Entry): Promise<CookedPot[]> {
+  const pots = await startedPots(e);
+  await db.pots.bulkDelete(pots.map((p) => p.id));
+  return pots;
+}
+export const putPots = (pots: CookedPot[]) => db.pots.bulkPut(pots as never[]);
+
+/** A planned dish was moved to another day: it's cooked on that day. */
+export async function movePots(e: Entry) {
+  for (const p of await startedPots(e)) if (p.cooked !== e.day) await db.pots.update(p.id, { cooked: e.day });
 }
 
 /** "It's gone": eaten by somebody else, or in the bin. */

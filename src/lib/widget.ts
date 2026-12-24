@@ -18,17 +18,15 @@ export async function widgetNow(now = Date.now()): Promise<WidgetDay[] | undefin
   const o = await trainOverview(now);
   if (!o) return undefined;
   const today = o.today;
-  const [st, food, open, entries, usuals] = await Promise.all([steer(today), import('./food'), openPots(), db.foodLog.where('day').equals(today).toArray() as unknown as Promise<Entry[]>, db.usualMeals.toArray() as unknown as Promise<UsualMeal[]>]);
+  const [st, food, open, entries, usuals] = await Promise.all([steer(today), import('./food'), openPots(), db.foodLog.where('day').aboveOrEqual(today).toArray() as unknown as Promise<Entry[]>, db.usualMeals.toArray() as unknown as Promise<UsualMeal[]>]);
   const anchors: Anchor[] = await food.anchors();
   const paused = st.now?.paused;
-  const planned: Record<string, string> = {};
-  for (const e of entries) if (e.planned) planned[e.meal] = planned[e.meal] ? `${planned[e.meal]}, ${e.name ?? 'food'}` : (e.name ?? 'food');
   return widgetPlan({
     today,
     anchors,
     usuals,
-    logged: [...new Set(entries.filter((e) => !e.planned).map((e) => e.meal))],
-    planned,
+    logged: [...new Set(entries.filter((e) => e.day === today && !e.planned).map((e) => e.meal))],
+    planned: (day, meal) => entries.filter((e) => e.planned && e.day === day && e.meal === meal).map((e) => e.name ?? 'food').join(', ') || undefined,
     leftover: (day) => potsFor(open, day)[0]?.pot.name,
     weighedToday: (await db.weighIns.where('day').equals(today).count()) > 0,
     tracking: st.now?.tracking ?? 'full',

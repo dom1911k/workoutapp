@@ -4,8 +4,8 @@ import { useLiveQuery } from '../lib/live';
 import { Camera, ScanLine, Search, Sparkles } from 'lucide-react';
 import { BETWEEN, dayStatus, mealNumbers, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
 import { forAmount, portionOf, regram } from '../engine/foods';
-import { PLAN_AHEAD_MIN, REALLY_KCAL, REALLY_PROTEIN_G } from '../engine/tuning';
-import { addEntry, anchors as getAnchors, confirmPlanned, copyEntries, deleteEntry, entriesOn, getFood, logFromPot, logSaved, logUsual, mark, saveEntry, saveMeal, savedMeals, undoLog, usualMeals } from '../lib/food';
+import { PLAN_AHEAD_MIN, PLAN_DAYS, REALLY_KCAL, REALLY_PROTEIN_G } from '../engine/tuning';
+import { addEntry, anchors as getAnchors, confirmPlanned, copyEntries, deleteEntry, entriesOn, getFood, logFromPot, logSaved, logUsual, mark, removeEntry, saveEdited, saveEntry, saveMeal, savedMeals, undoLog, usualMeals } from '../lib/food';
 import { copyLinks, openPots, potsFor, type OpenPot } from '../lib/pots';
 import { lightTap } from '../lib/haptics';
 import { addDays, dayKey } from '../lib/day';
@@ -64,12 +64,17 @@ const nowMins = () => {
   return d.getHours() * 60 + d.getMinutes();
 };
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
+const weekday = (day: string) => WEEKDAY.format(new Date(`${day}T12:00`));
+const SHORT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric' });
+const LONG = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+/** "today", "tomorrow", "Friday": the day of a plan, inside a sentence. */
+const planDay = (day: string) => (day === dayKey() ? 'today' : day === addDays(dayKey(), 1) ? 'tomorrow' : weekday(day));
 
 /**
  * §6.2 the + sheet: the meal is picked from the time of day and one tap changes it. Scan and
  * search first, then my meals (sorted by what I usually eat at this meal, with "same as
  * yesterday"), a rough guess in one tap, or plain numbers. A meal later today is planned
- * (confirmed with one tap after eating), unless I say it's eaten.
+ * (confirmed with one tap after eating), unless I say it's eaten; one on a later day always is.
  */
 export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
   day: string;
@@ -89,17 +94,17 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
   const [n, setN] = useState<{ name: string; kcal?: number; protein?: number }>({ name: '' });
   const same = useLiveQuery(async () => {
     const out: { label: string; entries: Entry[] }[] = [];
-    for (const [back, label] of [
-      [1, 'Same as yesterday'],
-      [7, `Same as last ${WEEKDAY.format(new Date(`${addDays(day, -7)}T12:00`))}`],
-    ] as const) {
-      const es = (await entriesOn(addDays(day, -back))).filter((e) => e.meal === meal && e.kind === 'food' && !e.planned);
+    const last = [addDays(day, -7), `Same as last ${weekday(day)}`];
+    for (const [from, label] of day > dayKey() ? [[dayKey(), 'Same as today'], [addDays(dayKey(), -1), 'Same as yesterday'], last] : [[addDays(day, -1), 'Same as yesterday'], last]) {
+      const es = (await entriesOn(from)).filter((e) => e.meal === meal && e.kind === 'food' && !e.planned);
       if (es.length && !out.some((o) => o.entries.map((e) => e.name).join() === es.map((e) => e.name).join())) out.push({ label, entries: es });
     }
     return out;
   }, [day, meal]);
   if (!f) return null;
-  const usual = usualFor(f.usuals, meal, day);
+  const ahead = day > dayKey();
+  // On a day ahead the usual meal comes by itself: there's nothing to plan.
+  const usual = ahead ? undefined : usualFor(f.usuals, meal, day);
   const saved = sortSaved(f.saved, meal);
   // §6.3 leftovers: the pots cooked in the last days, to finish first.
   const left = potsFor(f.pots, day);
@@ -108,7 +113,8 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
   const isMain = anchor?.main;
   const logged = f.entries.some((e) => e.meal === meal && e.kind === 'food' && !e.planned);
   const later = day === dayKey() && !!anchor && mins(anchor.time) - nowMins() > PLAN_AHEAD_MIN;
-  const plan = planned ?? later;
+  const plan = ahead || (planned ?? later);
+  const word = ahead ? `planned for ${planDay(day)}` : plan ? 'planned' : 'logged';
   const name = mealName(f.anchors, meal);
   const camera = (isNative || demo) && !laptop && !plan;
   const done = (text: string, undo?: () => void) => {
@@ -119,7 +125,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
   const logMeal = async (m: SavedMeal) => {
     if (m.pot) return setPotFor({ m, open: left.filter((o) => o.pot.mealId === m.id) });
     const e = await logSaved(m, meal, day, { planned: plan });
-    done(`${m.name} ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
+    done(`${m.name} ${word}.`, () => void deleteEntry(e.id));
   };
 
   const photo = async () => {
@@ -166,10 +172,11 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
       <PotSheet
         {...potFor}
         day={day}
+        plan={plan}
         onClose={() => setPotFor(null)}
         onLog={async ({ share, from, keep }: PotChoice) => {
           const e = from ? await logFromPot(from, share, meal, day, plan) : await logSaved(potFor.m!, meal, day, { share, keep, planned: plan });
-          done(`${e.name} ${plan ? 'planned' : 'logged'}.`, () => void undoLog(e));
+          done(`${e.name} ${word}.`, () => void undoLog(e));
         }}
       />
     );
@@ -179,7 +186,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
       <div className="-mx-[18px] overflow-x-auto px-[18px]">
         <Seg fit options={[...f.anchors.map((a) => ({ value: a.id, label: a.name })), { value: BETWEEN, label: 'Between' }]} value={meal} onChange={setMeal} />
       </div>
-      {day !== dayKey() && <p className="label text-ink-soft">For {day}</p>}
+      {day !== dayKey() && <p className="label text-ink-soft">{LONG.format(new Date(`${day}T12:00`))}</p>}
       {day === dayKey() && meal !== BETWEEN && (later || planned !== null) && (
         <Seg
           options={[
@@ -196,7 +203,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
             <span className="block text-[17px] font-medium">{usual.name}</span>
             <span className="font-mono text-[13px] text-ink-soft">your usual · {numbers(mealNumbers(usual.items))}</span>
           </span>
-          <Button kind="solid" onClick={async () => (await logUsual(usual, day, usual.items, plan), done(`${usual.name} ${plan ? 'planned' : 'logged'}.`))}>
+          <Button kind="solid" onClick={async () => (await logUsual(usual, day, usual.items, plan), done(`${usual.name} ${word}.`))}>
             {plan ? 'Plan it' : 'Ate it'}
           </Button>
         </div>
@@ -246,7 +253,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
               onClick={async () => {
                 const copies = await copyEntries(o.entries, day, meal);
                 if (plan) for (const c of copies) await saveEntry({ ...c, planned: true });
-                done(`${o.label.replace('Same as', 'Copied from')}.`, () => void Promise.all(copies.map((c) => deleteEntry(c.id))));
+                done(`${o.label.replace('Same as', 'Copied from')}${ahead ? `, ${word}` : ''}.`, () => void Promise.all(copies.map((c) => deleteEntry(c.id))));
               }}
               className="flex min-h-14 w-full items-center gap-3 border-b border-rule py-2 text-left active:bg-fill"
             >
@@ -279,7 +286,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
               const g = roughGuess(size, protein);
               const label = ROUGH_SIZES.find((x) => x.value === size)!.label;
               const e = await addEntry({ day, meal, kind: 'food', name: `${label} plate, ${protein} protein`, ...g, estimate: true, source: 'rough', ...(plan ? { planned: true } : {}) });
-              done(`~${g.kcal} kcal ${plan ? 'planned' : 'logged'}.`, () => void deleteEntry(e.id));
+              done(`~${g.kcal} kcal ${word}.`, () => void deleteEntry(e.id));
             }}
           />
         </div>
@@ -298,7 +305,7 @@ export function AddSheet({ day, meal: start, onClose, scan, waiting }: {
             onClick={async () => {
               if (!(await checkReally(n.kcal, n.protein))) return;
               const e = await addEntry({ day, meal, kind: 'food', name: n.name.trim() || undefined, kcal: n.kcal, protein: n.protein, source: 'numbers', ...(plan ? { planned: true } : {}) });
-              done(plan ? 'Planned.' : 'Logged.', () => void deleteEntry(e.id));
+              done(`${word.charAt(0).toUpperCase()}${word.slice(1)}.`, () => void deleteEntry(e.id));
             }}
           >
             {plan ? 'Plan' : 'Log'}
@@ -361,7 +368,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
   };
   return (
     <Sheet title={entry.kind === 'food' ? (entry.name ?? 'Entry') : entry.kind === 'skipped' ? 'Skipped' : 'Don’t know'} onClose={onClose}>
-      {entry.planned && (
+      {entry.planned && e.day <= today && (
         <Button
           big
           kind="solid"
@@ -369,7 +376,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           onClick={async () => {
             await confirmPlanned({ ...e, planned: true });
             lightTap();
-            toast(`${e.name ?? 'Meal'} logged.`, { undo: () => void saveEntry(entry) });
+            toast(`${e.name ?? 'Meal'} logged.`, { undo: () => void saveEdited(entry) });
             onClose();
           }}
         >
@@ -416,6 +423,19 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           )}
         </>
       )}
+      {entry.planned && (
+        <div className="space-y-2">
+          <div className="label">Day</div>
+          <div className="-mx-[18px] overflow-x-auto px-[18px]">
+            <Seg
+              fit
+              options={Array.from({ length: PLAN_DAYS + 1 }, (_, i) => addDays(today, i)).map((d) => ({ value: d, label: d === today ? 'Today' : SHORT.format(new Date(`${d}T12:00`)) }))}
+              value={e.day}
+              onChange={(d) => setE({ ...e, day: d })}
+            />
+          </div>
+        </div>
+      )}
       <div className="space-y-2">
         <div className="label">Meal</div>
         <div className="-mx-[18px] overflow-x-auto px-[18px]">
@@ -426,14 +446,14 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
         <Button
           kind="outline"
           onClick={async () => {
-            await deleteEntry(entry.id);
-            toast('Deleted.', { undo: () => void saveEntry(entry) });
+            const back = await removeEntry(entry);
+            toast('Deleted.', { undo: () => void back() });
             onClose();
           }}
         >
           Delete
         </Button>
-        {entry.kind === 'food' && (
+        {entry.kind === 'food' && entry.day <= today && (
           <Button
             kind="outline"
             onClick={async () => {
@@ -461,12 +481,12 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
         )}
         <Button
           kind="solid"
-          className={entry.kind === 'food' && !entry.mealId ? '' : 'col-span-2'}
+          className={entry.kind === 'food' && entry.day > today === !!entry.mealId ? '' : 'col-span-2'}
           onClick={async () => {
             if (!(await checkReally(e.kcal, e.protein))) return;
             const old = entry;
-            await saveEntry(e);
-            toast(e.meal !== old.meal ? `Moved to ${mealName(anchors, e.meal).toLowerCase()}.` : 'Saved.', { undo: () => void saveEntry(old) });
+            await saveEdited(e);
+            toast(e.day !== old.day ? `Moved to ${planDay(e.day)}.` : e.meal !== old.meal ? `Moved to ${mealName(anchors, e.meal).toLowerCase()}.` : 'Saved.', { undo: () => void saveEdited(old) });
             onClose();
           }}
         >
@@ -546,10 +566,12 @@ function ChangeSheet({ u, day, onClose }: { u: UsualMeal; day: string; onClose: 
 export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }) {
   const [add, setAdd] = useState<string | null>(null);
   const [fill, setFill] = useState<string | null>(null);
-  const photos = useLiveQuery(async () => (await entriesOn(day)).filter((e) => e.fill), [day]);
+  const mine = useLiveQuery(() => entriesOn(day), [day]);
   const a = missing[0];
   // §6.6 a photo taken yesterday and not filled in: that's the thing to do, not "Skipped".
-  const photo = photos?.find((e) => e.meal === a.id);
+  const photo = mine?.find((e) => e.fill && e.meal === a.id);
+  // §6.2 it was planned and never confirmed: most likely it was eaten.
+  const plans = mine?.filter((e) => e.planned && e.meal === a.id) ?? [];
   if (photo)
     return (
       <div className="space-y-2">
@@ -565,10 +587,24 @@ export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }
       <p className="text-[17px] leading-snug">
         Yesterday’s {missing.map((m) => m.name.toLowerCase()).join(' and ')} {missing.length > 1 ? 'are' : 'is'} missing.
         {missing.length > 1 && <span className="text-ink-soft"> First: {a.name.toLowerCase()}.</span>}
+        {plans.length > 0 && <span className="block text-ink-soft">Planned: {plans.map((e) => e.name ?? 'a meal').join(', ')}.</span>}
       </p>
+      {plans.length > 0 && (
+        <Button
+          kind="solid"
+          className="w-full"
+          onClick={async () => {
+            lightTap();
+            for (const e of plans) await confirmPlanned(e);
+            toast(`${a.name} logged.`, { undo: () => void Promise.all(plans.map((e) => saveEntry(e))) });
+          }}
+        >
+          Ate it
+        </Button>
+      )}
       <div className="flex gap-2">
-        <Button kind="solid" className="flex-1" onClick={() => setAdd(a.id)}>
-          Add
+        <Button kind={plans.length ? 'outline' : 'solid'} className="flex-1" onClick={() => setAdd(a.id)}>
+          {plans.length ? 'Other' : 'Add'}
         </Button>
         <Button kind="outline" className="flex-1" onClick={() => void mark(day, a.id, 'skipped')}>
           Skipped

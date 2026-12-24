@@ -733,6 +733,68 @@ try {
     }),
   );
 
+  // ---- 0.9: planning the next days, and my own lines on the shopping list (phone and laptop at once) ----
+  await Promise.all(
+    (ONLY && ONLY !== '9' ? [] : [['light', ''], ['dark', ''], ['light', 'lap-'], ['dark', 'lap-']]).map(async ([scheme, lap]) => {
+      const ctx = await browser.newContext({ ...CTX, ...(lap ? { viewport: { width: 1440, height: 900 } } : {}), colorScheme: scheme });
+      await ctx.addInitScript((lap) => (localStorage.setItem('rack.demo', '1'), lap && localStorage.setItem('rack.demo.laptop', '1')), lap);
+      const page = await ctx.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+      const shot = async (name, n) => {
+        if (!lap) return shots(page, `plan-${name}`, scheme, n);
+        await page.waitForTimeout(450);
+        await page.screenshot({ path: `${out}/app-lap-plan-${name}-${scheme}.png` });
+      };
+      await page.clock.setFixedTime(at('2026-12-08', '07:30'));
+      await page.goto(url);
+      await page.waitForFunction(() => window.rackDemo);
+      await page.evaluate(() => window.rackDemo.setup('2026-12-08'));
+      await page.evaluate(async (w) => {
+        for (const [d, kg] of w) await window.rackDemo.weigh(d, kg);
+        await window.rackDemo.eatSetup('2026-12-08', '2026-12-22');
+      }, WEIGHTS.filter(([d]) => d >= '2026-12-08'));
+      await page.clock.setFixedTime(at('2026-12-22', '12:40'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      const next = () => page.getByRole('button', { name: 'Next day' }).click();
+      const dish = async (name) => {
+        await page.getByRole('button', { name: /^Plan / }).last().click();
+        await page.locator('[role=dialog] button').filter({ hasText: name }).last().click();
+      };
+      await tap(page, /^Eat$/);
+      await next();
+      await next();
+      await shot('empty', 2);
+      await page.getByRole('button', { name: /^Plan / }).last().click();
+      await shot('add', 1);
+      await page.locator('[role=dialog] button').filter({ hasText: /^Tofu/ }).last().click();
+      await tap(page, /^All the rest$/, 'radio');
+      await shot('pot', 1);
+      await page.locator('[role=dialog] button').filter({ hasText: /^Your usual|^Plan \d/ }).first().click();
+      await page.waitForTimeout(5200);
+      await shot('day', 2);
+      await page.getByRole('button', { name: /Tofu.*planned/ }).click();
+      await shot('entry', 1);
+      await closeSheets(page);
+      await next();
+      await dish(/to cook on/);
+      if (await page.locator('[role=dialog]').count()) await page.locator('[role=dialog] button').filter({ hasText: /^The rest/ }).first().click();
+      await page.waitForTimeout(5200);
+      await shot('rest', 2);
+      await tap(page, /^Shopping list/);
+      for (const own of ['Coffee', 'Kitchen roll']) {
+        await page.getByPlaceholder(/^Coffee/).fill(own);
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(150);
+      }
+      for (const n of [0, 2]) await page.getByRole('checkbox').nth(n).click();
+      await shot('shop', 2);
+      await tap(page, /^Change$/);
+      await shot('choose', 1);
+      await ctx.close();
+    }),
+  );
+
   // ---- Stage 7: the laptop (1440 × 900, light and dark at once), and sync on the phone ----
   await Promise.all(
     (ONLY && ONLY !== '7' ? [] : ['light', 'dark']).map(async (scheme) => {
@@ -1022,6 +1084,18 @@ async function countTaps() {
   await press(/^Shopping list/);
   steps[steps.length - 1] = 'Shopping list';
   await done('Shopping list from the usual meals', '–', async () => (await page.getByRole('checkbox').count()) > 0);
+  // 0.9: a dinner for tomorrow, chosen on the laptop or the phone, and nothing there can be "eaten" yet.
+  await open('21:11');
+  await press('Eat');
+  await press(/^Next day$/);
+  steps[steps.length - 1] = '›';
+  if (await page.getByRole('button', { name: /ate it|skipped/i }).count()) throw new Error('A day ahead offers "Ate it" or "Skipped".');
+  await press(/^Plan Dinner$/);
+  steps[steps.length - 1] = '+ Dinner';
+  await page.locator('[role=dialog] button').filter({ hasText: /^Korean/ }).first().click();
+  steps.push('Korean beef');
+  await page.waitForTimeout(300);
+  await done('Tomorrow’s dinner planned', '–', async () => (await page.getByText('planned', { exact: true }).count()) > 0, 'a dish cooked as a pot: 1 more');
   await open('21:12');
   before = await counts();
   await press('Train');

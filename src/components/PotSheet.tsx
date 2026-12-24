@@ -28,13 +28,16 @@ export async function logOffer(o: OpenPot, meal: string, day: string, planned = 
   return e;
 }
 
+/** "cooked on Sunday", seen from today also when I'm planning a later day; "to cook on Friday". */
+const when = (o: OpenPot, day: string) => cookedWhen(o.pot.cooked, day < dayKey() ? day : dayKey(), o.toCook);
+
 /** The two lines about an open pot: its name, then when it was cooked and what's left. */
 export function PotLines({ o, day }: { o: OpenPot; day: string }) {
   return (
     <span className="block">
       <span className="block text-[17px] font-medium">{o.pot.name}</span>
       <span className="block font-mono text-[13px] text-ink-soft">
-        {cookedWhen(o.pot.cooked, day)} · {pc(o.left)} left · {short(portionOf(mealNumbers(o.pot.items), o.left))}
+        {when(o, day)} · {pc(o.left)} left · {short(portionOf(mealNumbers(o.pot.items), o.left))}
       </span>
     </span>
   );
@@ -46,12 +49,14 @@ export type PotChoice = { share: number; from?: CookedPot; keep?: Keep };
  * §6.3 my portion of a pot: the usual share first (one tap), or a share, servings, or pot and
  * plate weight. A new pot asks what's kept for later; a pot that's already open offers the rest.
  */
-export function PotSheet({ m, open = [], day = dayKey(), onClose, onLog }: {
+export function PotSheet({ m, open = [], day = dayKey(), plan, onClose, onLog }: {
   /** The dish, for a new pot. */
   m?: SavedMeal;
   /** Pots of it (or the one tapped) with something left. */
   open?: OpenPot[];
   day?: string;
+  /** §6.2 filled in ahead. */
+  plan?: boolean;
   onClose: () => void;
   onLog: (c: PotChoice) => void;
 }) {
@@ -61,17 +66,17 @@ export function PotSheet({ m, open = [], day = dayKey(), onClose, onLog }: {
     <Sheet title={title} onClose={onClose}>
       {m && open.length > 0 && (
         <Seg
-          options={[...open.slice(0, 2).map((o) => ({ value: o.pot.id, label: `${cookedWhen(o.pot.cooked, day).replace(/^cooked (on )?/, 'From ')}` })), { value: 'new', label: 'A new pot' }]}
+          options={[...open.slice(0, 2).map((o) => ({ value: o.pot.id, label: when(o, day).replace(/^(cooked|to cook) (on )?/, 'From ') })), { value: 'new', label: 'A new pot' }]}
           value={from?.pot.id ?? 'new'}
           onChange={(v) => setFrom(open.find((o) => o.pot.id === v))}
         />
       )}
-      {from ? <FromOpen key={from.pot.id} o={from} day={day} onLog={onLog} onClose={onClose} /> : m && <NewPot m={m} onLog={onLog} />}
+      {from ? <FromOpen key={from.pot.id} o={from} day={day} plan={plan} onLog={onLog} onClose={onClose} /> : m && <NewPot m={m} plan={plan} onLog={onLog} />}
     </Sheet>
   );
 }
 
-function NewPot({ m, onLog }: { m: SavedMeal; onLog: (c: PotChoice) => void }) {
+function NewPot({ m, plan, onLog }: { m: SavedMeal; plan?: boolean; onLog: (c: PotChoice) => void }) {
   const whole = mealNumbers(m.items);
   const usual = m.pot?.usualShare;
   const before = m.pot?.keep ?? 'none';
@@ -101,12 +106,12 @@ function NewPot({ m, onLog }: { m: SavedMeal; onLog: (c: PotChoice) => void }) {
           <span className="font-normal whitespace-nowrap normal-case">{short(portionOf(whole, usual))}</span>
         </Button>
       )}
-      <Amount items={m.items} usual={usual} servings={m.pot?.servings} potG={m.pot?.potG} main={!usual} disabled={kept === undefined} onLog={(share) => onLog({ share, keep: kept })} />
+      <Amount items={m.items} usual={usual} servings={m.pot?.servings} potG={m.pot?.potG} main={!usual} plan={plan} disabled={kept === undefined} onLog={(share) => onLog({ share, keep: kept })} />
     </>
   );
 }
 
-function FromOpen({ o, day, onLog, onClose }: { o: OpenPot; day: string; onLog: (c: PotChoice) => void; onClose: () => void }) {
+function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; plan?: boolean; onLog: (c: PotChoice) => void; onClose: () => void }) {
   const { pot, left, usual, offer } = o;
   const whole = mealNumbers(pot.items);
   const [fix, setFix] = useState(false);
@@ -128,14 +133,14 @@ function FromOpen({ o, day, onLog, onClose }: { o: OpenPot; day: string; onLog: 
   return (
     <>
       <p className="-mt-2 font-mono text-[13.5px] text-ink-soft">
-        {cookedWhen(pot.cooked, day)} · {pc(left)} left
+        {when(o, day)} · {pc(left)} left
       </p>
       <div className="space-y-2">
         {offer.rest ? rest : mine}
         {offer.rest ? mine : rest}
       </div>
-      <Amount items={pot.items} potG={pot.potG} max={left} onLog={(share) => onLog({ share, from: pot })} />
-      {fix ? (
+      <Amount items={pot.items} potG={pot.potG} max={left} plan={plan} onLog={(share) => onLog({ share, from: pot })} />
+      {o.toCook ? null : fix ? (
         <div className="space-y-2 border-t border-rule pt-3">
           <NumberField label="Left now" unit="% of the pot" decimal={false} autoFocus value={pct} onChange={setPct} />
           <Button
@@ -173,7 +178,7 @@ function FromOpen({ o, day, onLog, onClose }: { o: OpenPot; day: string; onLog: 
 }
 
 /** Any other amount: a share of the pot, one of so many servings, or what the plate weighs. */
-function Amount({ items, usual, servings: s0, potG: g0, max, main, disabled, onLog }: {
+function Amount({ items, usual, servings: s0, potG: g0, max, main, plan, disabled, onLog }: {
   items: SavedMeal['items'];
   usual?: number;
   servings?: number;
@@ -181,6 +186,7 @@ function Amount({ items, usual, servings: s0, potG: g0, max, main, disabled, onL
   /** What's left, for a pot that's already open. */
   max?: number;
   main?: boolean;
+  plan?: boolean;
   disabled?: boolean;
   onLog: (share: number) => void;
 }) {
@@ -213,7 +219,7 @@ function Amount({ items, usual, servings: s0, potG: g0, max, main, disabled, onL
       )}
       {share !== undefined && max !== undefined && share > max + 0.005 && <p className="text-[14px] leading-snug text-ink-soft">More than the {pc(max)} Rack thinks is left. That’s fine: the pot is empty then.</p>}
       <Button kind={main ? 'solid' : 'outline'} className="w-full" disabled={!share || disabled} onClick={() => share && onLog(share)}>
-        Log {share ? `${pc(share)} · ${short(portionOf(whole, share))}` : ''}
+        {plan ? 'Plan' : 'Log'} {share ? `${pc(share)} · ${short(portionOf(whole, share))}` : ''}
       </Button>
     </div>
   );

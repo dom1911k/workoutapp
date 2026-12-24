@@ -37,6 +37,10 @@ describe('the widget’s plan from what’s stored (§10.7)', () => {
     expect(await now(8 * 60)).toMatchObject({ title: 'Lunch', button: 'Add' });
     await addEntry({ day: DAY, meal: 'lunch', kind: 'food', name: 'Salmon rice', planned: true });
     expect(await now(8 * 60)).toMatchObject({ detail: 'Planned: Salmon rice', link: 'rack://planned/lunch' });
+    // Planned for Thursday: on that day, not before, also when Rack isn't opened until then.
+    await addEntry({ day: '2026-12-24', meal: 'lunch', kind: 'food', name: 'Tofu', planned: true });
+    expect((await now(13 * 60, 1))?.detail).toBe('');
+    expect(await now(13 * 60, 2)).toMatchObject({ detail: 'Planned: Tofu', button: 'Ate it' });
   });
   it('names a pot with something left, on the days it’s offered', async () => {
     await saveMeal({ id: 'm1', name: 'Chili', items: [{ name: 'Beef', kcal: 2000 }], uses: {}, pot: { servings: 3 } });

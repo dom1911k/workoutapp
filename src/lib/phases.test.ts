@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { presetGym } from '../engine/gym';
 import { db, setMeta } from './db';
-import { allPauses, allPhases, answerEnd, answerGap, changePhase, endPause, ensurePhases, gapNow, insertPhase, planOf, startPause, steer } from './phases';
+import { allPauses, allPhases, answerEnd, answerGap, changePhase, endPause, ensurePhases, gapNow, insertPhase, planOf, startPause, steer, usedToday } from './phases';
+import { addEntry } from './food';
 import { defaultSettings, saveGym, saveSettings } from './training';
 import { endQuestion } from '../engine/phases';
 
@@ -107,6 +108,25 @@ describe('§6.7 if I simply disappear', () => {
     const p = (await allPauses())[0];
     expect(p).toMatchObject({ kind: 'vacation', start: gap!.from, end: '2027-01-27', filed: true });
     expect(await gapNow('2027-01-27')).toBeUndefined();
+  });
+});
+
+describe('§6.2 a planned meal isn’t a logged one', () => {
+  const dinner = { meal: 'dinner', kind: 'food' as const, name: 'Chili', kcal: 700, planned: true };
+  it('dinners planned for the week don’t hide that I stopped logging', async () => {
+    await ensurePhases(START);
+    await db.weighIns.put({ id: 'w', day: '2027-01-20', at: 0, kg: 85 } as never);
+    for (const day of ['2027-01-23', '2027-01-25', '2027-01-27']) await addEntry({ day, ...dinner });
+    expect((await gapNow('2027-01-27'))?.days).toBe(6);
+    await addEntry({ day: '2027-01-26', ...dinner, planned: undefined });
+    expect(await gapNow('2027-01-27')).toBeUndefined();
+  });
+  it('a new phase still starts today when tonight’s dinner is only planned', async () => {
+    await ensurePhases(START);
+    await addEntry({ day: '2027-01-12', ...dinner });
+    expect(await usedToday('2027-01-12')).toBe(false);
+    await addEntry({ day: '2027-01-12', ...dinner, planned: undefined });
+    expect(await usedToday('2027-01-12')).toBe(true);
   });
 });
 

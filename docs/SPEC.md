@@ -248,6 +248,7 @@ This replaces MyFitnessPal for me, so the basics I know from there have to be he
 - **It only counts once I tap.** Eating enough is the hard part for me, so a skipped breakfast must never look eaten.
 - Next to "Ate it" there's a small **"Skipped"**. A skipped meal is real information; an empty one isn't.
 - The same mechanism works for **planning ahead**: I can fill in tonight's dinner at noon, see how the day adds up, and confirm it with one tap when I've eaten it.
+- **Planning the next 7 days** (settled 24 December 2026): the arrow under Eat goes on to the days ahead. Usual meals come by themselves there, and the day shows how the plan adds up against its target. A plan can be moved to another day. It never counts as eaten or logged until I tap "Ate it"; if I forget, the card about yesterday offers it.
 
 **The + button** picks the meal from the time of day and never asks first. One tap changes the meal or the day. Every entry can be edited, moved, copied or deleted, always with Undo.
 
@@ -281,7 +282,7 @@ I cook for two or three and eat a share, so this has to be good:
 - Duplicate and adjust a meal, scale it up or down, swap one ingredient.
 - Start with empty templates for dishes I actually cook, and let me fill in amounts: tofu stir-fry with rice, Korean beef and rice, rice-cooker salmon rice with butter, oven potatoes with salmon, whole tomato rice, kimchi tuna rice, tabbouleh.
 - **Leftovers** (settled 22 December 2026): when I log the first portion of a pot, I can say what's kept for later: nothing, all the rest, or a part. We're two or three at the table, so "what I didn't eat" isn't what's left. For the next 3 days, Today offers it at main meals after the first one of the day: **"Ate the rest"** is one tap. Up to 1.5 times my usual portion it's offered as the rest, above that as my usual portion. "It's gone" and "Not 60%?" correct it. After the 3 days it stays under Eat until it's empty (it may be in the freezer).
-- **Shopping list** (settled 22 December 2026): the ingredients of my usual meals and of the dishes I pick, for the next 3, 5 or 7 days from tomorrow, added up. Raw and cooked amounts are never added together. It doesn't know what's in the cupboard: I tick that off.
+- **Shopping list** (settled 22 December 2026): the ingredients of my usual meals and of the dishes I pick, for the next 3, 5 or 7 days from tomorrow, added up. Raw and cooked amounts are never added together. It doesn't know what's in the cupboard: I tick that off. Since 24 December 2026: dishes planned for a day are on it by themselves, as the whole pot; the usual meal they replace isn't; I can add my own lines ("Coffee"); and what's left can be copied as text for somebody else.
 - **Grams and millilitres only. Never cups, ounces or pounds, anywhere.**
 
 ### 6.4 Where the food data comes from

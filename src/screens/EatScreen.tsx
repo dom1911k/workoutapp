@@ -12,8 +12,9 @@ import { LowCard, ReminderCard } from '../components/EatCards';
 import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
 import { toast } from '../components/Toast';
 import { Box, Button, RowButton, Screen, Section, Skeleton } from '../components/ui';
-import { BETWEEN, mealAt, totals, usualFor, type Entry } from '../engine/food';
+import { BETWEEN, mealAt, mealNumbers, totals, usualFor, type Anchor, type Entry, type UsualMeal } from '../engine/food';
 import { dayPicture } from '../engine/targets';
+import { PLAN_DAYS } from '../engine/tuning';
 import { addDays, dayKey } from '../lib/day';
 import { getMeta, setMeta } from '../lib/db';
 import { combineEntries, confirmPlanned, copyEntries, deleteEntry, logFromPot, saveEntry, undoLog } from '../lib/food';
@@ -31,9 +32,17 @@ const STATUS: Record<string, string> = {
   'not-tracked': 'Not tracked',
 };
 
+/** §6.2 a day ahead: the usual meals come by themselves, so they're part of how the plan adds up. */
+const comes = (day: string, anchors: Anchor[], usuals: UsualMeal[], entries: Entry[]): Entry[] =>
+  anchors.flatMap((a) => {
+    const u = entries.some((e) => e.meal === a.id) ? undefined : usualFor(usuals, a.id, day);
+    return u ? [{ id: `usual-${a.id}`, day, meal: a.id, at: 0, kind: 'food' as const, planned: true, name: u.name, ...mealNumbers(u.items) }] : [];
+  });
+
 /**
  * §10.2 Eat: today by meals with usual meals filled in, targets for the day and each meal,
  * one big + that picks the meal from the time, scan right next to it, arrows for other days.
+ * Days ahead are for planning (§6.2): nothing counts there until it's eaten.
  */
 export function EatScreen({ nav }: { nav: Nav }) {
   const today = dayKey();
@@ -59,7 +68,13 @@ export function EatScreen({ nav }: { nav: Nav }) {
   if (!f || !tg) return <Screen title="Eat" right={<Gear nav={nav} />}><Skeleton /></Screen>;
   const t = totals(f.entries);
   const isToday = day === today;
-  const plusMeal = isToday ? mealAt(f.anchors, hhmm()) : (f.missing[0]?.id ?? f.anchors[0].id);
+  const ahead = day > today;
+  const mains = f.anchors.filter((a) => a.main);
+  // Planning is mostly about dinner: the last main meal that's still free.
+  const free = mains.filter((a) => !f.entries.some((e) => e.meal === a.id) && !usualFor(f.usuals, a.id, day));
+  const plusMeal = isToday ? mealAt(f.anchors, hhmm()) : ahead ? ((free.pop() ?? mains.pop())?.id ?? f.anchors[0].id) : (f.missing[0]?.id ?? f.anchors[0].id);
+  const inFridge = f.pots.filter((o) => !o.toCook);
+  const planned = ahead ? [...f.entries, ...comes(day, f.anchors, f.usuals, f.entries)] : f.entries;
   const breakfastUsual = f.usuals.some((u) => u.anchor === 'breakfast');
   const slots = [...f.anchors.map((a) => ({ id: a.id, name: a.name, time: a.time, main: a.main })), { id: BETWEEN, name: 'Between meals', time: '', main: false }];
   const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries, isToday ? hhmm() : '23:59') : undefined;
@@ -72,8 +87,8 @@ export function EatScreen({ nav }: { nav: Nav }) {
           <button aria-label="Day before" onClick={() => setDay(addDays(day, -1))} className="-ml-2 flex h-12 w-10 items-center justify-center active:bg-fill">
             <ChevronLeft size={20} strokeWidth={1.6} />
           </button>
-          <span className="min-w-[96px] text-center">{isToday ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : dayName(day)}</span>
-          <button aria-label="Next day" disabled={isToday} onClick={() => setDay(addDays(day, 1))} className="flex h-12 w-10 items-center justify-center active:bg-fill disabled:opacity-25">
+          <span className="min-w-[96px] text-center">{isToday ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : day === addDays(today, 1) ? 'Tomorrow' : dayName(day)}</span>
+          <button aria-label="Next day" disabled={day >= addDays(today, PLAN_DAYS)} onClick={() => setDay(addDays(day, 1))} className="flex h-12 w-10 items-center justify-center active:bg-fill disabled:opacity-25">
             <ChevronRight size={20} strokeWidth={1.6} />
           </button>
         </span>
@@ -81,7 +96,9 @@ export function EatScreen({ nav }: { nav: Nav }) {
       right={<Gear nav={nav} />}
     >
       {tg.t ? (
-        <DayTargets t={tg.t} anchors={f.anchors} entries={f.entries} isToday={isToday} />
+        <DayTargets t={tg.t} anchors={f.anchors} entries={planned} isToday={isToday} ahead={ahead} />
+      ) : ahead ? (
+        <p className="border-b border-rule py-[11px] font-mono text-[15px] font-medium">{planned.length ? `${numbers(totals(planned.map((e) => ({ ...e, planned: undefined }))))} planned` : 'Nothing planned'}</p>
       ) : (
         <div className="flex items-baseline justify-between gap-3 border-b border-rule py-[11px]">
           <span className="font-mono text-[15px] font-medium">{t.kcal || t.protein ? numbers({ kcal: t.kcal, protein: t.protein, estimate: t.estimate }) : 'Nothing logged'}</span>
@@ -118,8 +135,8 @@ export function EatScreen({ nav }: { nav: Nav }) {
         const mine = f.entries.filter((e) => e.meal === a.id);
         const usual = a.id !== BETWEEN ? usualFor(f.usuals, a.id, day) : undefined;
         const food = mine.filter((e) => e.kind === 'food' && !e.planned);
-        const ahead = picture?.ahead.find((x) => x.anchor.id === a.id);
-        const right = food.length > 1 ? numbers(totals(food)) : ahead && isToday ? `${a.time} · ~${ahead.kcal} kcal · ${ahead.protein} g` : a.time;
+        const goal = picture?.ahead.find((x) => x.anchor.id === a.id);
+        const right = food.length > 1 ? numbers(totals(food)) : goal && isToday ? `${a.time} · ~${goal.kcal} kcal · ${goal.protein} g` : a.time;
         return (
           <Section key={a.id} label={a.name} right={right}>
             {mine.map((e) => (
@@ -134,7 +151,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
                   </span>
                   {e.kind === 'food' && !e.planned && !e.fill && <span className="shrink-0 font-mono text-[13px] text-ink-soft">{numbers(e)}</span>}
                 </button>
-                {e.planned && (
+                {e.planned && !ahead && (
                   <Button
                     kind="solid"
                     className="!min-h-12 shrink-0 !px-3"
@@ -154,11 +171,17 @@ export function EatScreen({ nav }: { nav: Nav }) {
                 )}
               </div>
             ))}
-            {!mine.length && usual && <UsualRow u={usual} day={day} main={a.main} />}
-            {(mine.length > 0 || !usual) && (
+            {!mine.length && usual && ahead && (
+              <p className="text-[16.5px] leading-snug text-ink-soft">
+                {usual.name}
+                <span className="block font-mono text-[13px]">your usual · {numbers(mealNumbers(usual.items))}</span>
+              </p>
+            )}
+            {!mine.length && usual && !ahead && <UsualRow u={usual} day={day} main={a.main} />}
+            {(mine.length > 0 || !usual || ahead) && (
               <div className="flex items-center justify-between gap-2">
                 <button onClick={() => setAdd({ meal: a.id })} className="label flex min-h-12 items-center gap-1.5 text-ink-soft active:bg-fill">
-                  <Plus size={16} strokeWidth={2} /> Add{a.main && !mine.length ? ' or mark as skipped' : ''}
+                  <Plus size={16} strokeWidth={2} /> {ahead ? (usual && !mine.length ? 'Something else' : 'Plan') : a.main && !mine.length ? 'Add or mark as skipped' : 'Add'}
                 </button>
                 {/* §6.2 several entries combined into one. */}
                 {food.length > 1 && (
@@ -181,11 +204,11 @@ export function EatScreen({ nav }: { nav: Nav }) {
         );
       })}
 
-      {isToday && f.pots.length > 0 && (
+      {isToday && inFridge.length > 0 && (
         // §6.3 every pot with something left, however old: it may be in the freezer.
         <Section label="Left over" right={`for ${mealName(f.anchors, plusMeal).toLowerCase()}`}>
           <div>
-            {f.pots.map((o) => (
+            {inFridge.map((o) => (
               <div key={o.pot.id} className="flex items-center gap-2 border-t border-rule first:border-t-0">
                 <button onClick={() => setPot(o)} className="min-h-14 min-w-0 flex-1 py-2 text-left active:bg-fill">
                   <PotLines o={o} day={day} />
@@ -200,10 +223,16 @@ export function EatScreen({ nav }: { nav: Nav }) {
       )}
 
       <p className="pt-2 text-[13.5px] leading-snug text-ink-soft">
-        {STATUS[f.status]}
-        {f.status === 'open' ? `: ${f.missing.map((m) => m.name.toLowerCase()).join(', ')}` : ''}. Only complete days count in averages.
+        {ahead ? (
+          'A plan counts once you tap “Ate it” on the day. The shopping list knows about it.'
+        ) : (
+          <>
+            {STATUS[f.status]}
+            {f.status === 'open' ? `: ${f.missing.map((m) => m.name.toLowerCase()).join(', ')}` : ''}. Only complete days count in averages.
+          </>
+        )}
       </p>
-      {!isToday && f.entries.some((e) => e.kind === 'food') && (
+      {day < today && f.entries.some((e) => e.kind === 'food') && (
         <Box className="mt-3">
           <button
             className="font-semibold underline underline-offset-4"
@@ -219,7 +248,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
       <div className="pt-2">
         <RowButton title="This week" detail="Daily totals and the week’s average" onClick={() => nav.open('foodWeek')} />
         <RowButton title="My meals" detail="Saved meals, usual meals, cooking a pot" onClick={() => nav.open('meals')} />
-        <RowButton title="Shopping list" detail="From your usual meals and what you want to cook" onClick={() => nav.open('shopping')} />
+        <RowButton title="Shopping list" detail="From your usual meals and what you plan to cook" onClick={() => nav.open('shopping')} />
         <RowButton title="Meal times" detail={f.anchors.map((x) => `${x.name} ${x.time}`).join(' · ')} onClick={() => nav.open('mealTimes')} />
       </div>
 
@@ -230,13 +259,13 @@ export function EatScreen({ nav }: { nav: Nav }) {
             <ScanLine size={26} strokeWidth={1.8} />
           </button>
         )}
-        <button onClick={() => setAdd({ meal: plusMeal })} aria-label={`Add to ${mealName(f.anchors, plusMeal)}`} className="pointer-events-auto flex h-16 items-center gap-2 bg-accent px-5 font-mono text-[14px] font-semibold tracking-[0.07em] text-on-accent uppercase active:brightness-95">
+        <button onClick={() => setAdd({ meal: plusMeal })} aria-label={`${ahead ? 'Plan' : 'Add to'} ${mealName(f.anchors, plusMeal)}`} className="pointer-events-auto flex h-16 items-center gap-2 bg-accent px-5 font-mono text-[14px] font-semibold tracking-[0.07em] text-on-accent uppercase active:brightness-95">
           <Plus size={24} strokeWidth={2.2} /> {mealName(f.anchors, plusMeal)}
         </button>
       </div>
       {add && <AddSheet day={day} meal={add.meal} scan={add.scan} onClose={() => setAdd(null)} />}
       {scan && (
-        <FoodFlow start="scan" code={scan.code} target={{ kind: 'log', day, meal: scan.meal || plusMeal, mealName: mealName(f.anchors, scan.meal || plusMeal) }} onClose={() => setScan(null)} />
+        <FoodFlow start="scan" code={scan.code} target={{ kind: 'log', day, meal: scan.meal || plusMeal, mealName: mealName(f.anchors, scan.meal || plusMeal), ...(ahead ? { planned: true } : {}) }} onClose={() => setScan(null)} />
       )}
       {pot && (
         <PotSheet

@@ -6,7 +6,7 @@ import { DEFAULT_ANCHORS } from '../engine/tuning';
 import type { WeighIn } from '../engine/weight';
 import { dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
-import { copyLinks, dropPotStartedBy, setStartedBy, startPot } from './pots';
+import { copyLinks, dropPotStartedBy, movePots, putPots, setStartedBy, startPot } from './pots';
 import { mealsChanged, syncReminders } from './reminders';
 import { ensureDayTargets } from './targets';
 
@@ -47,6 +47,22 @@ export const deleteEntry = async (id: string) => {
   await db.foodLog.delete(id);
   if (e) void mealsChanged(e.day);
 };
+
+/** An entry changed by hand, perhaps moved to another day (§6.2). */
+export async function saveEdited(e: Entry) {
+  await saveEntry(e);
+  await movePots(e);
+}
+
+/** Takes an entry out; the answer puts it back. A dish that was only planned takes its pot with it. */
+export async function removeEntry(e: Entry): Promise<() => Promise<void>> {
+  const pots = e.planned ? await dropPotStartedBy(e) : [];
+  await deleteEntry(e.id);
+  return async () => {
+    await saveEntry(e);
+    await putPots(pots);
+  };
+}
 
 /** Skipped or "don't know" for a meal: real information, never shown as eaten. */
 export async function mark(day: string, meal: string, kind: 'skipped' | 'unknown'): Promise<Entry> {
@@ -165,7 +181,7 @@ export async function copyEntries(list: Entry[], day: string, meal?: string): Pr
 /** "Ate it" for a meal filled in ahead (§6.2 planning): now it counts. */
 export async function confirmPlanned(e: Entry) {
   const { planned: _p, ...rest } = e;
-  await saveEntry({ ...rest, at: Date.now() });
+  await saveEdited({ ...rest, at: Date.now() });
 }
 
 /** Several diary entries combined into one (§6.3). */

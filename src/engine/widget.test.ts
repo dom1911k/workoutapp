@@ -11,7 +11,7 @@ const base: WidgetInput = {
   anchors: DEFAULT_ANCHORS.map((a) => ({ ...a })),
   usuals: [oats, eggs],
   logged: [],
-  planned: {},
+  planned: () => undefined,
   leftover: () => undefined,
   weighedToday: false,
   tracking: 'full',
@@ -39,7 +39,7 @@ describe('the home screen widget through the day (§10.7)', () => {
   it('no weigh-in after noon', () => expect(said({}, '12:10')).toBe('Lunch [Add]'));
   it('the next meal, and a planned one by name', () => {
     expect(said({ logged: ['breakfast'], weighedToday: true }, '10:30')).toBe('Lunch [Add]');
-    expect(said({ logged: ['breakfast'], weighedToday: true, planned: { lunch: 'Salmon rice' } }, '10:30')).toBe('Lunch (Planned: Salmon rice) [Ate it]');
+    expect(said({ logged: ['breakfast'], weighedToday: true, planned: (_, meal) => (meal === 'lunch' ? 'Salmon rice' : undefined) }, '10:30')).toBe('Lunch (Planned: Salmon rice) [Ate it]');
   });
   it('leftovers are named at main meals, not at breakfast', () => {
     const o = { leftover: () => 'Chili', weighedToday: true, usuals: [] };
