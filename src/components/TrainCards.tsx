@@ -4,10 +4,11 @@ import { setMeta } from '../lib/db';
 import type { Overview } from '../lib/overview';
 import { discardSession, finishSession, type SessionRow } from '../lib/session';
 import { insertPhase } from '../lib/phases';
+import { restTimer } from '../lib/restTimer';
 import { saveSettings } from '../lib/training';
 import { ask } from './Confirm';
 import { toast } from './Toast';
-import { Box, Button } from './ui';
+import { Box, Button, QuietRow } from './ui';
 
 const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -28,6 +29,19 @@ export function ActiveCard({ nav, o, bare }: { nav: Nav; o: Overview; bare?: boo
         <Button className="w-full" onClick={() => nav.open('workout', { id: s.id })}>
           Back to your workout
         </Button>
+        <QuietRow
+          items={[
+            [
+              'Finish here',
+              async () => {
+                await restTimer.skip().catch(() => undefined);
+                const done = await finishSession(s);
+                if (done.status === 'done') nav.open('end', { id: s.id });
+                else toast('Nothing was logged, so nothing is kept.');
+              },
+            ],
+          ]}
+        />
       </div>
     );
   return <StaleCard nav={nav} s={s} />;

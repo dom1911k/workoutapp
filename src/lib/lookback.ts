@@ -304,7 +304,7 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
     pauses: d.pauses.filter((p) => (p.end ?? '9999') > from && p.start <= to).map((p) => pauseWords(p, today)),
     activities: await activitiesBetween(from, to),
     programme: settings ? programme(settings.programmeId).name : undefined,
-    sessionsPerWeek: settings?.days.length,
+    sessionsPerWeek: settings ? programme(settings.programmeId).sessions.length : undefined,
   };
 }
 

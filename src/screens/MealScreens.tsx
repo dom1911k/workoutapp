@@ -9,67 +9,19 @@ import { numbers } from '../components/FoodSheets';
 import { PotSheet } from '../components/PotSheet';
 import { DescribeSheet } from '../components/AiSheets';
 import { useAi } from '../lib/ai';
-import { NumberField, Seg, TextField, TimeField } from '../components/inputs';
+import { NumberField, Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Button, Empty, RowButton, Screen, Section, Skeleton } from '../components/ui';
-import { mealAt, mealNumbers, type Anchor, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
+import { loggedMeals, mealAt, mealNumbers, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
 import { portionOf, regram, scaleItems, type Per100 } from '../engine/foods';
 import { TEMPLATES } from '../engine/templates';
-import { ANCHORS_MAX, ANCHORS_MIN, SNACK_SHARE } from '../engine/tuning';
 import { blsByCode } from '../lib/catalog';
 import { dayKey } from '../lib/day';
 import { db, newId, setMeta } from '../lib/db';
-import { anchors as getAnchors, logSaved, saveAnchors, saveMeal, saveUsual, savedMeals, undoLog, usualMeals } from '../lib/food';
+import { anchors as getAnchors, entriesOn, logSaved, saveMeal, saveUsual, savedMeals, undoLog, usualMeals } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { fmtNum } from '../lib/num';
-
-/** §6.1: 3–5 meal anchors with a time and a share of the day. Breakfast, lunch and dinner are main meals. */
-export function MealTimesScreen({ nav }: { nav: Nav }) {
-  const stored = useLiveQuery(getAnchors, []);
-  const [a, setA] = useState<Anchor[] | null>(null);
-  if (!stored) return <Screen title="Meal times" onBack={nav.back}><Skeleton /></Screen>;
-  const list = a ?? stored;
-  const change = (next: Anchor[]) => {
-    setA(next);
-    void saveAnchors(next);
-  };
-  const total = Math.round(list.reduce((s, x) => s + x.share, 0) * 100);
-  return (
-    <Screen title="Meal times" subtitle="The Eat screen is built around these. A day is complete when every main meal is logged or skipped." onBack={nav.back}>
-      {list.map((x, i) => (
-        <Section key={x.id} label={x.name || 'Meal'} right={x.main ? 'main meal' : 'optional'}>
-          <TextField label="Name" value={x.name} onChange={(name) => change(list.map((y, k) => (k === i ? { ...y, name } : y)))} />
-          <div className="flex gap-2">
-            <TimeField stack className="flex-1" label="Time" value={x.time} onChange={(time) => change(list.map((y, k) => (k === i ? { ...y, time } : y)))} />
-            <NumberField stack className="w-28" label="Share" unit="%" decimal={false} value={Math.round(x.share * 100)} onChange={(n) => n !== undefined && change(list.map((y, k) => (k === i ? { ...y, share: n / 100 } : y)))} />
-          </div>
-          <Seg
-            options={[
-              { value: 1, label: 'Main meal' },
-              { value: 0, label: 'Optional' },
-            ]}
-            value={x.main ? 1 : 0}
-            onChange={(v) => change(list.map((y, k) => (k === i ? { ...y, main: !!v } : y)))}
-          />
-          {list.length > ANCHORS_MIN && (
-            <Button kind="quiet" className="w-full" onClick={() => change(list.filter((_, k) => k !== i))}>
-              Remove {x.name.toLowerCase()}
-            </Button>
-          )}
-        </Section>
-      ))}
-      <p className="px-1 text-[15px] text-soft">
-        Shares add up to {total}%{total !== 100 ? ', they’re scaled to 100% when targets arrive' : ''}. They split calories and protein once there are targets.
-      </p>
-      {list.length < ANCHORS_MAX && (
-        <Button kind="fill" className="w-full" onClick={() => change([...list, { id: newId(), name: 'Snack', time: '21:00', share: SNACK_SHARE, main: false }])}>
-          Add a meal time
-        </Button>
-      )}
-    </Screen>
-  );
-}
 
 /** §6.2, §6.3 my meals: usual meals, saved meals, and dishes I cook to start from. */
 export function MealsScreen({ nav }: { nav: Nav }) {
@@ -429,7 +381,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
           m={potLog}
           onClose={() => nav.back()}
           onLog={async ({ share, keep }) => {
-            const meal = mealAt(anchorsList, new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+            const meal = mealAt(anchorsList, loggedMeals(await entriesOn(dayKey())));
             const e = await logSaved(potLog, meal, dayKey(), { share, keep });
             lightTap();
             toast(`${e.name} logged.`, { undo: () => undoLog(e) });

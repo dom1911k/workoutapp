@@ -1,14 +1,14 @@
 import { active, conflicts, presetGoals, progress, type Conflict, type Goal, type GoalData, type Progress } from '../engine/goals';
-import type { Anchor, Entry } from '../engine/food';
+import { gapShare, type Anchor, type Entry } from '../engine/food';
 import { pauseOn, type Phase } from '../engine/phases';
+import { programme } from '../engine/programme';
 import { bestOf, bestRecord, currentLevel } from '../engine/strength';
-import { REGULAR_MEAL_MIN } from '../engine/tuning';
 import { trend } from '../engine/weight';
 import { addDays, dayKey, weekStart } from './day';
 import { db, newId } from './db';
 import { anchors as getAnchors } from './food';
 import { allPauses, steer } from './phases';
-import { doneSessions, exerciseById, pastRecords, toHistory } from './training';
+import { doneSessions, exerciseById, getSettings, pastRecords, toHistory } from './training';
 
 /**
  * §3 goals on the phone. Every phase comes with sensible goals already set; a new phase parks the
@@ -39,8 +39,8 @@ export async function goalsForPhase(p: Phase, today = dayKey()) {
   if (goals.some((g) => g.phaseId === p.id)) return;
   for (const g of active(goals)) await saveGoal({ ...g, role: 'parked', main: false });
   const { ensureDayTargets } = await import('./targets');
-  const t = await ensureDayTargets(today);
-  for (const g of presetGoals(p.type, { phaseId: p.id, today, bench: await benchLevels(), proteinTarget: t?.protein }, newId)) await saveGoal(g);
+  const [t, settings] = [await ensureDayTargets(today), await getSettings()];
+  for (const g of presetGoals(p.type, { phaseId: p.id, today, bench: await benchLevels(), proteinTarget: t?.protein, perWeek: settings ? programme(settings.programmeId).sessions.length : undefined }, newId)) await saveGoal(g);
 }
 
 /** Goals for the phase I'm in, the first time Stage 3 opens. */
@@ -51,13 +51,7 @@ export async function ensureGoals(today = dayKey()) {
   if (p) await goalsForPhase(p.resumes ? (st.now?.then ?? p) : p, today);
 }
 
-const hhmm = (t: number) => {
-  const d = new Date(t);
-  return d.getHours() * 60 + d.getMinutes();
-};
-const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-
-/** What progress needs: lift levels, the weight trend, sessions a week, protein and meal times. */
+/** What progress needs: lift levels, the weight trend, sessions a week, protein and gaps between meals. */
 export async function goalData(goals: Goal[], today = dayKey()): Promise<Record<string, GoalData>> {
   const [sessions, pauses] = await Promise.all([doneSessions(), allPauses()]);
   const weighIns = trend((await db.weighIns.toArray()) as unknown as { day: string; kg: number }[]);
@@ -69,16 +63,15 @@ export async function goalData(goals: Goal[], today = dayKey()): Promise<Record<
     if (!sessions.length || from < sessions[0].day || week.some((d) => pauseOn(pauses, d))) return undefined;
     return sessions.filter((s) => s.day >= from && s.day <= addDays(from, 6)).length;
   });
-  // Protein and meal times over the last 2 weeks.
+  // Protein and gaps between meals over the last 2 weeks.
   const from = addDays(today, -14);
   const anchors: Anchor[] = await getAnchors();
   const entries = (await db.foodLog.where('day').between(from, today, true, false).toArray()) as unknown as Entry[];
   const days = [...new Set(entries.map((e) => e.day))];
   const proteinDays = days.map((d) => entries.filter((e) => e.day === d && e.kind === 'food' && !e.planned).reduce((s, e) => s + (e.protein ?? 0), 0)).filter((p) => p > 0);
   const protein = proteinDays.length ? Math.round(proteinDays.reduce((a, b) => a + b, 0) / proteinDays.length) : undefined;
-  const mains = entries.filter((e) => e.kind === 'food' && !e.planned && anchors.some((a) => a.main && a.id === e.meal));
-  const onTime = mains.map((e) => Math.abs(hhmm(e.at) - mins(anchors.find((a) => a.id === e.meal)!.time)) <= REGULAR_MEAL_MIN);
-  const regular = onTime.length ? Math.round((onTime.filter(Boolean).length / onTime.length) * 100) / 100 : undefined;
+  const share = gapShare(anchors, days.map((d) => ({ day: d, entries: entries.filter((e) => e.day === d), paused: !!pauseOn(pauses, d) })));
+  const regular = share === undefined ? undefined : Math.round(share * 100) / 100;
 
   const waist = ((await db.measurements.where('kind').equals('waist').toArray()) as unknown as { day: string; cm: number }[])
     .sort((a, b) => (a.day < b.day ? -1 : 1))
@@ -122,7 +115,7 @@ export async function goalName(g: Goal): Promise<string> {
   if (g.kind === 'weight') return g.targetKg !== undefined ? `Weight to ${g.targetKg.toFixed(1)} kg` : `Weight trend ${rate(g.rate)}`;
   if (g.kind === 'sessions') return `${g.target} sessions a week`;
   if (g.kind === 'protein') return `Protein ${g.target} g a day`;
-  if (g.kind === 'regular') return `Meals on time ${Math.round((g.target ?? 0) * 100)} %`;
+  if (g.kind === 'regular') return `No long gaps between meals, ${Math.round((g.target ?? 0) * 100)} % of days`;
   if (g.kind === 'waist') return `Waist ${fmt(g.target)} cm`;
   return g.name ?? 'My number';
 }
@@ -187,7 +180,7 @@ export function progressWords(g: Goal, p: Progress): string {
   }
   if (g.kind === 'sessions') return p.now === undefined ? `Goal ${g.target} a week. Counted from the first full week.` : `${p.now} a week lately. Goal ${g.target}.${hold}`;
   if (g.kind === 'protein') return p.now === undefined ? `Goal ${g.target} g a day. Nothing logged yet.` : `About ${p.now} g a day lately. Goal ${g.target} g.${hold}`;
-  if (g.kind === 'regular') return p.now === undefined ? `Goal ${Math.round((g.target ?? 0) * 100)} % on time.` : `${Math.round(p.now * 100)} % of main meals on time lately. Goal ${Math.round((g.target ?? 0) * 100)} %.${hold}`;
+  if (g.kind === 'regular') return p.now === undefined ? `Goal ${Math.round((g.target ?? 0) * 100)} % of days. Counted from days with every main meal logged.` : `${Math.round(p.now * 100)} % of days without a long gap lately. Goal ${Math.round((g.target ?? 0) * 100)} %.${hold}`;
   if (g.kind === 'waist' && p.now === undefined) return `Goal ${g.target ?? '–'} cm. Measure your waist in Progress, every 2 weeks.`;
   if (p.now === undefined) return `Goal ${g.target ?? '–'} ${g.unit ?? ''}. Add a number when you have one.`;
   return `${p.now} ${g.unit ?? ''} now${p.start !== undefined && p.start !== p.now ? `, from ${p.start}` : ''}. Goal ${g.target} ${g.unit ?? ''}.${hold}`;

@@ -26,6 +26,11 @@ export interface AddRequest {
   /** A barcode already scanned. */
   code?: string;
 }
+/** The day open on the Eat screen: the + of the tab bar adds to that one. */
+let eatDay: string | undefined;
+export const setEatDay = (day?: string) => void (eatDay = day);
+export const addDay = () => eatDay;
+
 let pending: AddRequest = {};
 let listener: ((r: AddRequest) => void) | undefined;
 

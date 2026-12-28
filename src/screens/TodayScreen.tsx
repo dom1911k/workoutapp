@@ -1,316 +1,205 @@
 import { useState, type ReactNode } from 'react';
-import { SyncNotice } from '../components/SyncLine';
-import { laptop } from '../lib/mode';
-import { useLiveQuery } from '../lib/live';
+import { ArrowUp, Camera, ClipboardCheck, Dumbbell, Flag, Footprints, Play, Scale as ScaleIcon, Target, Utensils } from 'lucide-react';
 import type { Nav } from '../App';
-import { Check, ScanLine } from 'lucide-react';
-import { AddSheet, MissingCard, numbers, useFoodDay, UsualRow } from '../components/FoodSheets';
-import { FoodFlow } from '../components/FoodFlow';
-import { LowBody, useTooLittle } from '../components/EatCards';
-import { leftSentence, mealTargetText, useDayTargets } from '../components/Targets';
-import { logOffer, offerWord, potFacts, PotLines, PotSheet } from '../components/PotSheet';
-import { toast } from '../components/Toast';
-import { dayPicture } from '../engine/targets';
-import { confirmPlanned, logFromPot, saveEntry, undoLog } from '../lib/food';
-import { potsFor, type OpenPot } from '../lib/pots';
-import { lightTap } from '../lib/haptics';
-import { Gear } from '../components/Gear';
-import { ActiveCard, OfferCards } from '../components/TrainCards';
-import { Button, Hero, List, RoundButton, Screen, Section, Skeleton } from '../components/ui';
-import { UpdateNotice } from '../components/Updates';
-import { useWeight, WeighInCard } from '../components/WeighIn';
-import { WeekDots } from '../components/Week';
-import { Breakfast, Dinner, Night, Plate, RackArt, Scale } from '../components/Drawings';
-import { askAboutYesterday, mealNumbers, nextMeal, totals, usualFor } from '../engine/food';
-import { SIZE_MINUTES, SNACK_BEFORE_TRAINING_H, TODAY_HOURS, VACATION_SESSION_MIN, WEIGH_IN_UNTIL_HOUR } from '../engine/tuning';
-import { addDays, afterMidnight, dayKey } from '../lib/day';
-import { fmtWeight } from '../lib/num';
-import { activityLine } from '../engine/activities';
-import { activitiesBetween } from '../lib/activities';
-import { trainOverview } from '../lib/overview';
-import { todaySteer } from '../lib/phases';
-import { reachedGoal } from '../lib/goals';
-import { planFree, startSession } from '../lib/session';
-import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, ReviewBody } from '../components/SteerCards';
-import { ReachedBody } from './GoalsScreen';
 import { CameraBody, FillCardBody, FillSheet, fillWord, RangeBody } from '../components/AiSheets';
+import { DoneToday, gapWords, MealCard, mealIcon, MealRow, type DoneItem } from '../components/DayCards';
+import { Night, Plate, RackArt, Scale } from '../components/Drawings';
+import { LowBody, useTooLittle } from '../components/EatCards';
+import { AddSheet, eatenAt, EntrySheet, hhmm, mealName, MissingCard, useFoodDay } from '../components/FoodSheets';
+import { Gear } from '../components/Gear';
+import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, reviewWords } from '../components/SteerCards';
+import { SyncNotice } from '../components/SyncLine';
+import { andList, endSentence, useDayTargets } from '../components/Targets';
+import { toast } from '../components/Toast';
+import { ActiveCard, OfferCards } from '../components/TrainCards';
+import { Button, Heading, Hero, ItemRow, List, QuietRow, Screen, Section, Skeleton } from '../components/ui';
+import { UpdateNotice } from '../components/Updates';
+import { WeekDots } from '../components/Week';
+import { useWeight, WeighInCard } from '../components/WeighIn';
+import { activityLine } from '../engine/activities';
 import { dayRange } from '../engine/ai';
-import type { Entry } from '../engine/food';
+import { askAboutYesterday, isSnack, nextMeal, type Entry } from '../engine/food';
+import { decide, lastAte, REVIEW, TRAIN, WEIGH } from '../engine/now';
+import { PHASE_NAMES } from '../engine/phases';
+import { dayPicture } from '../engine/targets';
+import { SIZE_MINUTES, TODAY_ROWS, VACATION_SESSION_MIN } from '../engine/tuning';
+import { activitiesBetween } from '../lib/activities';
+import { addDays, afterMidnight, dayKey } from '../lib/day';
+import { setMeta } from '../lib/db';
+import { reachedGoal } from '../lib/goals';
+import { useLiveQuery } from '../lib/live';
 import { closeNoteCard, noteCardNow } from '../lib/lookback';
+import { fmtNum, fmtWeight } from '../lib/num';
+import { trainOverview, type Overview } from '../lib/overview';
+import { todaySteer, type TodaySteer } from '../lib/phases';
+import { planFree, startSession } from '../lib/session';
+import { bringUp, doingNow, later, notToday, taps as getTaps, yourDay } from '../lib/today';
+import { useNow } from '../lib/useNow';
+import { ReachedBody } from './GoalsScreen';
 import { NoteBody, noteTitle } from './LookBackScreens';
 
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
 /** "Thursday". Until 04:00 the day before still counts, and the line under it says so. */
 const weekday = (day: string) => WEEKDAY.format(new Date(`${day}T12:00`));
 
-const hhmm = (t = Date.now()) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-
-interface Card {
-  key: string;
-  label: string;
-  right?: string;
-  /** What the big card says and shows. Without a title it takes the label. */
-  title?: ReactNode;
-  sub?: ReactNode;
-  art?: ReactNode;
-  /** `first`: the first open card is the big green one, with the one apricot button (§10.6). */
-  body: (first: boolean) => ReactNode;
-}
-
-/** The drawing for a usual meal: the bowl of oats for oats, the plate for anything else. */
-const mealArt = (name: string) => (/\boat|porridge|muesli|müsli|hafer/i.test(name) ? <Breakfast /> : <Plate />);
-
 /**
- * §10.1 Today changes with the day. Never more than 3 open cards: the first is the big green one,
- * the others are white. Finished things shrink to one line. The phase and the week's dots are
- * always at the top.
+ * §10.1 Today shows one thing as the big card, and the rest of the day as quiet rows below it. What
+ * comes first is decided in engine/now.ts, from what I've done, my order and my taps. What's done
+ * shrinks to one line. The phase and the week's dots are always at the top.
  */
-export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
-  const now = fixed ?? Date.now();
+export function TodayScreen({ nav }: { nav: Nav }) {
+  const now = useNow();
   const today = dayKey(now);
   const yesterday = addDays(today, -1);
-  const o = useLiveQuery(() => trainOverview(fixed ?? Date.now()), [today, fixed]);
+  const o = useLiveQuery(() => trainOverview(), [today]);
   const f = useFoodDay(today);
   const y = useFoodDay(yesterday);
   const w = useWeight();
   const tg = useDayTargets(today);
   const low = useTooLittle(f?.anchors);
-  const s = useLiveQuery(() => todaySteer(fixed ?? Date.now()), [today, fixed]);
+  const s = useLiveQuery(() => todaySteer(), [today]);
+  const mine = useLiveQuery(async () => ({ day: await yourDay(), taps: await getTaps(today) }), [today]);
   const reached = useLiveQuery(async () => (await reachedGoal(today)) ?? null, [today]);
   const note = useLiveQuery(async () => (await noteCardNow(today)) ?? null, [today]);
   const other = useLiveQuery(() => activitiesBetween(today, today), [today]);
   const [add, setAdd] = useState<string | null>(null);
-  const [scan, setScan] = useState<string | null>(null);
+  const [edit, setEdit] = useState<Entry | null>(null);
   const [fillId, setFillId] = useState<string | null>(null);
-  const [pot, setPot] = useState<{ o: OpenPot; meal: string } | null>(null);
+  const [more, setMore] = useState(false);
   // Right after the day turns, the overview can still be yesterday's for a moment.
-  if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || reached === undefined || note === undefined) return <Screen title={weekday(today)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
+  if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || !mine || reached === undefined || note === undefined) return <Screen title={weekday(today)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
   if (!o) return null;
 
-  const hour = new Date(now).getHours() + (afterMidnight(now) ? 24 : 0);
-  const time = hhmm(now);
-  const open: Card[] = [];
-  const done: string[] = [];
-
-  const paused = s.st.now?.paused;
   const tracking = tg.t?.tracking ?? 'full';
-  const mealOf = (id: string) => f.anchors.find((a) => a.id === id)?.name ?? 'Between meals';
-  // §6.6 photos taken and not filled in yet, today: one card each, after the next meal.
-  const fillCards: Card[] = f.entries
-    .filter((e) => e.fill)
-    .map((e: Entry) => ({ key: `fill-${e.id}`, label: mealOf(e.meal), right: fillWord(e.fill!), body: (first) => <FillCardBody e={e} first={first} onOpen={() => setFillId(e.id)} /> }));
-  const doneLine = (name: string, mine: Entry[]) => {
-    const food = mine.filter((e) => e.kind === 'food' && !e.fill);
-    if (food.length) return paused ? `${name}: ${food.map((e) => (e.name ?? 'ate').toLowerCase()).join(', ')}` : `${name}: ${food.map((e) => e.name ?? 'food').join(', ')}, ${numbers(totals(food))}`;
-    if (mine.some((e) => e.fill)) return undefined;
-    return `${name}: ${mine[0].kind === 'skipped' ? 'skipped' : 'don’t know'}`;
+  const missing = tracking === 'off' ? [] : askAboutYesterday(y.anchors, y.entries);
+
+  // ---- Not part of the day itself: rows at the end, opened one at a time ----
+  const extras: { id: string; name: string; detail: string; icon: typeof Camera; art?: ReactNode; body: ReactNode }[] = [];
+  if (tracking !== 'off')
+    for (const e of f.entries.filter((x) => x.fill))
+      extras.push({ id: `fill-${e.id}`, name: mealName(f.anchors, e.meal), detail: fillWord(e.fill!), icon: Camera, art: <Plate />, body: <FillCardBody e={e} first onOpen={() => setFillId(e.id)} /> });
+  if (missing.length) extras.push({ id: 'missing', name: 'Yesterday', detail: `${andList(missing.map((m) => m.name.toLowerCase()))} ${missing.length > 1 ? 'are' : 'is'} missing`, icon: Utensils, body: <MissingCard day={yesterday} missing={missing} /> });
+  if (low && tracking === 'full') extras.push({ id: 'low', name: 'Eating too little', detail: `${fmtNum(low.under)} kcal under for ${low.days} days`, icon: Utensils, body: <LowBody anchors={f.anchors} low={low} first /> });
+  if (s.end) {
+    const name = PHASE_NAMES[s.st.now!.phase.type];
+    extras.push({ id: 'end', name: s.end.reason === 'long-cut' ? 'A break?' : `The ${name} ends`, detail: s.end.reason === 'long-cut' ? `after ${s.end.cutWeeks} weeks of cutting` : 'what comes next?', icon: Flag, body: <EndBody q={s.end} st={s.st} nav={nav} first /> });
+  }
+  if (reached) extras.push({ id: 'reached', name: 'Goal reached', detail: reached.name, icon: Target, body: <ReachedBody v={reached} first /> });
+  if (s.proposal) extras.push({ id: 'plan', name: 'Your plan', detail: 'a suggestion to look at', icon: Flag, body: <ProposalBody st={s.st} nav={nav} first /> });
+
+  const weighed = w.all.find((x) => x.day === today);
+  const doing = doingNow({ now, o, s, anchors: f.anchors, entries: f.entries, weighed: !!weighed, targets: tg.t, day: mine.day, taps: mine.taps, extras: extras.map((x) => x.id) });
+  const d = decide(doing);
+  const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries) : undefined;
+  const trained = o.done.filter((x) => x.day === today);
+  const trend = w.collecting ?? (w.last ? `Trend ${fmtWeight(w.last.trend)} kg` : undefined);
+  const minutes = `${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min`;
+  const facts = [...((o.settings.size ?? 'full') === 'full' ? [`${o.exercises} exercises`] : []), minutes];
+
+  // ---- Moving things around: every one with Undo ----
+  const nameOf = (id: string) => (id === WEIGH ? 'Weigh-in' : id === TRAIN ? o.next.name : id === REVIEW ? 'Weekly review' : (extras.find((x) => x.id === id)?.name ?? mealName(f.anchors, id)));
+  const up = (id: string) => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    void bringUp(id);
   };
+  const down = (id: string) => () => void later(id, f.anchors.some((a) => a.id === id)).then((undo) => toast(`${nameOf(id)} moved down.`, { undo }));
+  const laterFor = (id: string) => (d.later ? down(id) : undefined);
 
-  // §6.7 after 5+ days without an entry: one question first, nothing else.
-  if (s.gap && !o.active) {
-    open.push({ key: 'gap', label: 'Welcome back', sub: `${s.gap.days} days without an entry`, body: (first) => <GapBody gap={s.gap!} first={first} /> });
-  } else if (paused && !(o.active && !o.stale)) {
-    // §6.7 on a pause: no weigh-ins, no review, nothing expected.
-    if (s.backHome) open.push({ key: 'home', label: 'Vacation', right: 'return day', title: 'Back home?', sub: 'Today is the day you planned to be back.', body: (first) => <BackHomeBody st={s.st} nav={nav} first={first} /> });
-    if (paused.kind === 'ill') open.push({ key: 'ill', label: 'Ill', title: 'Get well', sub: 'Nothing to do here.', body: (first) => <IllBody nav={nav} first={first} /> });
-    else {
-      const logged = new Set(f.entries.map((e) => e.meal));
-      const next = paused.level !== 'off' ? nextMeal(f.anchors, hhmm(now), logged) : undefined;
-      if (next && paused.level === 'camera') open.push({ key: `photo-${next.id}`, label: next.name, right: next.time, art: <Plate />, body: (first) => <CameraBody day={today} meal={next.id} name={next.name} first={first} onFill={setFillId} /> });
-      else if (next) open.push({ key: `ate-${next.id}`, label: next.name, right: next.time, art: <Plate />, body: (first) => <AteBody meal={next.id} name={next.name} first={first} /> });
-      if (paused.level === 'camera') {
-        open.push(...fillCards);
-        const r = dayRange(f.entries);
-        if (r) open.push({ key: 'range', label: 'Today, roughly', body: () => <RangeBody r={r} /> });
-      }
-      if (!o.trainedToday)
-        open.push({
-          key: 'band',
-          label: 'If you feel like it',
-          body: () => (
-            <div className="space-y-2">
-              <p className="text-[16px] leading-snug">A {VACATION_SESSION_MIN[0]}–{VACATION_SESSION_MIN[1]} minute session with bands or bodyweight fills a dot. Nothing is expected.</p>
-              <Button kind="fill" className="w-full" onClick={async () => nav.open('workout', { id: await startSession(await planFree()) })}>
-                Free session
-              </Button>
-            </div>
-          ),
-        });
-      for (const a of f.anchors) {
-        const mine = f.entries.filter((e) => e.meal === a.id && !e.planned);
-        const line = mine.length ? doneLine(a.name, mine) : undefined;
-        if (line) done.push(line);
-      }
-    }
-    if (o.trainedToday) done.push('Workout done');
-  } else if (o.active && !o.stale) {
-    // During a session: only "Back to your workout".
-    open.push({ key: 'workout', label: 'Workout', title: `${o.active.name} is open`, sub: `since ${hhmm(o.active.startedAt)}`, art: <RackArt />, body: () => <ActiveCard nav={nav} o={o} bare /> });
-  } else {
-    if (o.active) open.push({ key: 'stale', label: 'Open workout', body: () => <ActiveCard nav={nav} o={o} /> });
-
-    // Planned meals aren't eaten yet: they stay the next meal, with "Ate it" (§6.2).
-    const logged = new Set(f.entries.filter((e) => !e.planned).map((e) => e.meal));
-    const t = totals(f.entries);
-    const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries, time) : undefined;
-    const missingY = hour < WEIGH_IN_UNTIL_HOUR ? askAboutYesterday(y.anchors, y.entries) : [];
-    const weighed = w.all.find((x) => x.day === today);
-    const lastFood = f.entries.filter((e) => e.kind === 'food' && !e.planned).pop()?.at;
-    const planMins = o.settings.time ? mins(o.settings.time) : undefined;
-    const beforeTraining = o.plan.training && !o.trainedToday && planMins !== undefined && mins(time) >= planMins - 180;
-    const snack = beforeTraining && (lastFood === undefined ? hour >= 12 : now - lastFood > SNACK_BEFORE_TRAINING_H * 3_600_000);
-    const allLogged = f.status === 'complete';
-
-    const planned = o.plan.text.includes('planned') ? `planned ${o.settings.time ?? ''}`.trim() : undefined;
-    const minutes = `${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min`;
-    const sessionCard: Card = {
-      key: 'train',
-      label: o.next.name,
-      right: planned ?? minutes,
-      sub: planned ? (
-        <>
-          {planned.replace(/^p/, 'P')}
-          <br />
-          {minutes}
-        </>
-      ) : (
-        minutes
-      ),
-      art: <RackArt />,
-      body: (first) => (
-        <div className="space-y-3">
+  const big = (id: string) => {
+    if (id === WEIGH)
+      return (
+        <Hero title="Step on the scale" sub={trend} art={<Scale />}>
+          <WeighInCard primary bare />
+          <QuietRow items={[d.later && ['Later', down(id)], ['Not today', () => void notToday(WEIGH).then((undo) => toast('No weigh-in today.', { undo }))]]} />
+        </Hero>
+      );
+    if (id === REVIEW)
+      return (
+        <Hero title="Weekly review" sub={reviewWords(s.review!.day)}>
+          <Button className="w-full" onClick={() => nav.open('review')}>
+            Look at the week
+          </Button>
+          <QuietRow items={[d.later && ['Later', down(id)]]} />
+        </Hero>
+      );
+    if (id === TRAIN) {
+      const last = lastAte(f.entries);
+      const hungry = tracking !== 'off' && (!last || now - last.at >= mine.day.gapH * 3_600_000);
+      return (
+        <Hero
+          title={o.next.name}
+          sub={facts.map((x) => <span key={x} className="block">{x}</span>)}
+          art={<RackArt />}
+        >
           <OfferCards o={o} />
-          {snack && <p className="text-[16px] leading-snug">Nothing logged for {SNACK_BEFORE_TRAINING_H}+ hours. If you haven’t eaten, a small snack first makes the session easier.</p>}
-          <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={() => nav.open('start', { t: o.next.id })}>
+          {hungry && <p className="text-[16px] leading-snug text-soft">{last ? `Nothing eaten for over ${mine.day.gapH} hours. A` : 'If you haven’t eaten yet, a'} small snack first makes the workout easier.</p>}
+          <Button className="w-full" onClick={() => nav.open('start', { t: o.next.id })}>
             Get ready
           </Button>
-        </div>
-      ),
-    };
-    const mealCard = (id: string): Card => {
-      const a = f.anchors.find((x) => x.id === id)!;
-      const u = usualFor(f.usuals, id, today);
-      const planned = f.entries.filter((e) => e.meal === id && e.planned);
-      // §6.3 a pot cooked in the last days comes first at a main meal, but not at the day's first one.
-      const left = a.main && !planned.length && !u && a.id !== f.anchors[0].id ? potsFor(f.pots, today)[0] : undefined;
-      const ahead = picture?.ahead.find((x) => x.anchor.id === id);
-      // §10.1 midday: lunch with its target. Evening: what's left today, in one sentence.
-      const line = tracking === 'light' && tg.t ? `Protein so far: ${Math.round(t.protein)} of ${tg.t.protein} g.` : picture && tg.t ? (hour >= TODAY_HOURS.evening ? leftSentence(picture, tg.t) : ahead && !picture.comesInLow ? mealTargetText(ahead) : leftSentence(picture, tg.t)) : hour >= TODAY_HOURS.evening && (t.kcal > 0 || t.protein > 0) ? `So far today: ${numbers(t)}.` : undefined;
-      const name = a.name.toLowerCase();
-      const names = planned.map((e) => e.name ?? 'Meal').join(', ');
-      const ateIt = async () => {
-        lightTap();
-        for (const e of planned) await confirmPlanned(e);
-        toast(`${a.name} logged.`, { undo: () => void Promise.all(planned.map((e) => saveEntry(e))) });
-      };
-      // What the big card says. In a white card the same facts are small lines of text.
-      const [title, facts, art] = planned.length
-        ? [names, [`Planned for ${name}`, numbers(totals(planned.map((e) => ({ ...e, planned: false }))))], <Dinner key="art" />]
-        : u
-          ? [u.name, [`Your usual ${name}`, numbers(mealNumbers(u.items))], mealArt(u.name)]
-          : left
-            ? [left.pot.name, potFacts(left, today), <Dinner key="art" />]
-            : [a.main ? `What’s for ${name}?` : a.name, line ? [line] : [], <Plate key="art" />];
-      return {
-        key: `meal-${id}`,
-        label: a.name,
-        right: a.time,
-        title,
-        sub: facts.map((x) => <span key={x} className="block">{x}</span>),
-        art,
-        body: (first) => (
-          <div className="space-y-3">
-            {line && !(first && facts[0] === line) && <p className={`leading-snug ${first ? 'text-[15px] text-soft' : 'text-[16px]'}`}>{line}</p>}
-            {planned.length > 0 ? (
-              <>
-                {!first &&
-                  planned.map((e) => (
-                    <p key={e.id} className="text-[17px] leading-snug">
-                      <b>{e.name ?? 'Meal'}</b>
-                      <span className="block text-[15px] text-soft">planned, {numbers(e)}</span>
-                    </p>
-                  ))}
-                <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={() => void ateIt()}>
-                  <Check size={22} strokeWidth={2.4} aria-hidden /> Ate it
-                </Button>
-              </>
-            ) : u ? (
-              <UsualRow u={u} day={today} main={a.main} big={first} />
-            ) : (
-              <>
-                {left && (
-                  <>
-                    {!first && <PotLines o={left} day={today} />}
-                    <div className="flex gap-2">
-                      <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={() => void logOffer(left, id, today)}>
-                        Ate {offerWord(left).toLowerCase()}
-                      </Button>
-                      <Button kind="fill" className="flex-1" onClick={() => setPot({ o: left, meal: id })}>
-                        Other
-                      </Button>
-                    </div>
-                  </>
-                )}
-                <div className="flex gap-2">
-                  <Button kind={first && !left ? 'primary' : 'fill'} className="flex-1" onClick={() => setAdd(id)}>
-                    Add {name}
-                  </Button>
-                  {!laptop && <RoundButton icon={ScanLine} label="Scan a pack" onClick={() => setScan(id)} className={first && !left ? '!h-15 !w-15' : '!h-13 !w-13 in-[.on-hero]:!h-14 in-[.on-hero]:!w-14'} />}
-                </div>
-              </>
-            )}
-          </div>
-        ),
-      };
-    };
+          <QuietRow
+            items={[
+              d.later && ['Later', down(id)],
+              o.workout === 'open' && ['Not today', () => void setMeta('restDay', today).then(() => toast(`Not today. ${o.next.name} waits for you.`, { undo: () => setMeta('restDay', null) }))],
+            ]}
+          />
+        </Hero>
+      );
+    }
+    const x = extras.find((e) => e.id === id);
+    if (x)
+      return (
+        <Hero title={x.name} art={x.art}>
+          {x.body}
+          {/* The end of a phase has its own "Ask me later". */}
+          <QuietRow items={[id !== 'end' && ['Later', down(id)]]} />
+        </Hero>
+      );
+    const a = f.anchors.find((m) => m.id === id);
+    return a && <MealCard f={f} a={a} day={today} t={tg.t} picture={picture} gap={d.why === 'gap' ? gapWords(f.anchors, f.entries, now, trained[trained.length - 1]?.endedAt) : undefined} onLater={laterFor(id)} />;
+  };
 
-    // Late evening with everything logged: "That's it for today." Nothing else.
-    if (hour >= TODAY_HOURS.late && allLogged && !o.active) {
-      open.length = 0;
-      open.push({ key: 'night', label: 'Today', title: 'That’s it for today', body: () => null });
-    } else {
-      // §10.1 review day, from midday: the review, on top.
-      if (s.review) open.push({ key: 'review', label: 'Weekly review', body: (first) => <ReviewBody nav={nav} first={first} day={s.review!.day} /> });
-      if (hour < WEIGH_IN_UNTIL_HOUR && !weighed) open.push({ key: 'weigh', label: 'Weigh-in', title: 'Step on the scale', sub: w.collecting ?? (w.last ? `Trend ${fmtWeight(w.last.trend)} kg` : undefined), art: <Scale />, body: (first) => <WeighInCard primary={first} bare={first} /> });
-      // Tracking Off in this phase: weigh-ins only, no meal cards.
-      const next = tracking === 'off' ? undefined : nextMeal(f.anchors, time, logged);
-      // Before training: the session comes first.
-      if (beforeTraining) open.push(sessionCard);
-      if (next) open.push(mealCard(next.id));
-      if (tracking !== 'off') open.push(...fillCards);
-      // §6.5 a real alert, right after the next meal.
-      if (low && tracking === 'full') open.push({ key: 'low', label: 'Eating too little', body: (first) => <LowBody anchors={f.anchors} low={low} first={first} /> });
-      // §2 at the planned end of a phase; §3 a goal reached; the first plan, once.
-      if (s.end) open.push({ key: 'end', label: s.end.reason === 'long-cut' ? 'A break?' : 'Phase ends', body: (first) => <EndBody q={s.end!} st={s.st} nav={nav} first={first} /> });
-      if (reached) open.push({ key: 'reached', label: 'Goal reached', body: (first) => <ReachedBody v={reached} first={first} /> });
-      if (s.proposal) open.push({ key: 'plan', label: 'Your plan', body: (first) => <ProposalBody st={s.st} nav={nav} first={first} /> });
-      if (missingY.length && tracking !== 'off' && !s.afterGap) open.push({ key: 'missing', label: 'Yesterday', body: (first) => <MissingCard day={yesterday} missing={missingY} first={first} /> });
-      if (!beforeTraining && o.plan.training && !o.trainedToday) open.push(sessionCard);
-      // §6.7 right after a gap: one action, usually a Short session or the next meal. No backlog.
-      if (s.afterGap) {
-        const one = open.find((c) => c.key === 'train') ?? open.find((c) => c.key.startsWith('meal-'));
-        open.length = 0;
-        if (one) open.push(one);
-      }
+  const row = (id: string) => {
+    if (id === WEIGH) return <ItemRow key={id} icon={ScaleIcon} title="Weigh-in" detail="only before your first meal" onClick={() => up(id)} label="Weigh in now" action={{ icon: ArrowUp }} />;
+    if (id === REVIEW) return <ItemRow key={id} icon={ClipboardCheck} title="Weekly review" detail="about 3 minutes" onClick={() => up(id)} action={{ icon: Play, label: 'Open the weekly review', on: () => nav.open('review') }} />;
+    if (id === TRAIN) {
+      const rest = o.workout === 'rest';
+      return <ItemRow key={id} icon={Dumbbell} title={rest ? 'Rest day' : o.next.name} detail={rest ? `${o.next.name} is next, if you feel like it` : facts.join(', ')} onClick={() => up(id)} action={{ icon: Play, label: `Get ready for ${o.next.name}`, on: () => nav.open('start', { t: o.next.id }) }} />;
     }
+    const x = extras.find((e) => e.id === id);
+    if (x) return <ItemRow key={id} icon={x.icon} title={x.name} detail={x.detail} onClick={() => up(id)} action={{ icon: ArrowUp }} />;
+    const a = f.anchors.find((m) => m.id === id);
+    return a && <MealRow key={id} f={f} a={a} day={today} card={d.one} picture={tracking === 'full' ? picture : undefined} onTap={() => up(id)} onAdd={() => setAdd(id)} />;
+  };
 
-    if (weighed) done.push(`Weighed in: ${fmtWeight(weighed.kg)} kg`);
-    for (const a of f.anchors) {
-      const mine = f.entries.filter((e) => e.meal === a.id && !e.planned);
-      const line = mine.length ? doneLine(a.name, mine) : undefined;
-      if (line) done.push(line);
-    }
-    if (o.trainedToday) {
-      const s = o.done.filter((d) => d.day === today).pop();
-      if (s) done.push(`${s.name} done. Next: ${o.next.name}`);
-    }
+  // ---- What I did ----
+  const done: DoneItem[] = [];
+  const firstMeal = f.entries.filter((e) => e.kind === 'food' && !e.planned)[0];
+  if (weighed) {
+    const before = firstMeal && f.anchors.find((a) => a.id === firstMeal.meal && !isSnack(a) && firstMeal.at > weighed.at);
+    done.push({ key: 'weigh', at: weighed.at, icon: ScaleIcon, title: 'Weigh-in', detail: `${fmtWeight(weighed.kg)} kg${before ? `, before ${before.name.toLowerCase()}` : ''}`, word: 'weigh-in', on: () => nav.open('weight') });
   }
-
+  for (const meal of new Set(f.entries.filter((e) => !e.planned && !e.fill).map((e) => e.meal))) {
+    const es = f.entries.filter((e) => e.meal === meal && !e.planned && !e.fill);
+    const food = es.filter((e) => e.kind === 'food');
+    const name = mealName(f.anchors, meal);
+    const time = food[0] && eatenAt(food[0]);
+    const open = () => (es.length === 1 ? setEdit(es[0]) : nav.tab('eat'));
+    done.push(
+      food.length
+        ? { key: meal, at: food[0].at, icon: mealIcon(f.anchors, meal), title: food.map((e) => e.name ?? 'Food').join(', '), detail: time ? `${name} at ${time}` : name, word: name.toLowerCase(), on: open }
+        : { key: meal, at: es[0].at, icon: mealIcon(f.anchors, meal), title: name, detail: es[0].kind === 'skipped' ? 'skipped' : 'don’t know', word: `${name.toLowerCase()} (${es[0].kind === 'skipped' ? 'skipped' : 'don’t know'})`, on: open },
+    );
+  }
+  for (const x of trained) {
+    const mins = x.endedAt ? Math.round((x.endedAt - x.startedAt) / 60_000) : 0;
+    done.push({ key: x.id, at: x.endedAt ?? x.startedAt, icon: Dumbbell, title: x.name, detail: mins > 0 && !x.past ? `${mins} minutes, done at ${hhmm(x.endedAt!)}` : 'done', word: x.name, on: () => nav.open('session', { id: x.id }) });
+  }
   // §5.8 only noted: no dot, no change to the plan.
-  for (const a of other ?? []) done.push(activityLine(a));
+  for (const a of other ?? []) done.push({ key: a.id, at: a.at, icon: Footprints, title: a.name, detail: activityLine(a).slice(a.name.length + 2), word: a.name.toLowerCase(), on: () => nav.open('history') });
+  const single = weighed && done.length === 1 ? `Weighed in, ${fmtWeight(weighed.kg)} kg` : undefined;
 
-  const shown = open.slice(0, 3);
+  const rows = d.rows.map(row).filter(Boolean);
+  const shown = more || rows.length <= TODAY_ROWS + 1 ? rows : rows.slice(0, TODAY_ROWS);
   return (
     <Screen
       title={weekday(today)}
@@ -328,40 +217,35 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
     >
       <UpdateNotice />
       <SyncNotice onOpen={() => nav.open('sync')} />
-      {shown.map((c, i) => (
-        <div key={c.key} data-card>
-          {i ? (
-            <Section label={c.label} right={c.right}>
-              {c.body(false)}
-            </Section>
-          ) : c.key === 'night' ? (
-            <Hero title={c.title} className="overflow-hidden">
-              <div className="-mx-5 -mb-5">
-                <Night />
-              </div>
-            </Hero>
-          ) : (
-            <Hero title={c.title ?? c.label} sub={c.sub ?? c.right} art={c.art}>
-              {c.body(true)}
-            </Hero>
-          )}
-        </div>
-      ))}
-      {!o.active && !o.trainedToday && !paused && !s.gap && !shown.some((c) => c.key === 'train') && (
-        <List>
-          <div className="flex min-h-16 items-center gap-3 py-2">
-            <p className="flex-1 text-[16px] leading-snug">{o.plan.text}.</p>
-            {/* §10.3: today's workout is always two taps away, even when its card isn't open yet. */}
-            {o.plan.training && (
-              <Button kind="fill" className="-mr-1.5 shrink-0" onClick={() => nav.open('start', { t: o.next.id })}>
-                Get ready
-              </Button>
+      <div key={d.one ?? 'done'} data-card className="space-y-4">
+        {d.why === 'takeover' ? (
+          <Takeover kind={d.one as 'gap' | 'pause' | 'workout'} nav={nav} o={o} s={s} entries={f.entries} anchors={f.anchors} today={today} onFill={setFillId} />
+        ) : d.one ? (
+          big(d.one)
+        ) : (
+          <Hero title="That’s it for today" sub={tracking === 'full' && tg.t && picture && firstMeal ? endSentence(picture, tg.t) : undefined} className="overflow-hidden">
+            <div className="-mx-5 -mb-5">
+              <Night />
+            </div>
+          </Hero>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <section className="space-y-2.5">
+          <Heading right={d.one && 'tap to do it first'}>Also today</Heading>
+          <List round>
+            {shown}
+            {shown.length < rows.length && (
+              <button onClick={() => setMore(true)} className="flex min-h-13 w-full items-center justify-center text-[16px] font-semibold text-soft active:opacity-60">
+                {rows.length - shown.length} more
+              </button>
             )}
-          </div>
-        </List>
+          </List>
+        </section>
       )}
+      <DoneToday items={done} all={!d.one} single={single} />
       {note && (
-        // §9: one of my own notes, as I wrote it. Not one of the 3 cards, and no comment from the app.
+        // §9: one of my own notes, as I wrote it. Below the list, and no comment from the app.
         <Section label="Your note" right={noteTitle(note, today)}>
           <NoteBody n={note} />
           <Button kind="quiet" className="w-full" onClick={() => void closeNoteCard()}>
@@ -369,37 +253,74 @@ export function TodayScreen({ nav, now: fixed }: { nav: Nav; now?: number }) {
           </Button>
         </Section>
       )}
-      {done.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="px-1 text-[17px]">Done</h2>
-          <ul className="surface rows px-4">
-            {done.map((d) => (
-              <li key={d} className="flex min-h-13 items-center gap-3 py-2.5 text-[16px] leading-snug">
-                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-ink text-bg" aria-hidden>
-                  <Check size={15} strokeWidth={3} />
-                </span>
-                <span className="min-w-0 flex-1">{d}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {pot && (
-        <PotSheet
-          open={[pot.o]}
-          day={today}
-          onClose={() => setPot(null)}
-          onLog={async ({ share, from }) => {
-            const e = await logFromPot(from!, share, pot.meal, today);
-            lightTap();
-            toast(`${e.name} logged.`, { undo: () => undoLog(e) });
-            setPot(null);
-          }}
-        />
-      )}
       {add && <AddSheet day={today} meal={add} onClose={() => setAdd(null)} />}
-      {fillId && <FillSheet id={fillId} mealName={mealOf(f.entries.find((e) => e.id === fillId)?.meal ?? '')} onClose={() => setFillId(null)} />}
-      {scan && <FoodFlow start="scan" target={{ kind: 'log', day: today, meal: scan, mealName: f.anchors.find((a) => a.id === scan)?.name ?? 'Meal' }} onClose={() => setScan(null)} />}
+      {edit && <EntrySheet entry={edit} anchors={f.anchors} onClose={() => setEdit(null)} />}
+      {fillId && <FillSheet id={fillId} mealName={mealName(f.anchors, f.entries.find((e) => e.id === fillId)?.meal ?? '')} onClose={() => setFillId(null)} />}
     </Screen>
+  );
+}
+
+/** What takes over the whole of Today: a workout that's open, a pause, or the question after days without an entry. */
+function Takeover({ kind, nav, o, s, entries, anchors, today, onFill }: { kind: 'gap' | 'pause' | 'workout'; nav: Nav; o: Overview; s: TodaySteer; entries: Entry[]; anchors: Parameters<typeof nextMeal>[0]; today: string; onFill: (id: string) => void }) {
+  // §6.7 after 5+ days without an entry: one question first, nothing else.
+  if (kind === 'gap')
+    return (
+      <Hero title="Welcome back" sub={`${s.gap!.days} days without an entry`}>
+        <GapBody gap={s.gap!} first />
+      </Hero>
+    );
+  // During a workout only the way back to it. Left open for hours: finish it or discard it (§5.7).
+  if (kind === 'workout')
+    return o.stale ? (
+      <Hero title="Open workout">
+        <ActiveCard nav={nav} o={o} />
+      </Hero>
+    ) : (
+      <Hero title={`${o.active!.name} is open`} sub={`since ${hhmm(o.active!.startedAt)}`} art={<RackArt />}>
+        <ActiveCard nav={nav} o={o} bare />
+      </Hero>
+    );
+
+  // §6.7 on a pause: no weigh-ins, no review, nothing expected.
+  const paused = s.st.now!.paused!;
+  const cards: { key: string; title: string; sub?: string; art?: ReactNode; body: (first: boolean) => ReactNode }[] = [];
+  if (s.backHome) cards.push({ key: 'home', title: 'Back home?', sub: 'Today is the day you planned to be back.', body: (first) => <BackHomeBody st={s.st} nav={nav} first={first} /> });
+  if (paused.kind === 'ill') cards.push({ key: 'ill', title: 'Get well', sub: 'Nothing to do here.', body: (first) => <IllBody nav={nav} first={first} /> });
+  else {
+    const next = paused.level !== 'off' ? nextMeal(anchors, new Set(entries.map((e) => e.meal))) : undefined;
+    if (next) cards.push({ key: next.id, title: next.name, art: <Plate />, body: (first) => (paused.level === 'camera' ? <CameraBody day={today} meal={next.id} name={next.name} first={first} onFill={onFill} /> : <AteBody meal={next.id} name={next.name} first={first} />) });
+    if (paused.level === 'camera') {
+      for (const e of entries.filter((x) => x.fill)) cards.push({ key: `fill-${e.id}`, title: `${mealName(anchors, e.meal)}, ${fillWord(e.fill!)}`, body: (first) => <FillCardBody e={e} first={first} onOpen={() => onFill(e.id)} /> });
+      const r = dayRange(entries);
+      if (r) cards.push({ key: 'range', title: 'Today, roughly', body: () => <RangeBody r={r} /> });
+    }
+    if (!o.trainedToday)
+      cards.push({
+        key: 'band',
+        title: 'If you feel like it',
+        body: (first) => (
+          <div className="space-y-2">
+            <p className="text-[16px] leading-snug">A {VACATION_SESSION_MIN[0]}–{VACATION_SESSION_MIN[1]} minute session with bands or bodyweight fills a dot. Nothing is expected.</p>
+            <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={async () => nav.open('workout', { id: await startSession(await planFree()) })}>
+              Free session
+            </Button>
+          </div>
+        ),
+      });
+  }
+  const [first, ...rest] = cards;
+  return (
+    <>
+      {first && (
+        <Hero title={first.title} sub={first.sub} art={first.art}>
+          {first.body(true)}
+        </Hero>
+      )}
+      {rest.slice(0, 2).map((c) => (
+        <Section key={c.key} label={c.title}>
+          {c.body(false)}
+        </Section>
+      ))}
+    </>
   );
 }

@@ -1,8 +1,8 @@
-import { mealNumbers, type Anchor, type Entry, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
+import { inOrder, isSnack, mealNumbers, withMeal, withTimes, type Anchor, type Entry, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
 import { forAmount, scaleItems, type Food } from '../engine/foods';
 import type { Prep } from '../engine/search';
 import type { CookedPot, Keep } from '../engine/pots';
-import { DEFAULT_ANCHORS } from '../engine/tuning';
+import { DEFAULT_ANCHORS, SNACK_SHARE } from '../engine/tuning';
 import type { WeighIn } from '../engine/weight';
 import { dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
@@ -15,12 +15,19 @@ import { ensureDayTargets } from './targets';
  * numbers, so changing a saved meal later never changes what was logged.
  */
 
-export const anchors = () => getMeta<Anchor[]>('anchors', DEFAULT_ANCHORS.map((a) => ({ ...a })));
-/** Meal times also move the phone's reminders. */
+/** My meals in my order (§6.1), also from an old backup or an older Rack, whose list may be mixed up. */
+export const anchors = async () => inOrder(await getMeta<Anchor[]>('anchors', DEFAULT_ANCHORS.map((a) => ({ ...a }))));
 export const saveAnchors = async (a: Anchor[]) => {
-  await setMeta('anchors', a);
+  await setMeta('anchors', withTimes(a));
   await syncReminders();
 };
+/** Switches the snack on. Between the meals before the last main one, for the lists. */
+export async function addSnack() {
+  const a = await anchors();
+  if (a.some(isSnack)) return;
+  const last = a.map((x) => x.main).lastIndexOf(true);
+  await saveAnchors(withMeal(a, { id: 'snack', name: 'Snack', share: SNACK_SHARE, main: false }, last < 0 ? a.length : last));
+}
 
 export async function entriesOn(day: string): Promise<Entry[]> {
   return ((await db.foodLog.where('day').equals(day).toArray()) as unknown as Entry[]).sort((a, b) => a.at - b.at);
@@ -67,6 +74,17 @@ export async function removeEntry(e: Entry): Promise<() => Promise<void>> {
 /** Skipped or "don't know" for a meal: real information, never shown as eaten. */
 export async function mark(day: string, meal: string, kind: 'skipped' | 'unknown'): Promise<Entry> {
   return addEntry({ day, meal, kind });
+}
+
+/** "Skip" on a meal: a plan for it goes too. The answer puts everything back. */
+export async function skipMeal(day: string, meal: string): Promise<() => Promise<void>> {
+  const back: (() => Promise<void>)[] = [];
+  for (const e of (await entriesOn(day)).filter((x) => x.meal === meal && x.planned)) back.push(await removeEntry(e));
+  const e = await mark(day, meal, 'skipped');
+  return async () => {
+    await deleteEntry(e.id);
+    for (const f of back) await f();
+  };
 }
 
 export const usualMeals = async () => (await db.usualMeals.toArray()) as unknown as UsualMeal[];

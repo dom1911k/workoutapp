@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from '../lib/live';
 import type { Anchor, Entry } from '../engine/food';
 import { dayPicture, type DayPicture, type Targets } from '../engine/targets';
+import { LOW_END_KCAL } from '../engine/tuning';
 import { dayKey } from '../lib/day';
 import { db } from '../lib/db';
 import { ChevronDown } from 'lucide-react';
@@ -23,8 +24,6 @@ export function useDayTargets(day: string): { t?: Targets; missing: string[] } |
     return { missing: (await bodyNow()).missing };
   }, [day]);
 }
-
-const hhmm = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export const kcalText = (n: number) => `${fmtNum(n)} kcal`;
 
@@ -72,10 +71,7 @@ function Bar({ label, value, of, eaten, planned, band, max }: { label: string; v
   );
 }
 
-/** "Lunch: around 810 kcal, 43 g protein." */
-export const mealTargetText = (a: DayPicture['ahead'][number]) => `${a.anchor.name}: around ${kcalText(a.kcal)}, ${a.protein} g protein${a.bigger ? ' (a bit more today)' : ''}.`;
-
-/** What's left today, in one sentence (§10.1 evening). */
+/** What's left today, in one sentence: on the card of the last open meal (§10.1). */
 export function leftSentence(p: DayPicture, t: Targets): string {
   if (p.over !== undefined) return `Around ${fmtNum(p.over)} over today. Nothing to do.`;
   if (p.onTarget) return p.eaten.protein >= t.protein ? 'On target today, protein too.' : `On target. Protein: ${Math.max(0, Math.round(t.protein - p.eaten.protein))} g to go.`;
@@ -84,9 +80,28 @@ export function leftSentence(p: DayPicture, t: Targets): string {
   return `Left today${planned}: about ${kcalText(p.left.kcal)} and ${p.left.protein} g protein.`;
 }
 
+/** "lunch, Upper B and dinner" */
+export const andList = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : (words[0] ?? ''));
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The sentence on top of Eat: what there's room for, also after what's planned. */
+export function eatSentence(p: DayPicture, t: Targets, planned: string[]): string {
+  if (p.over !== undefined || p.onTarget || p.comesInLow) return leftSentence(p, t);
+  const room = `room for ${kcalText(p.left.kcal)} and ${p.left.protein} g protein`;
+  if (planned.length) return `${capital(andList(planned))} ${planned.length > 1 ? 'are' : 'is'} planned. After that there’s ${room}.`;
+  return p.eaten.kcal || p.eaten.protein ? `There’s ${room} today.` : `Nothing logged yet. There’s ${room}.`;
+}
+
+/** §10.1 the last words of the day, when nothing is open any more. */
+export function endSentence(p: DayPicture, t: Targets): string {
+  if (p.over !== undefined) return leftSentence(p, t);
+  if (p.onTarget) return p.left.protein > 0 ? `On target today. Protein was ${p.left.protein} g under.` : 'On target today, protein too.';
+  return t.kcal - p.eaten.kcal > LOW_END_KCAL ? 'It came in a bit low on food. A normal breakfast tomorrow is all it takes.' : 'Food came out about right.';
+}
+
 /**
- * §6.1, §6.5 the top of the Eat screen: eaten against the band, the next meal's target and
- * what's left. Only calories and protein up front; carbs and fat one tap away.
+ * §6.1, §6.5 the top of the Eat screen: eaten against the band and what there's room for. Only
+ * calories and protein up front; carbs and fat one tap away.
  */
 export function DayTargets({ t, anchors, entries, isToday, ahead }: {
   t: Targets;
@@ -97,12 +112,12 @@ export function DayTargets({ t, anchors, entries, isToday, ahead }: {
   ahead?: boolean;
 }) {
   const [more, setMore] = useState(false);
-  const p = dayPicture(t, anchors, entries, isToday ? hhmm() : '23:59');
+  const p = dayPicture(t, anchors, entries, !isToday);
   const food = entries.filter((e) => e.kind === 'food' && !e.planned);
   const carbs = food.reduce((s, e) => s + (e.carbs ?? 0), 0);
   const fat = food.reduce((s, e) => s + (e.fat ?? 0), 0);
   const unknownMacros = food.some((e) => e.carbs === undefined || e.fat === undefined);
-  const next = isToday ? p.ahead[0] : undefined;
+  const plans = anchors.filter((a) => entries.some((e) => e.planned && e.meal === a.id)).map((a) => a.name.toLowerCase());
   const shown = ahead ? p.planned : p.eaten;
   const sentence = ahead
     ? p.over !== undefined
@@ -111,7 +126,7 @@ export function DayTargets({ t, anchors, entries, isToday, ahead }: {
         ? 'The plan is on target.'
         : `Not planned yet: about ${kcalText(p.left.kcal)} and ${p.left.protein} g protein.`
     : isToday
-      ? leftSentence(p, t)
+      ? eatSentence(p, t, plans)
       : p.onTarget
         ? 'On target.'
         : p.over !== undefined
@@ -134,10 +149,7 @@ export function DayTargets({ t, anchors, entries, isToday, ahead }: {
   );
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <Sentence>{sentence}</Sentence>
-        {next && !p.comesInLow && <p className="text-[16px] leading-snug text-soft">{mealTargetText(next)}</p>}
-      </div>
+      <Sentence>{sentence}</Sentence>
       {ahead ? (
         bars
       ) : (

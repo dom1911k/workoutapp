@@ -3,8 +3,8 @@ import { DEFAULT_SET_PACE_S, LIGHTER_WEEK_AFTER_WEEKS, READINESS_LOW_COUNT, SESS
 import type { Programme, SessionTemplate } from './types';
 
 /**
- * §5.1: a queue, not a calendar. The next session is always the next one in line; nothing is
- * ever missed or overdue. My preferred days only colour the words.
+ * §5.1: a queue, not a calendar. The next session is always the next one in line, on whatever day
+ * I like; nothing is ever missed or overdue.
  */
 
 export interface DoneSession {
@@ -30,13 +30,13 @@ export function queueFrom(p: Programme, next: SessionTemplate): SessionTemplate[
 }
 
 /**
- * §5.1: the week's dots: 4 that fill up, more if I do more. Monday to Sunday, so they start
- * empty every Monday without comment.
+ * §5.1: the week's dots: 4 that fill up (3 with three workouts a week), more if I do more. Monday
+ * to Sunday, so they start empty every Monday without comment.
  */
-export function weekDots(done: DoneSession[], today: string): { filled: number; total: number } {
+export function weekDots(done: DoneSession[], today: string, perWeek: number = SESSIONS_PER_WEEK): { filled: number; total: number } {
   const monday = weekStart(today);
   const filled = done.filter((d) => d.day >= monday && d.day <= today).length;
-  return { filled, total: Math.max(SESSIONS_PER_WEEK, filled) };
+  return { filled, total: Math.max(perWeek, filled) };
 }
 
 /** 0 = Monday … 6 = Sunday. */
@@ -44,29 +44,8 @@ export const weekday = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay(
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/** "this evening", "this morning" … from a time like "18:30". */
-export function partOfDay(time: string): string {
-  const h = Number(time.split(':')[0]);
-  return h < 12 ? 'this morning' : h < 17 ? 'this afternoon' : 'this evening';
-}
-
-/**
- * §5.1 Today's line from my preferred days: "Planned for this evening", or "Rest day. Next:
- * Lower A, probably tomorrow". Without preferred days: just the next session.
- */
-export function planLine(o: { today: string; days: number[]; time?: string; next: string; trainedToday: boolean }): { training: boolean; text: string } {
-  const { today, days, next } = o;
-  if (!days.length) return { training: !o.trainedToday, text: o.trainedToday ? `Next: ${next}` : `Next: ${next}, whenever suits you` };
-  if (!o.trainedToday && days.includes(weekday(today))) return { training: true, text: `${next}, planned for ${o.time ? partOfDay(o.time) : 'today'}` };
-  for (let k = 1; k <= 7; k++) {
-    const d = addDays(today, k);
-    if (days.includes(weekday(d))) {
-      const when = k === 1 ? 'tomorrow' : `on ${WEEKDAYS[weekday(d)]}`;
-      return { training: false, text: `${o.trainedToday ? 'Done for today' : 'Rest day'}. Next: ${next}, probably ${when}` };
-    }
-  }
-  return { training: false, text: `Next: ${next}` };
-}
+/** §5.1 what's next, without a day: "Lower B is up next, on whatever day you like." */
+export const upNext = (next: string) => `${next} is up next, on whatever day you like.`;
 
 /** §5.1: trained the same muscles yesterday → suggest a rest day or a Short session. */
 export function sameMusclesAsYesterday(done: DoneSession[], today: string, next: string[]): string[] {

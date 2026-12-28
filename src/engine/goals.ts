@@ -31,7 +31,7 @@ export interface Goal {
   /** Bodyweight trend: a range per week in % of bodyweight, and optionally a weight to reach. */
   rate?: [number, number];
   targetKg?: number;
-  /** Sessions a week, g protein a day, the share of main meals at regular times (0–1), or waist in cm. */
+  /** Sessions a week, g protein a day, the share of days without a long gap between meals (0–1), or waist in cm. */
   target?: number;
   /** Custom: a name, a unit, whether higher is better, and the numbers I enter. */
   name?: string;
@@ -50,7 +50,7 @@ export const KIND_NAMES: Record<GoalKind, string> = {
   weight: 'Bodyweight trend',
   sessions: 'Sessions a week',
   protein: 'Protein average',
-  regular: 'Meals at regular times',
+  regular: 'No long gaps between meals',
   waist: 'Waist',
   custom: 'Your own number',
 };
@@ -76,6 +76,8 @@ export interface PresetContext {
   /** Bench press: estimated max now, and the all-time best (old records included). */
   bench?: { now?: number; best?: number };
   proteinTarget?: number;
+  /** Workouts a week in my programme: 4, or 3 with full body. */
+  perWeek?: number;
 }
 
 /**
@@ -85,7 +87,7 @@ export interface PresetContext {
 export function presetGoals(type: PhaseType, c: PresetContext, newId: () => string): Goal[] {
   const g = (o: Omit<Goal, 'id' | 'since' | 'phaseId' | 'createdAt'>): Goal => ({ id: newId(), since: c.today, phaseId: c.phaseId, createdAt: Date.now(), ...o });
   const benchNow = c.bench?.now;
-  const sessions = (role: GoalRole, main = false) => g({ kind: 'sessions', role, main, target: SESSIONS_PER_WEEK });
+  const sessions = (role: GoalRole, main = false) => g({ kind: 'sessions', role, main, target: c.perWeek ?? SESSIONS_PER_WEEK });
   const weight = (t: PhaseType, role: GoalRole, main = false) => {
     const b = weightBand(t);
     return b ? g({ kind: 'weight', role, main, rate: [b[0], b[1]] }) : undefined;
@@ -185,7 +187,7 @@ export interface GoalData {
   sessions?: (number | undefined)[];
   /** Average protein a day over the last 2 weeks (days with food logged). */
   protein?: number;
-  /** Share of main meals at regular times over the last 2 weeks. */
+  /** Share of days without a long gap between meals over the last 2 weeks. */
   regular?: number;
   /** Waist measurements in cm, oldest first (§7). */
   waist?: { day: string; value: number }[];

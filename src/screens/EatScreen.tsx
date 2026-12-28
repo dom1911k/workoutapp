@@ -1,27 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, ListChecks, Plus, CalendarDays, Clock, CookingPot } from 'lucide-react';
-import { useLiveQuery } from '../lib/live';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, CookingPot, ListChecks, Plus, SlidersHorizontal } from 'lucide-react';
 import type { Nav } from '../App';
-import { AddSheet, EntrySheet, mealName, numbers, useFoodDay, UsualRow } from '../components/FoodSheets';
 import { FillSheet, fillWord } from '../components/AiSheets';
-import { FoodFlow } from '../components/FoodFlow';
-import { DayTargets, useDayTargets } from '../components/Targets';
+import { leftAt, MealCard, mealIcon, MealRow } from '../components/DayCards';
 import { LowCard, ReminderCard } from '../components/EatCards';
+import { FoodFlow } from '../components/FoodFlow';
+import { AddSheet, eatenAt, EntrySheet, mealName, numbers, plusMeal, useFoodDay } from '../components/FoodSheets';
 import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
+import { DayTargets, useDayTargets } from '../components/Targets';
 import { toast } from '../components/Toast';
-import { Button, Heading, List, Screen, Section, Skeleton, Tile } from '../components/ui';
-import { BETWEEN, mealAt, mealNumbers, totals, usualFor, type Anchor, type Entry, type UsualMeal } from '../engine/food';
-import { dayPicture } from '../engine/targets';
+import { Button, Heading, ItemRow, List, Screen, Section, Skeleton, Tile } from '../components/ui';
+import { loggedMeals, mealNumbers, openSnack, totals, usualFor, type Anchor, type Entry, type UsualMeal } from '../engine/food';
+import { mealLine } from '../engine/now';
+import { dayPicture, roomForSnack } from '../engine/targets';
 import { PLAN_DAYS } from '../engine/tuning';
 import { addDays, dayKey } from '../lib/day';
 import { getMeta, setMeta } from '../lib/db';
-import { combineEntries, confirmPlanned, copyEntries, deleteEntry, logFromPot, saveEntry, undoLog } from '../lib/food';
-import type { OpenPot } from '../lib/pots';
+import { confirmPlanned, copyEntries, deleteEntry, logFromPot, saveEntry, undoLog } from '../lib/food';
 import { lightTap } from '../lib/haptics';
-import { onAddRequest } from '../lib/navBus';
+import { useLiveQuery } from '../lib/live';
+import { onAddRequest, setEatDay } from '../lib/navBus';
+import { steer } from '../lib/phases';
+import type { OpenPot } from '../lib/pots';
+import { bringUp, later, taps as getTaps } from '../lib/today';
 import { dayName } from './HistoryScreen';
-
-const hhmm = (t = Date.now()) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 const STATUS: Record<string, string> = {
   complete: 'Complete: every main meal logged or skipped',
@@ -38,18 +40,18 @@ const comes = (day: string, anchors: Anchor[], usuals: UsualMeal[], entries: Ent
   });
 
 /**
- * §10.2 Eat: what's left as a sentence and two bars, then the day by meals with usual meals filled
- * in, arrows for other days. Adding: at each meal, or + in the tab bar, which picks the meal.
- * Days ahead are for planning (§6.2): nothing counts there until it's eaten.
+ * §10.2 Eat: one sentence and two bars, the next open meal as the same card as on Today, then what
+ * I've eaten with the time I ate it. The arrows open past days to fill in, and days ahead to plan
+ * (§6.2): nothing counts there until it's eaten. + in the tab bar adds to the day that's open.
  */
 export function EatScreen({ nav }: { nav: Nav }) {
   const today = dayKey();
   const [day, setDay] = useState(today);
   const f = useFoodDay(day);
   const tg = useDayTargets(day);
-  const asked = useLiveQuery(() => getMeta('usualAsked', false), []);
-  const [add, setAdd] = useState<{ meal: string; scan?: boolean } | null>(null);
-  const [scan, setScan] = useState<{ meal: string; code?: string } | null>(null);
+  const mine = useLiveQuery(async () => ({ taps: await getTaps(today), paused: !!(await steer(today)).now?.paused, asked: await getMeta('usualAsked', false) }), [today]);
+  const [add, setAdd] = useState<string | null>(null);
+  const [scan, setScan] = useState<{ meal?: string; code?: string } | null>(null);
   const [edit, setEdit] = useState<Entry | null>(null);
   const [fill, setFill] = useState<Entry | null>(null);
   const [pot, setPot] = useState<OpenPot | null>(null);
@@ -58,24 +60,91 @@ export function EatScreen({ nav }: { nav: Nav }) {
     () =>
       onAddRequest((r) => {
         setDay(dayKey());
-        if (r.code || r.scan) setScan({ meal: r.meal ?? '', code: r.code });
-        else if (r.meal) setAdd({ meal: r.meal });
+        if (r.code || r.scan) setScan({ meal: r.meal, code: r.code });
+        else if (r.meal) setAdd(r.meal);
       }),
     [],
   );
-  if (!f || !tg) return <Screen title="Eat"><Skeleton /></Screen>;
+  useEffect(() => {
+    setEatDay(day);
+    return () => setEatDay();
+  }, [day]);
+  if (!f || !tg || !mine) return <Screen title="Eat"><Skeleton /></Screen>;
   const t = totals(f.entries);
   const isToday = day === today;
   const ahead = day > today;
-  const mains = f.anchors.filter((a) => a.main);
-  // Planning is mostly about dinner: the last main meal that's still free.
-  const free = mains.filter((a) => !f.entries.some((e) => e.meal === a.id) && !usualFor(f.usuals, a.id, day));
-  const plusMeal = isToday ? mealAt(f.anchors, hhmm()) : ahead ? ((free.pop() ?? mains.pop())?.id ?? f.anchors[0].id) : (f.missing[0]?.id ?? f.anchors[0].id);
+  const next = plusMeal(f, day);
   const inFridge = f.pots.filter((o) => !o.toCook);
+  const potMeal = leftAt(f, day) ?? next;
   const planned = ahead ? [...f.entries, ...comes(day, f.anchors, f.usuals, f.entries)] : f.entries;
   const breakfastUsual = f.usuals.some((u) => u.anchor === 'breakfast');
-  const slots = [...f.anchors.map((a) => ({ id: a.id, name: a.name, time: a.time, main: a.main })), { id: BETWEEN, name: 'Between meals', time: '', main: false }];
-  const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries, isToday ? hhmm() : '23:59') : undefined;
+  const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries, !isToday) : undefined;
+  const tracking = tg.t?.tracking ?? 'full';
+
+  // ---- Today: the next open meal as the card, the other open ones as rows ----
+  const snack = openSnack(f.anchors, loggedMeals(f.entries));
+  const open = isToday && tracking !== 'off' ? mealLine(f.anchors, f.entries, mine.taps) : [];
+  const card = mine.paused ? undefined : open[0];
+  const showSnack = isToday && tracking !== 'off' && snack && snack !== card && !open.includes(snack) && ((picture && !mine.paused && roomForSnack(picture)) || f.entries.some((e) => e.planned && e.meal === snack.id));
+  const others = [...open.filter((a) => a !== card), ...(showSnack ? [snack] : [])];
+  const offered = new Set([...(card ? [card.id] : []), ...others.map((a) => a.id)]);
+  // What's planned for a meal shows on its card or row; everything else is in the list below.
+  const list = f.entries.filter((e) => !(e.planned && offered.has(e.meal))).reverse();
+  const place = (meal: string) => (f.anchors.findIndex((a) => a.id === meal) + 1 || f.anchors.length + 1);
+
+  const entryRow = (e: Entry) => {
+    const name = mealName(f.anchors, e.meal);
+    const time = eatenAt(e);
+    const change = () => (e.fill ? setFill(e) : setEdit(e));
+    if (e.kind !== 'food') return <ItemRow key={e.id} icon={mealIcon(f.anchors, e.meal)} title={name} detail={e.kind === 'skipped' ? 'skipped' : 'don’t know'} onClick={change} />;
+    return (
+      <ItemRow
+        key={e.id}
+        icon={mealIcon(f.anchors, e.meal)}
+        title={e.name ?? 'Food'}
+        detail={
+          <>
+            <span className="block">{e.planned ? `${name}, planned` : time ? `${name} at ${time}` : name}</span>
+            {e.fill && <span className="block">{fillWord(e.fill)}</span>}
+          </>
+        }
+        value={e.fill ? undefined : tracking === 'light' ? (e.protein !== undefined ? `${Math.round(e.protein)} g protein` : undefined) : e.kcal !== undefined ? numbers({ kcal: e.kcal, estimate: e.estimate }) : numbers(e)}
+        onClick={change}
+        action={
+          e.planned && !ahead
+            ? {
+                icon: Check,
+                label: `Ate ${e.name ?? 'it'}`,
+                on: async () => {
+                  await confirmPlanned(e);
+                  lightTap();
+                  toast(`${e.name ?? 'Meal'} logged.`, { undo: () => void saveEntry(e) });
+                },
+              }
+            : undefined
+        }
+      />
+    );
+  };
+
+  // ---- Another day: a past one shows what's missing first; one ahead is a single list in my order ----
+  const slots = (ahead ? f.anchors : f.missing).filter((a) => !f.entries.some((e) => e.meal === a.id && (ahead || !e.planned)));
+  const slotRow = (a: Anchor) => {
+    const usual = ahead ? usualFor(f.usuals, a.id, day) : undefined;
+    return ahead ? (
+      <ItemRow
+        key={a.id}
+        icon={mealIcon(f.anchors, a.id)}
+        title={a.name}
+        detail={usual ? `your usual, ${usual.name}` : 'nothing planned yet'}
+        label={`Plan ${a.name.toLowerCase()}`}
+        onClick={() => setAdd(a.id)}
+        action={{ icon: Plus }}
+      />
+    ) : (
+      <MealRow key={a.id} f={f} a={a} day={day} missing onTap={() => setAdd(a.id)} onAdd={() => setAdd(a.id)} />
+    );
+  };
 
   return (
     <Screen
@@ -103,6 +172,36 @@ export function EatScreen({ nav }: { nav: Nav }) {
         </div>
       )}
 
+      {card && (
+        <MealCard
+          key={card.id}
+          f={f}
+          a={card}
+          day={day}
+          t={tg.t}
+          picture={picture}
+          onLater={open.length > 1 ? () => void later(card.id, true).then((undo) => toast(`${card.name} moved down.`, { undo })) : undefined}
+        />
+      )}
+      {(others.length > 0 || ahead || (!isToday && slots.length > 0)) && (
+        <section className="space-y-2.5">
+          {card && <Heading right="tap to do it first">Also today</Heading>}
+          <List round>
+            {others.map((a) => (
+              <MealRow key={a.id} f={f} a={a} day={day} card={card?.id} picture={tracking === 'full' && !mine.paused ? picture : undefined} onTap={() => void bringUp(a.id)} onAdd={() => setAdd(a.id)} />
+            ))}
+            {!isToday && !ahead && slots.map(slotRow)}
+            {ahead && [...slots.map((a) => ({ at: place(a.id), row: slotRow(a) })), ...f.entries.map((e) => ({ at: place(e.meal), row: entryRow(e) }))].sort((x, y) => x.at - y.at).map((x) => x.row)}
+          </List>
+        </section>
+      )}
+      {!ahead && list.length > 0 && (
+        <section className="space-y-2.5">
+          {(others.length > 0 || (!isToday && slots.length > 0)) && <Heading>Eaten</Heading>}
+          <List round>{list.map(entryRow)}</List>
+        </section>
+      )}
+
       {isToday && !tg.t && tg.missing.length > 0 && (
         <Section label="Targets">
           <p className="text-[16px] leading-snug">For calorie and protein targets I need your {tg.missing.join(', ')}.</p>
@@ -114,7 +213,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
       {isToday && <LowCard anchors={f.anchors} />}
       {isToday && <ReminderCard anchors={f.anchors} />}
 
-      {isToday && !breakfastUsual && !asked && (
+      {isToday && !breakfastUsual && !mine.asked && f.anchors.some((a) => a.id === 'breakfast') && (
         <Section label="Your usual breakfast">
           <p className="text-[16px] leading-snug">If breakfast is mostly the same, set it once. From then on it’s one tap each morning.</p>
           <div className="flex gap-2">
@@ -128,96 +227,17 @@ export function EatScreen({ nav }: { nav: Nav }) {
         </Section>
       )}
 
-      {slots.map((a) => {
-        const mine = f.entries.filter((e) => e.meal === a.id);
-        const usual = a.id !== BETWEEN ? usualFor(f.usuals, a.id, day) : undefined;
-        const food = mine.filter((e) => e.kind === 'food' && !e.planned);
-        const goal = picture?.ahead.find((x) => x.anchor.id === a.id);
-        const word = ahead ? (usual && !mine.length ? 'Something else' : 'Plan') : a.main && !mine.length ? 'Add or skip' : 'Add';
-        const right = food.length > 1 ? numbers(totals(food)) : goal && isToday ? `${a.time}, ~${goal.kcal} kcal, ${goal.protein} g` : a.time;
-        return (
-          <Section key={a.id} label={a.name} right={right} className="rows !space-y-0 !px-4 !py-0">
-            {mine.map((e) => (
-              <div key={e.id} className="flex items-center gap-2">
-                <button onClick={() => (e.fill ? setFill(e) : setEdit(e))} className="flex min-h-[62px] min-w-0 flex-1 items-center gap-3 py-2 text-left active:opacity-60">
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-[16px] leading-snug tracking-[-0.012em] ${e.kind !== 'food' ? 'font-bold text-soft' : 'font-bold'}`}>
-                      {e.kind === 'skipped' ? 'Skipped' : e.kind === 'unknown' ? 'Don’t know' : (e.name ?? 'Food')}
-                    </span>
-                    {e.fill && <span className="block text-[15px] leading-snug text-soft">{fillWord(e.fill)}</span>}
-                    {/* Planned: the numbers go under the name, to leave room for "Ate it". */}
-                    {e.planned && <span className="block text-[15px] leading-snug text-soft">planned, {numbers(e)}</span>}
-                  </span>
-                  {e.kind === 'food' && !e.planned && !e.fill && <span className="max-w-[46%] shrink-0 text-right text-[15px] leading-snug font-semibold text-soft">{numbers(e)}</span>}
-                </button>
-                {e.planned && !ahead && (
-                  <Button
-                    kind="fill"
-                    className="shrink-0"
-                    onClick={async () => {
-                      await confirmPlanned(e);
-                      lightTap();
-                      toast(`${e.name ?? 'Meal'} logged.`, { undo: () => void saveEntry(e) });
-                    }}
-                  >
-                    <Check size={20} strokeWidth={2.4} aria-hidden /> Ate it
-                  </Button>
-                )}
-                {e.fill && (
-                  <Button kind="fill" className="shrink-0" onClick={() => setFill(e)}>
-                    {e.fill.state === 'ready' ? 'Check' : 'Fill in'}
-                  </Button>
-                )}
-              </div>
-            ))}
-            {!mine.length && usual && ahead && (
-              <p className="py-3 text-[16px] leading-snug font-bold tracking-[-0.012em]">
-                {usual.name}
-                <span className="block text-[15px] font-bold tracking-normal text-soft">your usual, {numbers(mealNumbers(usual.items))}</span>
-              </p>
-            )}
-            {!mine.length && usual && !ahead && (
-              <div className="py-3.5">
-                <UsualRow u={usual} day={day} main={a.main} />
-              </div>
-            )}
-            {(mine.length > 0 || !usual || ahead) && (
-              <div className="flex items-center justify-between gap-2">
-                <button onClick={() => setAdd({ meal: a.id })} aria-label={`${word}, ${a.name}`} className="flex min-h-14 flex-1 items-center gap-2 text-left text-[16px] font-semibold active:opacity-60">
-                  <Plus size={20} strokeWidth={2.2} aria-hidden /> {word}
-                </button>
-                {/* §6.2 several entries combined into one. */}
-                {food.length > 1 && (
-                  <button
-                    onClick={async () => {
-                      const one = await combineEntries(food, `${a.name}, ${food.length} items`);
-                      if (one) toast(`Combined into one entry. Tap it to rename or save it as a meal.`, { ms: 4000, undo: async () => {
-                        await deleteEntry(one.id);
-                        await Promise.all(food.map((e) => saveEntry(e)));
-                      } });
-                    }}
-                    className="min-h-14 text-[15px] font-semibold text-soft active:opacity-60"
-                  >
-                    Combine into one
-                  </button>
-                )}
-              </div>
-            )}
-          </Section>
-        );
-      })}
-
       {isToday && inFridge.length > 0 && (
         // §6.3 every pot with something left, however old: it may be in the freezer.
         <section className="space-y-2.5">
-          <Heading right={`for ${mealName(f.anchors, plusMeal).toLowerCase()}`}>Left over</Heading>
+          <Heading right={`for ${mealName(f.anchors, potMeal).toLowerCase()}`}>Left over</Heading>
           <List>
             {inFridge.map((o) => (
               <div key={o.pot.id} className="flex items-center gap-2">
                 <button onClick={() => setPot(o)} className="min-h-16 min-w-0 flex-1 py-2.5 text-left active:opacity-60">
                   <PotLines o={o} day={day} />
                 </button>
-                <Button kind="fill" className="shrink-0" onClick={() => void logOffer(o, plusMeal, day)}>
+                <Button kind="fill" className="shrink-0" onClick={() => void logOffer(o, potMeal, day)}>
                   {offerWord(o)}
                 </Button>
               </div>
@@ -231,8 +251,8 @@ export function EatScreen({ nav }: { nav: Nav }) {
           'A plan counts once you tap “Ate it” on the day. The shopping list knows about it.'
         ) : (
           <>
-            {STATUS[f.status]}
-            {f.status === 'open' ? `: ${f.missing.map((m) => m.name.toLowerCase()).join(', ')}` : ''}. Only complete days count in averages.
+            {isToday && f.status === 'not-tracked' ? STATUS.open : STATUS[f.status]}
+            {f.missing.length && (f.status === 'open' || (isToday && f.status === 'not-tracked')) ? `: ${f.missing.map((m) => m.name.toLowerCase()).join(', ')}` : ''}. Only complete days count in averages.
           </>
         )}
       </p>
@@ -249,23 +269,23 @@ export function EatScreen({ nav }: { nav: Nav }) {
         </Button>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Tile icon={CookingPot} onClick={() => nav.open('meals')}>
-          My meals
-        </Tile>
         <Tile icon={ListChecks} onClick={() => nav.open('shopping')}>
           Shopping list
+        </Tile>
+        <Tile icon={CookingPot} onClick={() => nav.open('meals')}>
+          My meals
         </Tile>
         <Tile icon={CalendarDays} onClick={() => nav.open('foodWeek')}>
           This week
         </Tile>
-        <Tile icon={Clock} onClick={() => nav.open('mealTimes')}>
-          Meal times
+        <Tile icon={SlidersHorizontal} onClick={() => nav.open('yourDay')}>
+          Your day
         </Tile>
       </div>
 
-      {add && <AddSheet day={day} meal={add.meal} scan={add.scan} onClose={() => setAdd(null)} />}
+      {add && <AddSheet day={day} meal={add} onClose={() => setAdd(null)} />}
       {scan && (
-        <FoodFlow start="scan" code={scan.code} target={{ kind: 'log', day, meal: scan.meal || plusMeal, mealName: mealName(f.anchors, scan.meal || plusMeal), ...(ahead ? { planned: true } : {}) }} onClose={() => setScan(null)} />
+        <FoodFlow start="scan" code={scan.code} target={{ kind: 'log', day, meal: scan.meal ?? next, mealName: mealName(f.anchors, scan.meal ?? next), ...(ahead ? { planned: true } : {}) }} onClose={() => setScan(null)} />
       )}
       {pot && (
         <PotSheet
@@ -273,7 +293,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
           day={day}
           onClose={() => setPot(null)}
           onLog={async ({ share, from }) => {
-            const e = await logFromPot(from!, share, plusMeal, day);
+            const e = await logFromPot(from!, share, potMeal, day);
             lightTap();
             toast(`${e.name} logged.`, { undo: () => undoLog(e) });
             setPot(null);

@@ -4,7 +4,7 @@ import type { Nav } from '../App';
 import { Seg, TextField } from '../components/inputs';
 import { toast } from '../components/Toast';
 import { Button, Choice, KV, Screen, Section, Skeleton } from '../components/ui';
-import { REVIEW_FROM_HOUR, SIZE_MINUTES } from '../engine/tuning';
+import { SIZE_MINUTES } from '../engine/tuning';
 import { dayKey } from '../lib/day';
 import { answerReview, buildReview, reviewDay, reviews, setReviewDay, skipReview, type Answer, type ReviewNow, type ReviewRow } from '../lib/review';
 
@@ -127,7 +127,7 @@ export function ReviewSettingsScreen({ nav }: { nav: Nav }) {
     <Screen title="Weekly review" subtitle="Once a week, about 3 minutes. Big changes only happen here." onBack={nav.back}>
       <Section label="Day">
         <Seg options={WEEKDAYS} value={data.day} onChange={(d) => void setReviewDay(d)} />
-        <p className="text-[15px] leading-snug text-soft">It shows up on Today from {REVIEW_FROM_HOUR}:00 that day, and the next day if you miss it.</p>
+        <p className="text-[15px] leading-snug text-soft">It comes up on Today that day once a meal is logged, and the next day if you miss it.</p>
       </Section>
       <Section label="Before" right={data.rows.length ? `${data.rows.length}` : undefined}>
         {!data.rows.length && <p className="text-[15px] text-soft">Nothing yet. Every review stays here, with the numbers behind it.</p>}

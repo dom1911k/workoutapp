@@ -1,7 +1,7 @@
 // The way I'll really start (§13): quick start on 21 December, nothing for four weeks, back on
 // Monday 18 January, then four weeks of use, on the real screens at Pixel 9 size with made-up data.
-// On every visit it checks what must always hold: at most 3 open cards on Today, one apricot button,
-// no broken numbers, nothing wider than the screen, no errors. Run: npm run fourweeks
+// On every visit it checks what must always hold: one big card on Today and at most 6 rows under it,
+// one apricot button, no meal time anywhere, no broken numbers, nothing wider than the screen, no errors. Run: npm run fourweeks
 // ANSWER="Not logging" (or Ill) answers the welcome-back question differently.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -50,7 +50,9 @@ async function look(where) {
     const main = document.querySelector('main') ?? document.body;
     return {
       text: main.innerText,
-      cards: main.querySelectorAll('[data-card]').length,
+      heroes: main.querySelectorAll('section.on-hero').length,
+      // The rows of "Also today".
+      rows: [...main.querySelectorAll('section')].find((s) => s.innerText.startsWith('Also today'))?.querySelectorAll('.rows > div').length ?? 0,
       apricot: [...main.querySelectorAll('button')].filter((b) => seen(b) && getComputedStyle(b).backgroundColor === rgb).map((b) => b.innerText.replace(/\s+/g, ' ')),
       wide: document.documentElement.scrollWidth - innerWidth,
     };
@@ -60,7 +62,8 @@ async function look(where) {
   if (!f.text.trim()) bad(`${where}: empty`);
   if (f.wide > 0) bad(`${where}: ${f.wide} px wider than the screen`);
   if (f.apricot.length > 1) bad(`${where}: ${f.apricot.length} apricot buttons (${f.apricot.join(', ')})`);
-  if (where === 'Today' && f.cards > 3) bad(`Today: ${f.cards} open cards`);
+  if (where === 'Today' && (f.heroes !== 1 || f.rows > 6)) bad(`Today: ${f.heroes} big cards, ${f.rows} rows`);
+  if (/around \d\d:\d\d|Planned \d\d:\d\d|at 16:30/.test(f.text)) bad(`${where}: a meal or workout time (${f.text.slice(0, 200)})`);
   return f.text.replace(/\n+/g, ' | ');
 }
 async function visit(t) {
@@ -75,7 +78,7 @@ async function visit(t) {
 
 /** A whole workout by tapping, as planned. */
 async function workout() {
-  await press('Get ready');
+  await press(/^Get ready/);
   await page.waitForSelector('text=Feeling ok today');
   await look('Start');
   await press(/^Start /);
@@ -140,7 +143,7 @@ try {
     // Lunch: logged on most days, one forgotten a week.
     t = await visit('12:50');
     if (await has(/review/i)) say(`review offered: ${t.slice(0, 120)}`);
-    if (weekday === 3) await press('Add lunch').then(() => press(/^Rough guess$/).catch(() => page.getByRole('radio', { name: 'Rough guess' }).click())).then(() => press(/~650/));
+    if (weekday === 3) await press(/^(Something else|Add lunch)$/).then(() => press('Rough guess')).then(() => press(/~650/));
     else if (weekday !== 5) await page.evaluate((d) => window.rackDemo.meal(d, 'lunch', 'Chicken wrap', 680, 38), day);
 
     // Training on Monday, Tuesday, Thursday and Friday. The first two and one in the Cut by hand.
@@ -156,8 +159,8 @@ try {
 
     t = await visit('20:10');
     // Whatever Rack asks besides the meals: the review, the end of a phase, the plan, yesterday.
-    if (await has('Weekly review')) {
-      await press('Weekly review');
+    if ((await has('Look at the week')) || (await has('Open the weekly review'))) {
+      await press((await has('Look at the week')) ? 'Look at the week' : 'Open the weekly review');
       await page.waitForTimeout(300);
       say(`REVIEW: ${(await look('Review')).slice(0, 900)}`);
       for (const no of ['Not this week', 'Keep it as it is', 'Leave it as it is']) if (await has(no)) await press(no);
@@ -165,8 +168,14 @@ try {
       await page.waitForTimeout(250);
       await look('Today');
     }
-    if (await has('Looks good')) await press('Looks good');
-    if (await has(/^On to /)) {
+    if (await has(/^Your plan/)) {
+      await press(/^Your plan/);
+      await page.waitForTimeout(150);
+      await press('Looks good');
+    }
+    if (await has(/^The .* ends/)) {
+      await press(/^The .* ends/);
+      await page.waitForTimeout(150);
       say(`END OF PHASE: ${(await look('Today')).slice(0, 420)}`);
       await press(/^On to /);
       await page.waitForTimeout(250);

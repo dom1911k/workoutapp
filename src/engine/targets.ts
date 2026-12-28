@@ -1,6 +1,6 @@
-import type { Anchor, Entry } from './food';
+import { isSnack, openMeals, openSnack, type Anchor, type Entry } from './food';
 import type { PhaseType } from './types';
-import { ACTIVITY_DEFAULT, ACTIVITY_FACTOR, BUILD_SURPLUS, CUT_RATE_PER_WEEK, FAT_MIN_PER_KG, KCAL_BAND, KCAL_PER_G, KCAL_PER_KG, MAX_BELOW_MAINTENANCE, MEAL_PICK_WINDOW_MIN, PEAK_SURPLUS, PROTEIN_PER_KG, ROUND_KCAL, SPREAD_MAX, TOO_LITTLE } from './tuning';
+import { ACTIVITY_DEFAULT, ACTIVITY_FACTOR, BUILD_SURPLUS, CUT_RATE_PER_WEEK, FAT_MIN_PER_KG, KCAL_BAND, KCAL_PER_G, KCAL_PER_KG, MAX_BELOW_MAINTENANCE, PEAK_SURPLUS, PROTEIN_PER_KG, ROUND_KCAL, SNACK_ROOM_KCAL, SNACK_SHARE, SPREAD_MAX, TOO_LITTLE } from './tuning';
 
 /**
  * §6.5 calorie and protein targets, by phase (§2). The starting estimate is a guess that real
@@ -125,7 +125,7 @@ export interface DayPicture {
   /** What's left to the middle of the band, never below 0. */
   left: MealPlan;
   /** Meals still to come, with what each should be today. */
-  ahead: (MealPlan & { anchor: Anchor; normal: MealPlan; bigger: boolean })[];
+  ahead: (MealPlan & { anchor: Anchor; normal: MealPlan; bigger: boolean; snack: boolean })[];
   /** More was missing than 1.5× the remaining meals can make up: "Today will come in a bit low." */
   comesInLow: boolean;
   /** Over the band: "Around 200 over today. Nothing to do." */
@@ -134,23 +134,23 @@ export interface DayPicture {
   onTarget: boolean;
 }
 
-const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-
 /**
- * §6.1 how the day adds up at a moment: what's eaten, what's planned, and what each remaining
- * meal should be. If I ate little earlier, the rest is spread over the remaining meals, up to
+ * §6.1 how the day adds up so far: what's eaten, what's planned, and what each remaining
+ * meal should be. On a day that's over (`past`) nothing is ahead. If I ate little earlier, the rest is spread over the remaining meals, up to
  * 1.5× a normal meal; beyond that, let it go. Protein is a minimum, so it never shrinks.
  */
-export function dayPicture(t: Targets, anchors: Anchor[], entries: Entry[], now: string): DayPicture {
+export function dayPicture(t: Targets, anchors: Anchor[], entries: Entry[], past = false): DayPicture {
   const sum = (es: Entry[]) => ({ kcal: es.reduce((s, e) => s + (e.kcal ?? 0), 0), protein: es.reduce((s, e) => s + (e.protein ?? 0), 0) });
   const food = entries.filter((e) => e.kind === 'food');
   const eaten = sum(food.filter((e) => !e.planned));
   const planned = sum(food.filter((e) => e.planned));
   const share = shares(anchors);
   const normal = (a: Anchor) => ({ kcal: t.kcal * (share.get(a.id) ?? 0), protein: t.protein * (share.get(a.id) ?? 0) });
-  const ahead = [...anchors]
-    .sort((a, b) => mins(a.time) - mins(b.time))
-    .filter((a) => !entries.some((e) => e.meal === a.id) && mins(a.time) + MEAL_PICK_WINDOW_MIN >= mins(now));
+  // Every meal that's still open is ahead, however late it is. A planned one has its numbers already.
+  const filed = new Set(entries.map((e) => e.meal));
+  const snack = openSnack(anchors, filed);
+  const open = openMeals(anchors, filed);
+  const ahead = past ? [] : anchors.filter((a) => a === snack || open.includes(a));
   const kcalLeft = t.kcal - eaten.kcal - planned.kcal;
   const proteinLeft = t.protein - eaten.protein - planned.protein;
   const normalKcal = ahead.reduce((s, a) => s + normal(a).kcal, 0);
@@ -166,7 +166,7 @@ export function dayPicture(t: Targets, anchors: Anchor[], entries: Entry[], now:
     ahead: ahead.map((a) => {
       const n = normal(a);
       const kcal = round10(n.kcal * Math.min(fk, SPREAD_MAX));
-      return { anchor: a, normal: { kcal: round10(n.kcal), protein: Math.round(n.protein) }, kcal, protein: Math.round(n.protein * Math.min(fp, SPREAD_MAX)), bigger: kcal > round10(n.kcal) };
+      return { anchor: a, normal: { kcal: round10(n.kcal), protein: Math.round(n.protein) }, kcal, protein: Math.round(n.protein * Math.min(fp, SPREAD_MAX)), bigger: kcal > round10(n.kcal), snack: a === snack };
     }),
     comesInLow,
     over: total > t.high ? round10(total - t.kcal) : undefined,
@@ -207,13 +207,19 @@ export function tooLittle(days: DayIntake[], today: string): { under: number; da
 
 const dayGap = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 
-/** Where a snack fits best: the middle of the longest gap between meals, to the half hour. */
-export function snackTime(anchors: Anchor[]): string {
-  const t = anchors.map((a) => mins(a.time)).sort((a, b) => a - b);
-  let best = { gap: -1, at: 16 * 60 + 30 };
-  for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] > best.gap) best = { gap: t[i] - t[i - 1], at: (t[i] + t[i - 1]) / 2 };
-  const at = Math.round(best.at / 30) * 30;
-  return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+/**
+ * §10.1 is there room for a snack? When the open meals would each have to be bigger than normal, or
+ * when the last one is done and something is left.
+ */
+export function roomForSnack(p: DayPicture): boolean {
+  const meals = p.ahead.filter((x) => !x.snack);
+  return meals.length ? meals.every((x) => x.bigger) : p.over === undefined && p.left.kcal > SNACK_ROOM_KCAL;
+}
+
+/** §6.5 "A snack of about 260 kcal would help": what a snack would be with these meals. */
+export function snackKcal(t: Targets, anchors: Anchor[]): number {
+  const list = anchors.some(isSnack) ? anchors : [...anchors, { id: 'snack', name: 'Snack', time: '', share: SNACK_SHARE, main: false }];
+  return round10(t.kcal * (shares(list).get(list.find(isSnack)!.id) ?? 0));
 }
 
 export interface DayFood {

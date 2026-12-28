@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Dumbbell, Footprints, Scale, Utensils, type LucideIcon } from 'lucide-react';
 import type { Nav } from '../App';
-import { mealAt } from '../engine/food';
 import { dayKey } from '../lib/day';
 import { ActivitySheet } from './ActivitySheet';
-import { AddSheet, useFoodDay } from './FoodSheets';
+import { addDay } from '../lib/navBus';
+import { AddSheet, plusMeal, useFoodDay } from './FoodSheets';
 import { Sheet } from './Sheet';
 import { WeighInCard } from './WeighIn';
-
-const hhmm = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** The + of the tab bar and the laptop's menu: food, a workout, the weigh-in, or a hike or bike tour. */
 export function PlusSheet({ nav, onClose }: { nav: Nav; onClose: () => void }) {
   const [open, setOpen] = useState<null | 'food' | 'weigh' | 'activity'>(null);
-  const f = useFoodDay(dayKey());
-  if (open === 'food' && f) return <AddSheet day={dayKey()} meal={mealAt(f.anchors, hhmm())} onClose={onClose} />;
+  // With another day open on Eat, food goes there.
+  const [day] = useState(() => addDay() ?? dayKey());
+  const f = useFoodDay(day);
+  if (open === 'food' && f) return <AddSheet day={day} meal={plusMeal(f, day)} onClose={onClose} />;
   if (open === 'activity') return <ActivitySheet onClose={onClose} />;
   if (open === 'weigh')
     return (

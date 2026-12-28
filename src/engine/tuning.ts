@@ -165,14 +165,15 @@ export const REALLY = { weightKg: 40, reps: 50 } as const;
 // Stage 1b: first eating and weighing (§6, §7)
 // =====================================================================================
 
-/** §6.1: meal anchors to start with: time and share of the day. Breakfast, lunch, dinner are main meals. */
+/** §6.1: the meals to start with, in order, with their share of the day. Breakfast, lunch and dinner count for a full day. */
 export const DEFAULT_ANCHORS = [
   { id: 'breakfast', name: 'Breakfast', time: '09:00', share: 0.25, main: true },
   { id: 'lunch', name: 'Lunch', time: '13:00', share: 0.3, main: true },
   { id: 'snack', name: 'Snack', time: '16:30', share: 0.15, main: false },
   { id: 'dinner', name: 'Dinner', time: '19:30', share: 0.3, main: true },
 ] as const;
-export const ANCHORS_MIN = 3;
+/** Meals in my order, without the snack: that one has its own switch. */
+export const ANCHORS_MIN = 2;
 export const ANCHORS_MAX = 5;
 
 /** §6.2 rough guess: plate size → kcal, protein level → g. Marked as an estimate. */
@@ -183,8 +184,8 @@ export const ROUGH_PROTEIN_G = { low: 15, medium: 30, high: 45 } as const;
 export const REALLY_KCAL = 3000;
 export const REALLY_PROTEIN_G = 200;
 
-/** §7 weigh-in: on Today until noon. */
-export const WEIGH_IN_UNTIL_HOUR = 12;
+/** §10.1 weigh-in: offered on Today until 14:00. The only clock time in Today's rules. */
+export const WEIGH_IN_UNTIL_HOUR = 14;
 /** §7: no trend statements before the 5th weigh-in. */
 export const TREND_MIN_WEIGH_INS = 5;
 /** §7: trend moves towards a new weight by 1 − e^(−days / this). */
@@ -193,17 +194,20 @@ export const TREND_DAYS = 10;
 export const WATER_JUMP_KG = 1;
 /** §10.4: a weigh-in this far from the last asks "Really?". */
 export const REALLY_WEIGHT_JUMP_KG = 5;
-/** §6.1: before training with no food logged for this long, suggest a small snack. */
-export const SNACK_BEFORE_TRAINING_H = 4;
-
 /**
- * Not in the spec, my choice: the + button picks the meal whose time is nearest, unless the
- * nearest is more than this many minutes away; then it goes to "Between meals".
+ * §10.1, §3 hours and minutes since I last ate, instead of meal times. `h`: food leads on Today
+ * after this long, and a workout suggests a snack first (I can set it from `minH` to `maxH`).
+ * `noteMin`: the quiet note comes this long after that, `notes` a day at most. `restMin`: how long
+ * the rule rests after "Later". `longestH`: the longest gap for the goal "No long gaps between
+ * meals". `togetherMin`: two main meals this close were logged together, not eaten together.
  */
-export const MEAL_PICK_WINDOW_MIN = 75;
-
-/** §10.1: the times of day Today switches at (hours, local). */
-export const TODAY_HOURS = { midday: 11, evening: 18, late: 21 } as const;
+export const EAT_GAP = { h: 4, minH: 3, maxH: 6, noteMin: 45, notes: 1, restMin: 60, longestH: 6, togetherMin: 20 } as const;
+/** §10.1 all main meals done and more than this left: a snack is offered. */
+export const SNACK_ROOM_KCAL = 250;
+/** §10.1 rows under the one thing, then "2 more". */
+export const TODAY_ROWS = 5;
+/** §10.1 "It came in a bit low on food" at the end of the day: this much or more under the target. */
+export const LOW_END_KCAL = 400;
 
 // =====================================================================================
 // My gym (§4 step 2, §10.6)
@@ -350,11 +354,6 @@ export const SNACK_SHARE = 0.1;
 export const REMINDER = { afterMin: 45, maxPerDay: 3, quietFrom: '21:30', quietTo: '08:00', suggestAfterDays: 3, suggestWithinDays: 7, suggestMissedDays: 2 } as const;
 /** §6.4 Open Food Facts limits per minute. */
 export const OFF_LIMITS = { product: 15, search: 10 } as const;
-/**
- * §6.2 planning ahead. Not in the spec, my choice: adding to a meal that's more than this many
- * minutes away today starts as "Plan it for later" (one tap switches to "Eaten").
- */
-export const PLAN_AHEAD_MIN = 60;
 
 // =====================================================================================
 // Stage 3: steer (§2, §3, §6.7, §7, §8)
@@ -405,8 +404,6 @@ export const GOAL_MAX_LOSS_PCT = 0.75;
 export const GOAL_PACE_RANGE = [0.67, 1.5] as const;
 /** Not in the spec: a "when" further away than this is shown as "not at this pace". */
 export const GOAL_ESTIMATE_MAX_WEEKS = 78;
-/** §3 "meals at regular times": a main meal counts as regular within this many minutes of its time. */
-export const REGULAR_MEAL_MIN = 60;
 
 /** §6.7 after this many days without any entry: "Were you away, ill, or just not logging?" */
 export const GAP_QUESTION_DAYS = 5;
@@ -426,9 +423,8 @@ export const VACATION_SESSION_MIN = [10, 20] as const;
  */
 export const LEARN = { windowDays: 28, skipDays: 7, minDays: 28, completeShare: 2 / 3, weighInShare: 0.5, step: 0.5, maxMove: 150 } as const;
 
-/** §8 the weekly review: Sunday by default (0 = Monday … 6 = Sunday), on Today from midday. */
+/** §8 the weekly review: Sunday by default (0 = Monday … 6 = Sunday), on Today once a meal is logged. */
 export const REVIEW_DAY = 6;
-export const REVIEW_FROM_HOUR = 12;
 /**
  * §8 the suggestion rules, in order:
  * 1 repeated pain: the same movement on this many days within this many days → swap or lighten for 2 weeks.
@@ -575,12 +571,11 @@ export const ACTIVITY_NAMES = ['Hike', 'Walk', 'Bike', 'Swim', 'Run'] as const;
 export const ACTIVITY_MAX_MIN = 24 * 60;
 
 /**
- * §10.7 the home screen widget. The session comes before the meals from an hour before its planned
- * time until 2 hours after; otherwise the next meal is first and the session comes after them.
- * The plan for the next 5 days is on the phone, as long as Rack waits before it asks about a gap
- * (GAP_QUESTION_DAYS); after that the widget only says "Open Rack". My choices.
+ * §10.7 the home screen widget: the plan for the next 5 days is on the phone, as long as Rack waits
+ * before it asks about a gap (GAP_QUESTION_DAYS); after that the widget only says "Open Rack". My
+ * choice.
  */
-export const WIDGET = { sessionBeforeMin: 60, sessionAfterMin: 120, days: 5 } as const;
+export const WIDGET = { days: 5 } as const;
 
 // ---- Stage 7 (added 22 December 2026) ----
 

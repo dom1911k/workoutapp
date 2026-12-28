@@ -251,7 +251,7 @@ try {
   const before = (await table(phone, 'foodLog')).length;
   await click(lap, 'Eat');
   await addFood(lap);
-  await click(lap, /^Korean beef and rice/);
+  await click(lap, /^(Log|Plan) Korean beef and rice/);
   await addFood(lap);
   await click(lap, 'Search');
   await lap.getByPlaceholder('Reis, Skyr').fill('Reis');
@@ -289,11 +289,11 @@ try {
 
   // Tomorrow's dinner planned on the laptop, and a line of my own: the phone has them for the shop.
   await click(lap, 'Next day');
-  await click(lap, 'Plan, Dinner');
-  await click(lap, /^Tofu stir-fry/);
+  await click(lap, 'Plan dinner');
+  await click(lap, /^Plan Tofu stir-fry/);
   await click(lap, 'All the rest', 'radio');
   await click(lap, /^Your usual|^Plan \d/);
-  await lap.getByText(/^planned, /).waitFor();
+  await lap.getByText(/^Dinner, planned/).waitFor();
   await click(lap, /^Shopping list/);
   await lap.getByPlaceholder(/^Coffee/).fill('Kitchen roll');
   await lap.keyboard.press('Enter');

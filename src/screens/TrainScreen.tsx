@@ -26,13 +26,7 @@ export function TrainScreen({ nav }: { nav: Nav }) {
   }, [o?.next.id]);
   if (!o) return <Screen title="Train" ><Skeleton /></Screen>;
 
-  // "Planned for around 18:30", "Probably tomorrow", "Rest day": the plan without the name, which is the title.
-  const plan = o.plan.text
-    .replace(/^(Rest day|Done for today)\. (Next: .*, )/, '$2')
-    .replace('Next: ', '')
-    .replace(o.next.name, '')
-    .replace(/^[ ,.]+|[ ,.]+$/g, '')
-    .replace(/^./, (c) => c.toUpperCase());
+  const when = o.workout === 'rest' ? 'if you feel like it' : 'on whatever day you like';
   return (
     <Screen title="Train" right={<WeekDots {...o.dots} onClick={() => nav.open('phase')} />}>
       {o.active ? (
@@ -40,19 +34,19 @@ export function TrainScreen({ nav }: { nav: Nav }) {
           <ActiveCard nav={nav} o={o} bare />
         </Hero>
       ) : (
-        <Hero title={`${o.next.name} is next`} sub={[plan, `${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min`].filter(Boolean).join(', ')} art={<RackArt />}>
+        <Hero title={`${o.next.name} is next`} sub={`${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min, ${when}`} art={<RackArt />}>
           {!!names?.length && <p className="!mt-3 text-[15px] leading-snug text-soft">{names.join(', ').replace(/^./, (c) => c.toUpperCase())}</p>}
           <OfferCards o={o} />
           <Button className="w-full" onClick={() => nav.open('start', { t: o.next.id })}>
             Get ready
           </Button>
-          {o.plan.training && (
+          {o.workout === 'open' && (
             <Button
               kind="quiet"
               className="!-mt-0 -mb-2 w-full"
               onClick={async () => {
                 await setMeta('restDay', o.today);
-                toast(`Rest day. ${o.next.name} waits for you.`, { undo: () => setMeta('restDay', null) });
+                toast(`Not today. ${o.next.name} waits for you.`, { undo: () => setMeta('restDay', null) });
               }}
             >
               Not today

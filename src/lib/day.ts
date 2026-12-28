@@ -39,6 +39,13 @@ export function dayKey(at: number = Date.now(), timeZone?: string): string {
 /** Between midnight and 04:00 the calendar already says tomorrow; the app still says today. */
 export const afterMidnight = (at: number = Date.now(), timeZone?: string) => localParts(at, timeZone).h < DAY_START_HOUR;
 
+/** The moment a clock time stands for on an app day: "01:30" on Thursday is early on Friday. */
+export function atOn(day: string, hhmm: string): number {
+  const [h, min] = hhmm.split(':').map(Number);
+  const [y, m, d] = (h < DAY_START_HOUR ? addDays(day, 1) : day).split('-').map(Number);
+  return new Date(y, m - 1, d, h, min).getTime();
+}
+
 /** Monday of the week a day belongs to (weeks start on Monday). */
 export function weekStart(day: string): string {
   const [y, m, d] = day.split('-').map(Number);

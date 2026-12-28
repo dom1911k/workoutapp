@@ -31,8 +31,10 @@ export const OnGreen = createContext(false);
  * A sheet from the bottom over the screen. Tapping outside or Android back closes it. It's drawn
  * at the end of the page, so the card it was opened from has no say in its place or colours.
  */
-export function Sheet({ title, onClose, children, footer }: {
+export function Sheet({ title, name, onClose, children, footer }: {
   title: ReactNode;
+  /** The title for screen readers, when it's more than text. */
+  name?: string;
   onClose: () => void;
   children: ReactNode;
   /** Stays at the bottom, near the thumb, while the rest scrolls. */
@@ -45,7 +47,7 @@ export function Sheet({ title, onClose, children, footer }: {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : undefined}
+        aria-label={name ?? (typeof title === 'string' ? title : undefined)}
         className={`${green ? 'on-hero' : 'bg-bg text-ink'} rise mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[34px] wide:rounded-[34px]`}
         onClick={(e) => e.stopPropagation()}
       >

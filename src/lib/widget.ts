@@ -1,16 +1,18 @@
 import { App as CapApp } from '@capacitor/app';
 import Dexie from 'dexie';
-import type { Anchor, Entry, UsualMeal } from '../engine/food';
+import type { Entry, UsualMeal } from '../engine/food';
 import { widgetPlan, type WidgetDay } from '../engine/widget';
 import { db, getMeta } from './db';
 import { isNative, Rack } from './native';
 import { trainOverview } from './overview';
-import { steer } from './phases';
+import { todaySteer } from './phases';
 import { openPots, potsFor } from './pots';
+import { dayTargetsOn, targetsFor } from './targets';
+import { doingNow, taps, yourDay } from './today';
 
 /**
  * §10.7 what the home screen widget shows, worked out here and handed to Android. The rules are in
- * engine/widget.ts. It's names and times only: no weight, no calories, since anybody can see the
+ * engine/widget.ts. It's names only: no weight, no calories, since anybody can see the
  * home screen.
  */
 export async function widgetNow(now = Date.now()): Promise<WidgetDay[] | undefined> {
@@ -18,23 +20,27 @@ export async function widgetNow(now = Date.now()): Promise<WidgetDay[] | undefin
   const o = await trainOverview(now);
   if (!o) return undefined;
   const today = o.today;
-  const [st, food, open, entries, usuals] = await Promise.all([steer(today), import('./food'), openPots(), db.foodLog.where('day').aboveOrEqual(today).toArray() as unknown as Promise<Entry[]>, db.usualMeals.toArray() as unknown as Promise<UsualMeal[]>]);
-  const anchors: Anchor[] = await food.anchors();
-  const paused = st.now?.paused;
+  const [s, food, open, entries, usuals, day, tapped] = await Promise.all([todaySteer(now), import('./food'), openPots(), db.foodLog.where('day').aboveOrEqual(today).toArray() as unknown as Promise<Entry[]>, db.usualMeals.toArray() as unknown as Promise<UsualMeal[]>, yourDay(), taps(today)]);
+  const paused = s.st.now?.paused;
   return widgetPlan({
     today,
-    anchors,
+    doing: doingNow({
+      now,
+      o,
+      s,
+      anchors: await food.anchors(),
+      entries: entries.filter((e) => e.day === today),
+      weighed: (await db.weighIns.where('day').equals(today).count()) > 0,
+      targets: (await dayTargetsOn(today)) ?? (await targetsFor(today)),
+      day,
+      taps: tapped,
+    }),
     usuals,
-    logged: [...new Set(entries.filter((e) => e.day === today && !e.planned).map((e) => e.meal))],
     planned: (day, meal) => entries.filter((e) => e.planned && e.day === day && e.meal === meal).map((e) => e.name ?? 'food').join(', ') || undefined,
     leftover: (day) => potsFor(open, day)[0]?.pot.name,
-    weighedToday: (await db.weighIns.where('day').equals(today).count()) > 0,
-    tracking: st.now?.tracking ?? 'full',
     next: o.next.name,
-    days: o.settings.days,
-    time: o.settings.time,
-    trainedToday: o.trainedToday,
-    restToday: o.restToday,
+    workoutOn: day.workout,
+    weekDone: o.dots.filled >= o.programme.sessions.length,
     ...(o.active && !o.stale ? { open: o.active.name } : {}),
     ...(paused ? { pause: { kind: paused.kind, until: paused.until } } : {}),
   });

@@ -38,7 +38,8 @@ import { ExerciseScreen, ExercisesScreen } from './screens/ExercisesScreen';
 import { RecordsScreen } from './screens/RecordsScreen';
 import { GymScreen, GymsScreen } from './screens/GymScreen';
 import { MeScreen, TrainingSettingsScreen } from './screens/TrainingSettingsScreen';
-import { MealTimesScreen, MealScreen, MealsScreen } from './screens/MealScreens';
+import { MealScreen, MealsScreen } from './screens/MealScreens';
+import { YourDayScreen } from './screens/YourDayScreen';
 import { WeightScreen } from './screens/WeightScreen';
 import { EatingScreen, FoodDataScreen, FoodWeekScreen, RemindersScreen } from './screens/FoodScreens';
 import { onOpenRequest } from './lib/navBus';
@@ -76,7 +77,7 @@ export type Page =
   | 'gym'
   | 'trainingSettings'
   | 'me'
-  | 'mealTimes'
+  | 'yourDay'
   | 'meals'
   | 'meal'
   | 'weight'
@@ -316,7 +317,7 @@ export function App() {
   else if (page === 'gym') content = <GymScreen nav={nav} id={p.id} />;
   else if (page === 'trainingSettings') content = <TrainingSettingsScreen nav={nav} />;
   else if (page === 'me') content = <MeScreen nav={nav} />;
-  else if (page === 'mealTimes') content = <MealTimesScreen nav={nav} />;
+  else if (page === 'yourDay') content = <YourDayScreen nav={nav} />;
   else if (page === 'meals') content = <MealsScreen nav={nav} />;
   else if (page === 'meal') content = <MealScreen nav={nav} id={p.id} usual={p.usual} template={p.template} />;
   else if (page === 'weight') content = <WeightScreen nav={nav} />;

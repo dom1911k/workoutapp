@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Anchor, Entry } from './food';
-import { dayPicture, dayTargets, restingNeed, snackTime, tooLittle, weekAverage, type Body, type DayIntake } from './targets';
+import { dayPicture, dayTargets, restingNeed, snackKcal, roomForSnack, tooLittle, weekAverage, type Body, type DayIntake } from './targets';
 import { DEFAULT_ANCHORS } from './tuning';
 
 const me: Body = { kg: 80, heightCm: 180, age: 36, sex: 'male', activity: 'some' };
@@ -66,7 +66,7 @@ describe('meals and the rest of the day (§6.1)', () => {
   const t = dayTargets(me, 'maintain'); // 2710 kcal, 144 g
 
   it('splits the day by the meal shares', () => {
-    const p = dayPicture(t, anchors, [], '08:00');
+    const p = dayPicture(t, anchors, []);
     expect(p.ahead.map((a) => [a.anchor.id, a.kcal])).toEqual([
       ['breakfast', 680],
       ['lunch', 810],
@@ -78,11 +78,11 @@ describe('meals and the rest of the day (§6.1)', () => {
 
   it('shares that don’t add up to 100 % are scaled', () => {
     const odd = anchors.map((a) => ({ ...a, share: a.share * 2 }));
-    expect(dayPicture(t, odd, [], '08:00').ahead[0].kcal).toBe(680);
+    expect(dayPicture(t, odd, []).ahead[0].kcal).toBe(680);
   });
 
   it('ate little earlier: the rest is spread over the remaining meals', () => {
-    const p = dayPicture(t, anchors, [entry('breakfast', 300, 10)], '12:30');
+    const p = dayPicture(t, anchors, [entry('breakfast', 300, 10)]);
     const lunch = p.ahead.find((a) => a.anchor.id === 'lunch')!;
     expect(lunch.kcal).toBeGreaterThan(810);
     expect(lunch.bigger).toBe(true);
@@ -90,35 +90,57 @@ describe('meals and the rest of the day (§6.1)', () => {
   });
 
   it('up to 1.5× a normal meal; beyond that: "Today will come in a bit low"', () => {
-    const p = dayPicture(t, anchors, [entry('breakfast', 0), entry('lunch', 0), entry('snack', 0)], '19:00');
+    const p = dayPicture(t, anchors, [entry('breakfast', 0), entry('lunch', 0), entry('snack', 0)]);
     expect(p.ahead.map((a) => a.anchor.id)).toEqual(['dinner']);
     expect(p.ahead[0].kcal).toBe(1220); // 810 × 1.5, not 2710
     expect(p.comesInLow).toBe(true);
   });
 
   it('protein is a minimum: it never shrinks because I ate more', () => {
-    const p = dayPicture(t, anchors, [entry('breakfast', 1500, 90)], '12:30');
+    const p = dayPicture(t, anchors, [entry('breakfast', 1500, 90)]);
     expect(p.ahead.find((a) => a.anchor.id === 'lunch')!.protein).toBe(43);
   });
 
   it('over the band: "Around 200 over today", rounded to 10', () => {
-    const p = dayPicture(t, anchors, [entry('breakfast', 900), entry('lunch', 1000), entry('dinner', 1012)], '21:00');
+    const p = dayPicture(t, anchors, [entry('breakfast', 900), entry('lunch', 1000), entry('dinner', 1012)]);
     expect(p.over).toBe(200);
     expect(p.onTarget).toBe(false);
   });
 
   it('inside the band is on target', () => {
-    const p = dayPicture(t, anchors, [entry('breakfast', 700), entry('lunch', 800), entry('snack', 400), entry('dinner', 750)], '21:00');
+    const p = dayPicture(t, anchors, [entry('breakfast', 700), entry('lunch', 800), entry('snack', 400), entry('dinner', 750)]);
     expect(p.onTarget).toBe(true);
     expect(p.over).toBeUndefined();
   });
 
   it('planned meals show how the day adds up, but aren’t eaten yet', () => {
-    const p = dayPicture(t, anchors, [entry('breakfast', 700, 40), entry('dinner', 900, 50, { planned: true })], '12:30');
+    const p = dayPicture(t, anchors, [entry('breakfast', 700, 40), entry('dinner', 900, 50, { planned: true })]);
     expect(p.eaten.kcal).toBe(700);
     expect(p.planned.kcal).toBe(900);
     expect(p.left.kcal).toBe(1110);
     expect(p.ahead.map((a) => a.anchor.id)).toEqual(['lunch', 'snack']);
+  });
+});
+
+describe('room for a snack (§10.1)', () => {
+  const t = dayTargets(me, 'maintain');
+  const room = (...es: ReturnType<typeof entry>[]) => roomForSnack(dayPicture(t, anchors, es));
+  it('nothing eaten yet, or right on track: no', () => {
+    expect(room()).toBe(false);
+    expect(room(entry('breakfast', 680), entry('lunch', 820))).toBe(false);
+  });
+  it('ate little, or skipped a meal: the open ones would have to be bigger', () => {
+    expect(room(entry('breakfast', 300))).toBe(true);
+    expect(room(entry('breakfast', 0))).toBe(true);
+  });
+  it('all main meals done: only when more than 250 kcal are left', () => {
+    expect(room(entry('breakfast', 700), entry('lunch', 800), entry('dinner', 900))).toBe(true);
+    expect(room(entry('breakfast', 700), entry('lunch', 900), entry('dinner', 900))).toBe(false);
+    expect(room(entry('breakfast', 900), entry('lunch', 1200), entry('dinner', 1000))).toBe(false);
+  });
+  it('however late it is, an open meal is ahead; on a day that’s over, nothing is', () => {
+    expect(dayPicture(t, anchors, [entry('lunch', 800)]).ahead.map((a) => a.anchor.id)).toEqual(['breakfast', 'snack', 'dinner']);
+    expect(dayPicture(t, anchors, [entry('lunch', 800)], true).ahead).toEqual([]);
   });
 });
 
@@ -163,9 +185,11 @@ describe('eating too little (§6.5)', () => {
     expect(tooLittle([{ day: '2026-12-14', kcal: 1000, complete: true }, day('15', 2000), day('16', 2000)], '2026-12-17')).toBeUndefined();
   });
 
-  it('the snack goes into the longest gap between meals', () => {
-    expect(snackTime(anchors)).toBe('11:00');
-    expect(snackTime(anchors.filter((a) => a.id !== 'snack'))).toBe('16:30');
+  it('says how much a snack would be, switched on or not', () => {
+    const t = dayTargets(me, 'maintain');
+    expect(snackKcal(t, anchors)).toBe(410);
+    // 10 % of the day on top of the three meals' 85 %.
+    expect(snackKcal(t, anchors.filter((a) => a.id !== 'snack'))).toBe(290);
   });
 });
 

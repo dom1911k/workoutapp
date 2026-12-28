@@ -164,7 +164,7 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
         {g.kind === 'sessions' && <NumberField label="Sessions" unit="a week" decimal={false} value={g.target} onChange={(target) => set({ target })} />}
         {g.kind === 'protein' && <NumberField label="Protein" unit="g a day" decimal={false} value={g.target} onChange={(target) => set({ target })} />}
         {g.kind === 'waist' && <NumberField label="Waist" unit="cm" value={g.target} onChange={(target) => set({ target })} />}
-        {g.kind === 'regular' && <NumberField label="On time" unit="% of main meals" decimal={false} value={g.target !== undefined ? Math.round(g.target * 100) : undefined} onChange={(n) => set({ target: n === undefined ? undefined : n / 100 })} />}
+        {g.kind === 'regular' && <NumberField label="Good days" unit="% of days" decimal={false} value={g.target !== undefined ? Math.round(g.target * 100) : undefined} onChange={(n) => set({ target: n === undefined ? undefined : n / 100 })} />}
         {g.kind === 'custom' && (
           <>
             <TextField label="Name" value={g.name ?? ''} placeholder="e.g. Pull-ups in a row" onChange={(name) => set({ name })} />

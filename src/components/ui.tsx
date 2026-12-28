@@ -126,9 +126,9 @@ export function Hero({ title, sub, art, children, className = '' }: { title?: Re
   );
 }
 
-/** A white list; its rows are separated by hairlines. */
-export function List({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`surface rows overflow-hidden px-4 ${className}`}>{children}</div>;
+/** A white list; its rows are separated by hairlines. `round`: its rows start and end with a round spot. */
+export function List({ children, className = '', round }: { children: ReactNode; className?: string; round?: boolean }) {
+  return <div className={`surface rows overflow-hidden ${round ? 'pr-3 pl-3.5' : 'px-4'} ${className}`}>{children}</div>;
 }
 
 /** The round spot with an icon in front of a row. */
@@ -137,6 +137,60 @@ export const Spot = ({ icon: Icon }: { icon: LucideIcon }) => (
     <Icon size={22} strokeWidth={2} />
   </span>
 );
+
+/** "60 %" stays together at the end of a line. */
+const glue = (x: ReactNode) => (typeof x === 'string' ? x.replace(/(\d) %/g, '$1\u00a0%') : x);
+
+/**
+ * A row of a list with a round button at its end: the row itself is the first choice, the button
+ * the quick one. Without an `on` of its own the round spot is part of the row.
+ */
+export function ItemRow({ icon, title, detail, value, onClick, label, action }: {
+  icon?: LucideIcon;
+  title: ReactNode;
+  detail?: ReactNode;
+  /** At the end of the row: "620 kcal". */
+  value?: ReactNode;
+  onClick: () => void;
+  /** For screen readers, where the title alone doesn't say what a tap does. */
+  label?: string;
+  action?: { icon: LucideIcon; label?: string; on?: () => void };
+}) {
+  const Act = action?.icon;
+  return (
+    <div className="flex items-center gap-2">
+      <button onClick={onClick} aria-label={label} className="flex min-h-[66px] min-w-0 flex-1 items-center gap-3 py-2 text-left active:opacity-60">
+        {icon && <Spot icon={icon} />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] leading-[1.3] font-bold tracking-[-0.012em]">{glue(title)}</span>
+          {detail && <span className="block text-[15px] leading-[1.3] text-soft">{glue(detail)}</span>}
+        </span>
+        {value && <span className="max-w-[40%] shrink-0 text-right text-[15px] leading-snug font-semibold text-soft">{value}</span>}
+        {Act && !action.on && (
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-fill" aria-hidden>
+            <Act size={22} strokeWidth={2} />
+          </span>
+        )}
+      </button>
+      {action?.on && <RoundButton icon={action.icon} label={action.label ?? ''} onClick={action.on} />}
+    </div>
+  );
+}
+
+/** The quiet buttons at the bottom of the big card: Change, Later, Skip. */
+export function QuietRow({ items }: { items: (readonly [label: string, on: () => void] | false | undefined)[] }) {
+  const some = items.filter((x) => !!x);
+  if (!some.length) return null;
+  return (
+    <div className="-mt-1.5 -mb-2 flex gap-1">
+      {some.map(([label, on]) => (
+        <Button key={label} kind="quiet" className="!min-h-12 flex-1 !px-2" onClick={on}>
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
 
 /** A filled box inside a card: a question, a hint, raw text. `warn` for things to look at. */
 export function Box({ children, warn, className = '' }: { children: ReactNode; warn?: boolean; className?: string }) {

@@ -1,15 +1,15 @@
 import type { Area } from '../engine/pain';
-import { dayStatus, type Anchor, type Entry } from '../engine/food';
+import { dayStatus, gapShare, isSnack, type Anchor, type Entry } from '../engine/food';
 import { learnMaintenance, type LearnResult } from '../engine/maintenance';
 import { lastSwitch, notJudged, pauseOn, type Pause } from '../engine/phases';
 import { reviewCards, suggest, weekTrendPct, type ReviewCards, type ReviewInput, type ReviewWeek, type Suggestion } from '../engine/review';
 import { bestOf } from '../engine/strength';
-import { burnOf, round10, snackTime } from '../engine/targets';
-import { AFTER_PAUSE_NOT_JUDGED_DAYS, LEARN, REGULAR_MEAL_MIN, REVIEW, REVIEW_DAY, REVIEW_FROM_HOUR, REVIEW_OFFER_DAYS, SNACK_SHARE } from '../engine/tuning';
+import { burnOf, round10, snackKcal } from '../engine/targets';
+import { AFTER_PAUSE_NOT_JUDGED_DAYS, LEARN, REVIEW, REVIEW_DAY, REVIEW_OFFER_DAYS } from '../engine/tuning';
 import { trend } from '../engine/weight';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta, newId, setMeta } from './db';
-import { anchors as getAnchors, saveAnchors } from './food';
+import { addSnack, anchors as getAnchors } from './food';
 import { steer, updatePhase } from './phases';
 import type { SessionRow } from './session';
 import { answerTooLittle, bodyNow, burnAdjust, ensureDayTargets, logChange, retarget, tooLittleNow } from './targets';
@@ -71,9 +71,9 @@ export async function reviewWindow(today = dayKey()) {
 }
 
 /**
- * Is the review due on Today (§10.1 "Review day, from midday")? From midday on the review day,
- * all of the next day, then it waits a week (§8: "a skipped review has no consequences").
- * Never on a pause.
+ * Is the review due on Today (§10.1)? On the review day, where it waits for the first meal, and all
+ * of the next day; then it waits a week (§8: "a skipped review has no consequences"). Never on a
+ * pause.
  */
 export async function reviewDue(now = Date.now()): Promise<{ first: string; day: string } | undefined> {
   const today = dayKey(now);
@@ -82,7 +82,6 @@ export async function reviewDue(now = Date.now()): Promise<{ first: string; day:
   const w = await reviewWindow(today);
   const since = daysBetween(w.day, today);
   if (since >= REVIEW_OFFER_DAYS) return undefined;
-  if (since === 0 && new Date(now).getHours() < REVIEW_FROM_HOUR) return undefined;
   if (await db.reviews.where('week').equals(w.first).count()) return undefined;
   if ((await getMeta<string | null>('reviewSkipped', null)) === today) return undefined;
   // The first week of the app: nothing to look back on yet.
@@ -113,12 +112,6 @@ export async function load(from: string, to: string): Promise<Data> {
   return { anchors, entries, weigh, sessions, pauses };
 }
 
-const hhmmOf = (t: number) => {
-  const d = new Date(t);
-  return d.getHours() * 60 + d.getMinutes();
-};
-const mins = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-
 /** One day as the rules see it. */
 function dayOf(d: Data, day: string) {
   const mine = d.entries.filter((e) => e.day === day && !e.planned);
@@ -131,11 +124,7 @@ function dayOf(d: Data, day: string) {
     protein: food.reduce((s, e) => s + (e.protein ?? 0), 0),
     mains: d.anchors.filter((a) => a.main && mine.some((e) => e.meal === a.id)),
     missing: d.anchors.filter((a) => a.main && !mine.some((e) => e.meal === a.id)),
-    // Main meals eaten within an hour of their time (logged at that time).
-    onTime: d.anchors.filter((a) => a.main).map((a) => food.find((e) => e.meal === a.id)).filter((e): e is Entry => !!e).map((e) => {
-      const a = d.anchors.find((x) => x.id === e.meal)!;
-      return Math.abs(hhmmOf(e.at) - mins(a.time)) <= REGULAR_MEAL_MIN;
-    }),
+    entries: mine,
   };
 }
 
@@ -145,7 +134,6 @@ export function weekOf(d: Data, first: string, today: string): ReviewWeek {
   const active = all.filter((x) => !x.paused);
   const done = active.filter((x) => x.complete);
   const meals = active.filter((x) => x.mains.length > 0);
-  const onTime = active.flatMap((x) => x.onTime);
   const points = trend(d.weigh);
   return {
     monday: first,
@@ -158,7 +146,7 @@ export function weekOf(d: Data, first: string, today: string): ReviewWeek {
     avgKcal: done.length ? Math.round(done.reduce((s, x) => s + x.kcal, 0) / done.length) : undefined,
     avgProtein: meals.length ? Math.round(meals.reduce((s, x) => s + x.protein, 0) / meals.length) : undefined,
     mealDays: meals.length,
-    regular: onTime.length ? onTime.filter(Boolean).length / onTime.length : undefined,
+    regular: gapShare(d.anchors, all),
   };
 }
 
@@ -253,7 +241,7 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
     lifts,
     pain,
     lightening,
-    tooLittle: low ? { ...low, snackAt: snackTime(d.anchors) } : undefined,
+    tooLittle: low && t ? { ...low, snackKcal: snackKcal(t, d.anchors), snackOn: d.anchors.some(isSnack) } : undefined,
     size: settings.size,
     threeDay: settings.programmeId === 'full-body',
     smallerSince: (await getMeta<string | null>('smallerSince', null)) ?? undefined,
@@ -328,17 +316,15 @@ export async function answerReview(r: ReviewNow, a: Answer, helped?: string, tod
       return;
     }
     case 'snack': {
-      const anchors = await getAnchors();
-      const at = snackTime(anchors);
-      await saveAnchors([...anchors, { id: newId(), name: 'Snack', time: at, share: SNACK_SHARE, main: false }]);
+      await addSnack();
       await answerTooLittle();
-      await logChange('snack', undefined, at, why);
+      await logChange('snack', undefined, 'on', why);
       return;
     }
     case 'smaller': {
       const c = (a.choice ?? s.smaller?.[0]) as 'short' | 'minimum' | 'three-day';
       const set = (await getSettings())!;
-      await saveSettings(c === 'three-day' ? { ...set, programmeId: 'full-body', days: set.days.length > 3 ? threeOf(set.days) : set.days } : { ...set, size: c });
+      await saveSettings(c === 'three-day' ? { ...set, programmeId: 'full-body' } : { ...set, size: c });
       await setMeta('smallerSince', addDays(today, 1));
       await logChange('smaller', undefined, c, why);
       return;
@@ -364,10 +350,4 @@ export async function answerReview(r: ReviewNow, a: Answer, helped?: string, tod
       await retarget();
       return;
   }
-}
-
-/** From 4 training days to 3: Monday, Wednesday, Friday where they fit, else spread out. */
-function threeOf(days: number[]): number[] {
-  const sorted = [...days].sort();
-  return [sorted[0], sorted[Math.floor(sorted.length / 2)], sorted[sorted.length - 1]];
 }

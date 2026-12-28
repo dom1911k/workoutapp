@@ -1,23 +1,94 @@
 import { describe, expect, it } from 'vitest';
-import { askAboutYesterday, BETWEEN, dayStatus, mealAt, mealNumbers, nextMeal, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry } from './food';
+import { askAboutYesterday, BETWEEN, dayStatus, gapShare, inOrder, mealAt, mealNumbers, nextMeal, noLongGap, openMeals, openSnack, roughGuess, sortSaved, totals, usualFor, withMeal, withTimes, type Anchor, type Entry, reorder } from './food';
 import { DEFAULT_ANCHORS } from './tuning';
 
 const anchors: Anchor[] = DEFAULT_ANCHORS.map((a) => ({ ...a }));
 const e = (meal: string, kind: Entry['kind'] = 'food', kcal?: number, protein?: number, estimate?: boolean): Entry => ({ id: meal + kind, day: '2026-12-16', meal, at: 0, kind, kcal, protein, estimate });
 
-describe('the + button picks the meal from the time (§6.2)', () => {
-  it('near a meal time: that meal', () => {
-    expect(mealAt(anchors, '08:30')).toBe('breakfast');
-    expect(mealAt(anchors, '13:40')).toBe('lunch');
-    expect(mealAt(anchors, '20:30')).toBe('dinner');
+describe('the next meal in my order (§6.1, §10.1)', () => {
+  const next = (...logged: string[]) => nextMeal(anchors, new Set(logged))?.id;
+  it('the first one that’s open, however late it is; the snack isn’t in the order', () => {
+    expect(next()).toBe('breakfast');
+    expect(next('breakfast')).toBe('lunch');
+    expect(next('breakfast', 'lunch')).toBe('dinner');
+    expect(next('lunch')).toBe('breakfast');
   });
-  it('far from every meal: between meals', () => {
-    expect(mealAt(anchors, '11:00')).toBe(BETWEEN);
-    expect(mealAt(anchors, '23:30')).toBe(BETWEEN);
+  it('+ and scanning pick it too, and "Between meals" after the last one', () => {
+    expect(mealAt(anchors, new Set(['breakfast']))).toBe('lunch');
+    expect(mealAt(anchors, new Set(['breakfast', 'lunch', 'dinner']))).toBe(BETWEEN);
   });
-  it('the next meal skips what is logged', () => {
-    expect(nextMeal(anchors, '10:00', new Set(['breakfast']))?.id).toBe('lunch');
-    expect(nextMeal(anchors, '10:00', new Set())?.id).toBe('breakfast');
+  it('a meal that doesn’t count for a full day steps aside once the next one is logged', () => {
+    const late = { id: 'late', name: 'Supper', time: '22:00', share: 0.1, main: false };
+    const mine = [{ ...anchors[0], main: false }, ...anchors.slice(1), late];
+    expect(openMeals(mine, new Set()).map((a) => a.id)).toEqual(['breakfast', 'lunch', 'dinner']);
+    expect(openMeals(mine, new Set(['lunch'])).map((a) => a.id)).toEqual(['dinner']);
+    // After the last main meal there's no "next one": it's offered like a snack.
+    expect(openSnack(mine, new Set(['snack']))?.id).toBe('late');
+  });
+});
+
+describe('my order and the times it’s saved with', () => {
+  const ids = (a: Anchor[]) => a.map((x) => x.id).join(' ');
+  /** How every Rack up to 0.10 reads the list. */
+  const older = (a: Anchor[]) => [...a].sort((x, y) => (x.time < y.time ? -1 : 1));
+  it('an old list in any order comes out by its times', () => {
+    const old = [anchors[3], anchors[0], { ...anchors[2] }, anchors[1]];
+    expect(ids(inOrder(old))).toBe('breakfast lunch snack dinner');
+  });
+  it('a new order survives saving, an older Rack and an old backup', () => {
+    const [b, l, s, d] = anchors;
+    const mine = withTimes([l, b, d, s]);
+    expect(ids(inOrder(mine))).toBe('lunch breakfast dinner snack');
+    expect(ids(older(mine))).toBe('lunch breakfast dinner snack');
+    expect(mine.map((a) => a.time)).toEqual(['09:00', '13:00', '16:30', '19:30']);
+    // Nothing else about a meal changes.
+    expect(mine[0]).toEqual({ ...l, time: '09:00' });
+    // Saved again, sorted again: the same.
+    expect(withTimes(inOrder(mine))).toEqual(mine);
+  });
+  it('two meals at the same time get an order too', () => {
+    const same = withTimes([{ ...anchors[1], time: '23:59' }, { ...anchors[0], time: '23:59' }]);
+    expect(same.map((a) => a.time)).toEqual(['23:58', '23:59']);
+    expect(ids(older(same))).toBe('lunch breakfast');
+  });
+  it('a new meal gets a time between its neighbours', () => {
+    const three = anchors.filter((a) => a.id !== 'snack');
+    const four = withMeal(three, { id: 'snack', name: 'Snack', share: 0.1, main: false }, 2);
+    expect(four.map((a) => [a.id, a.time])).toEqual([['breakfast', '09:00'], ['lunch', '13:00'], ['snack', '16:15'], ['dinner', '19:30']]);
+    expect(withMeal(three, { id: 'x', name: 'Early', share: 0.1, main: true }, 0)[0].time).toBe('07:00');
+  });
+});
+
+describe('no long gaps between meals (§3)', () => {
+  const D = '2026-12-16';
+  const at = (meal: string, t: string, o: Partial<Entry> = {}): Entry => ({ id: meal + t, day: D, meal, at: new Date(`${t < '04:00' ? '2026-12-17' : D}T${t}`).getTime(), kind: 'food', kcal: 500, ...o });
+  const good = (...es: Entry[]) => noLongGap(anchors, D, es);
+  it('breakfast at 10:20, lunch at 14:35, dinner at 20:30 is a normal day', () => expect(good(at('breakfast', '10:20'), at('lunch', '14:35'), at('dinner', '20:30'))).toBe(true));
+  it('more than 6 hours between two is a long gap; exactly 6 isn’t', () => {
+    expect(good(at('breakfast', '08:00'), at('lunch', '14:00'), at('dinner', '20:00'))).toBe(true);
+    expect(good(at('breakfast', '08:00'), at('lunch', '14:01'), at('dinner', '20:00'))).toBe(false);
+  });
+  it('a snack breaks a gap, also one between meals', () => {
+    const day = [at('breakfast', '08:00'), at('lunch', '12:00'), at('dinner', '20:00')];
+    expect(good(...day)).toBe(false);
+    expect(good(...day, at('snack', '16:00'))).toBe(true);
+    expect(good(...day, at('between', '16:00'))).toBe(true);
+  });
+  it('a skipped meal can leave one', () => expect(good(at('breakfast', '08:00'), at('lunch', '12:00', { kind: 'skipped' }), at('dinner', '18:30'))).toBe(false));
+  it('a dinner after midnight belongs to the day', () => expect(good(at('breakfast', '15:00'), at('lunch', '20:00'), at('dinner', '01:00'))).toBe(true));
+  it('can’t be judged: not complete, caught up later, one meal only, added the next morning', () => {
+    expect(good(at('breakfast', '08:00'), at('lunch', '12:00'))).toBeUndefined();
+    expect(good(at('breakfast', '19:50'), at('lunch', '19:51'), at('dinner', '20:10'))).toBeUndefined();
+    expect(good(at('breakfast', '08:00', { kind: 'skipped' }), at('lunch', '13:00'), at('dinner', '20:00', { kind: 'skipped' }))).toBeUndefined();
+    expect(good(at('breakfast', '08:00'), at('lunch', '12:00'), { ...at('dinner', '08:30'), at: new Date('2026-12-17T08:30').getTime() })).toBeUndefined();
+  });
+  it('two helpings of one meal aren’t catching up', () => expect(good(at('breakfast', '08:00'), at('lunch', '13:00'), at('lunch', '13:10'), at('dinner', '18:00'))).toBe(true));
+  it('the share of days that can be judged; pauses are left out', () => {
+    const ok = [at('breakfast', '10:20'), at('lunch', '14:35'), at('dinner', '20:00')];
+    const bad = [at('breakfast', '08:00'), at('lunch', '15:00'), at('dinner', '20:00')];
+    const day = (entries: Entry[], paused = false) => ({ day: D, entries, paused });
+    expect(gapShare(anchors, [day(ok), day(ok), day(ok), day(bad), day([]), day(bad, true)])).toBe(0.75);
+    expect(gapShare(anchors, [day([]), day(bad, true)])).toBeUndefined();
   });
 });
 
@@ -67,5 +138,20 @@ describe('usual and saved meals', () => {
   it('saved meals sorted by what I eat at this meal', () => {
     const m = (name: string, uses: Record<string, number>) => ({ id: name, name, items: [], uses });
     expect(sortSaved([m('Curry', { dinner: 5 }), m('Wrap', { lunch: 3 }), m('Salmon rice', { dinner: 7 })], 'dinner').map((x) => x.name)).toEqual(['Salmon rice', 'Curry', 'Wrap']);
+  });
+});
+
+describe('§6.1 a new order from "Your day"', () => {
+  const a = (id: string, time: string, main = true): Anchor => ({ id, name: id, time, share: 0.25, main });
+  const day = [a('breakfast', '09:00'), a('lunch', '13:00'), { ...a('snack', '16:30', false) }, a('dinner', '19:30')];
+  it('the times rise in the new order, the snack stays before the last meal, the weigh-in counts in meals', () => {
+    const r = reorder(day, ['lunch', 'weigh', 'dinner', 'breakfast'], 'weigh');
+    expect(r.anchors.map((x) => `${x.id} ${x.time}`)).toEqual(['lunch 09:00', 'dinner 13:00', 'snack 16:30', 'breakfast 19:30']);
+    expect(r.weighAfter).toBe(1);
+    expect(inOrder(r.anchors)).toEqual(r.anchors);
+  });
+  it('putting everything back gives the old list', () => {
+    const r = reorder(day, ['dinner', 'breakfast', 'lunch', 'weigh'], 'weigh');
+    expect(reorder(r.anchors, ['weigh', 'breakfast', 'lunch', 'dinner'], 'weigh')).toEqual({ anchors: day, weighAfter: 0 });
   });
 });

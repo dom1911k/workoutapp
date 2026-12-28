@@ -65,7 +65,8 @@ Exactly one phase is active at a time. It sets the calorie and protein targets, 
 
 I want several goals at once, and different ones per phase. **Every phase comes with sensible goals already set**, so I never start from an empty form. Example for a Cut: main goal weight trend (Push), bench (Hold), 4 sessions a week (Push).
 
-- **Types:** reach a lift (weight × reps, or estimated 1-rep max), bodyweight trend in a range, sessions per week, protein average, meals at regular times, waist measurement, and a custom number.
+- **Types:** reach a lift (weight × reps, or estimated 1-rep max), bodyweight trend in a range, sessions per week, protein average, no long gaps between meals, waist measurement, and a custom number.
+- **No long gaps between meals** (changed 24 December 2026, it was "meals at regular times"): a complete day is good if no two meals or snacks in a row were more than 6 hours apart, from the first to the last food of the day. Pauses, days that aren't complete, and days with two main meals logged within 20 minutes of each other (I was catching up) are unknown, not bad. Target: 80 % of days.
 - **Role:** each active goal is **Push** (I'm working to improve it) or **Hold** (it just mustn't get worse). Maximum **one main Push goal and two others** at a time. Everything else is **Parked**, visible but quiet.
 - **Conflict check** when I activate a goal, in plain words, and I can overrule it. Examples: an all-time bench record as a Push goal during a Cut → suggest Hold now, Push in Peak. Faster weight loss than 0.75% a week → explain it costs muscle and strength. Build and Cut goals together → ask which comes first.
 - **Progress** shows where I started, where I am, and a range for when I might get there ("between late March and early May"), never a single promised date. No estimate until there are 4 weeks of data.
@@ -102,7 +103,7 @@ A **second equipment profile** ("Travel: bands only") can be added any time.
 
 - Target: **4 sessions a week**. Default programme is Upper A, Lower A, Upper B, Lower B. Also ship 3× full body, for weeks or months when 4 isn't realistic.
 - **It's a queue, not a calendar.** The next session is always the next one in line. If I miss Tuesday, I do that session on Wednesday. Nothing is ever "missed" or overdue.
-- **My preferred days are a soft plan.** They let Today say "Planned for this evening" or "Rest day. Next: Lower A, probably tomorrow". Moving a session is one tap. One optional reminder before my usual time.
+- **No preferred days and no training time** (changed 24 December 2026). My days aren't regular, so any day can be a training day. Rack says "Lower B is up next, on whatever day you like." Today offers the workout before the last main meal, on any day, until the week's sessions are done; how that works is in 10.1.
 - If I trained the same muscles yesterday, suggest a rest day or a Short session that avoids them. I can ignore it.
 - The week shows 4 dots that fill up, and more if I do more. They reset on Monday without comment.
 - **Every session comes in three sizes:** *Full* (50–60 min), *Short* (25–30 min: main lift plus one pair of exercises), *Minimum* (10–15 min: one main lift, or bands only). All three fill a dot. History shows honestly which size it was. I can switch size before or during a session, and the app keeps the most important work. The queue moves on after any size.
@@ -226,10 +227,12 @@ A hike, a swim, a bike tour: what, how long, and how hard it felt (easy, medium,
 
 The hard part for me is eating enough, at regular times, and keeping track without a pile of different apps. Build for that.
 
-### 6.1 Meals at regular times
+### 6.1 Meals without long gaps
 
-- I set 3–5 **meal anchors** with a time and a share of the day, for example breakfast 9:00, lunch 13:00, snack 16:30, dinner 19:30. The app splits calories and protein across them, and I can change the split.
-- The Eat screen is built around these meals. It shows the **next meal** with a target ("Lunch: around 650 kcal, 40 g protein"), then what's left today.
+- I set 2–5 **meals in my order**, without times, plus a snack that can be switched on (changed 24 December 2026: meals had set times before, and my days aren't that regular). The app splits calories and protein across them, and I can change the split. All of it is under **Your day**, in the settings: the order (drag it), which meals I have, their share and whether they count for a full day, the workout and snack switches, and the gap.
+- **The next meal is the next open one in my order**, however late it is. The Eat screen shows it with what there's room for, then what's left today.
+- **A long gap counts, not the clock:** 4 hours without food and a main meal still open, and the next meal comes first on Today. I can set 3 to 6 hours. For that every entry has **"Eaten at"**, preset to when I logged it.
+- **A snack** is offered when there's room for one: when the open meals would each have to be bigger than normal, or when all main meals are done and more than 250 kcal are left.
 - If I ate little earlier, spread the rest over the remaining meals, up to 1.5× a normal meal. Beyond that, let it go: "Today will come in a bit low. Normal breakfast tomorrow."
 - If I'm about to train and haven't logged food for 4+ hours, suggest a small snack first.
 - If I'm over the band, say it once, neutrally, and stop there: "Around 200 over today. Nothing to do." Never lower the next day to make up for it.
@@ -250,10 +253,10 @@ This replaces MyFitnessPal for me, so the basics I know from there have to be he
 - The same mechanism works for **planning ahead**: I can fill in tonight's dinner at noon, see how the day adds up, and confirm it with one tap when I've eaten it.
 - **Planning the next 7 days** (settled 24 December 2026): the arrow under Eat goes on to the days ahead. Usual meals come by themselves there, and the day shows how the plan adds up against its target. A plan can be moved to another day. It never counts as eaten or logged until I tap "Ate it"; if I forget, the card about yesterday offers it.
 
-**The + button** picks the meal from the time of day and never asks first. One tap changes the meal or the day. Every entry can be edited, moved, copied or deleted, always with Undo.
+**The + button** picks the next open meal in my order and never asks first; with all main meals done it's Between meals. A meal further down starts as planned, one tap switches it. One tap changes the meal or the day. Every entry can be edited, moved, copied or deleted, always with Undo.
 
 **Other ways to log, fastest first**
-1. **My meals:** saved meals, sorted by what I usually eat at this time.
+1. **My meals:** saved meals, sorted by what I usually eat at this meal.
 2. **Same as yesterday / last Tuesday.**
 3. **Scan a pack** (main way for lunch): scan, then choose *whole pack*, *half*, or grams. It remembers my last amount for that product and offers it first. If the pack size is unknown, ask once and remember it.
 4. **Search** the food database, German and English, umlauts optional, typing errors tolerated.
@@ -302,7 +305,7 @@ I cook for two or three and eat a share, so this has to be good:
 - **Protein:** 2.0 g per kg in a Cut, 1.8 otherwise, adjustable from 1.6 to 2.2. Use the lower of trend weight and goal weight. Protein is a minimum, so going over is fine.
 - **Fat:** at least 0.7 g per kg. Carbs fill the rest. Only calories and protein are shown up front; the rest is one tap away.
 - **Hard floor:** never suggest less than my estimated resting need, or more than 20% below maintenance, whatever goal I set. If a goal needs that, make it take longer.
-- **Eating too little is a real alert:** 3 complete days in a row that are each more than 15% under my target, or under my resting need → a plain card: "You've been around 500 kcal under for 3 days. Adding a snack at 16:30 would fix most of it." With a button that adds the meal. (Don't use the floor itself as the trigger: in a Cut the target can sit right on it, and the alert would fire for someone eating exactly as planned.)
+- **Eating too little is a real alert:** 3 complete days in a row that are each more than 15% under my target, or under my resting need → a plain card: "You've been around 500 kcal under for 3 days. A snack of about 260 kcal would help." With a button that switches the snack on. (Don't use the floor itself as the trigger: in a Cut the target can sit right on it, and the alert would fire for someone eating exactly as planned.)
 - **No false precision:** show calories rounded to 10, protein to 1 g, bodyweight to 0.1 kg.
 - Don't add "earned" calories for workouts; training is already in the estimate.
 
@@ -418,29 +421,35 @@ This is the part that connects me to what I've already achieved. Make it feel li
 
 Four tabs at the bottom (**Today, Train, Eat, Progress**), settings behind a gear icon.
 
-### 10.1 Today changes with the day
+### 10.1 Today: one thing now
 
-**Never more than 3 open cards.** Finished ones shrink to one line. The phase line ("Cut, week 3 of 8") and the week's dots are always at the top.
+Changed 24 December 2026: before, the time of day decided what was on top. Now it's what's done, my order and how long ago I ate. The rules are in one tested function, `src/engine/now.ts`. The phase line ("Cut, week 3 of 8") and the week's dots are always at the top.
 
-| When | What I see first |
-|---|---|
-| Morning | Weigh-in, usual breakfast ready to confirm, what today is (training or rest) |
-| Midday | Lunch with its target and a scan button |
-| Before training | The session with size and start button, a snack hint if I haven't eaten for 4+ hours |
-| During a session | Only "Back to your workout" |
-| After training | Next meal |
-| Evening | Dinner and what's left today, in one sentence |
-| Late evening, all logged | "That's it for today." Nothing else |
-| Rest day | Meals as usual, and "Rest day. Next: Lower A, probably tomorrow" |
-| Review day, from midday | The review, on top |
-| After a break | The question from 6.7, then one action |
+**These take over the whole of Today:** the question after 5 or more days without an entry (6.7), a pause, and a workout that's still open ("Back to your workout" and "Finish here", nothing else).
+
+**Otherwise Today shows one big card, and the first rule that applies picks it:**
+
+1. **What I tapped** in the list, until it's done or I move it.
+2. **The weekly review**, on the review day, once a meal is logged.
+3. **A long gap:** I last ate 4 or more hours ago and a main meal is still open. The next open meal leads and says why: "Time to eat something. Breakfast was over 4 hours ago." After Later, or when I pull something else up, this rule rests for an hour.
+4. **The next open thing in my order.** Default: weigh-in, breakfast, lunch, workout, dinner. The workout sits before the last main meal.
+5. **Nothing open:** "That's it for today", with one sentence about food and the list of what I did.
+
+**On the card:** *Later* moves it to the end of today's list. *Skip* files a meal as skipped. *Not today* puts the weigh-in or the workout away until tomorrow. All three have Undo. Taps are kept until 04:00 and stay on the device.
+
+- **The weigh-in** leaves once food is logged, and after 14:00 it's no longer offered by itself, because an afternoon weight doesn't compare. That's the only clock time in these rules.
+- **The workout** is open on any day until the week's sessions are done. After that a row says "Rest day. Lower B is next, if you feel like it", stands last and never leads by itself. After a workout there's no row. Pulled up 4 or more hours after eating, its card suggests a small snack first.
+
+**"Also today", the list below:** one row per open thing, in my order. Tapping the row makes it the one thing. The round button does it right away: ✓ for a usual or planned meal, + for a meal without one, ▶ for the workout. What isn't part of the day itself comes at the end and never leads by itself: a photo to fill in, yesterday's missing meal, eating too little, a phase that ends, a goal reached, the suggested plan. At most 5 rows, then "2 more" (a sixth row is simply shown, it takes the same space). Below that: what's done, and my own note.
+
+Leftovers from a pot are in a main meal's card. The update notice and sync problems are one thin line above the card, only when there's something to say.
 
 ### 10.2 The other tabs
 
 - **Train:** next session with sizes and a start button, the queue, programme, exercises, history.
-- **Eat:** today by meals with usual meals filled in, one big **+** (scan, my meals, search, rough guess), the meal builder, arrows for other days.
+- **Eat:** what there's still room for in one sentence and two bars, the next meal in a card like on Today, the other open meals, what I ate today (newest first), one big **+** (my usual, my meals, search, scan, rough guess), the meal builder, arrows for other days.
 - **Progress:** weight trend, main lifts, The way back, goals, phase timeline, measurements. Charts show the current phase by default, with 3 months, 1 year and all as options. Tapping a point shows its value.
-- **Settings:** me, gyms and equipment, exercises, meal times, reminders, phase, data and backup, updates. Rarely needed things go under "More".
+- **Settings:** me, gyms and equipment, exercises, Your day, reminders, phase, data and backup, updates. Rarely needed things go under "More".
 
 ### 10.3 Tap budgets
 
@@ -523,12 +532,7 @@ The app icon stays as it was: a black barbell drawing on orange. A short vibrati
 
 ### 10.7 Home screen widget (settled 22 December 2026)
 
-Today's next thing, with one button, following the clock and also while Rack is closed:
-
-1. The weigh-in, until noon.
-2. The session, from an hour before its planned time until 2 hours after.
-3. The next meal: "Ate it" for a usual or planned meal, "Add" otherwise.
-4. The session, if it's still open today. Then "Nothing due now" and what's next.
+Today's one thing, with one button, also while Rack is closed. The rules are Today's (10.1), without times (changed 24 December 2026). The clock matters only twice: the weigh-in stops at 14:00, and a meal comes first from the moment a long gap is reached. A meal says "Ate it" if it has a usual or planned one, "Add" otherwise. With nothing open it says "That's it for today" and which workout is next.
 
 - **Every button opens Rack**, like the app icon's shortcuts. "Ate it" logs the meal there, with Undo. Nothing is logged unseen from the home screen, where a pocket can tap.
 - On a pause it says so, expects nothing and has no button.

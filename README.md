@@ -20,7 +20,7 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 5 | Look back | done |
 | 6 | Leftovers, shopping list, other activities, home screen widget | done |
 | 7 | The laptop: Rack as a website, synced through Google Drive | done |
-| 8 | One thing now: a new look and a calmer Today ([`docs/REDESIGN_PROMPT.md`](docs/REDESIGN_PROMPT.md)) | step A done, B and C to come |
+| 8 | One thing now: a new look and a calmer Today ([`docs/REDESIGN_PROMPT.md`](docs/REDESIGN_PROMPT.md)) | steps A and B done, C to come |
 
 ## Install on the phone
 

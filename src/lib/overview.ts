@@ -1,4 +1,4 @@
-import { lighterWeekDue, lowDay, nextInQueue, planLine, queueFrom, sameMusclesAsYesterday, weekDots, type DoneSession } from '../engine/queue';
+import { lighterWeekDue, lowDay, nextInQueue, queueFrom, sameMusclesAsYesterday, weekDots, type DoneSession } from '../engine/queue';
 import { programme as programmeById, fill } from '../engine/programme';
 import { bestOf } from '../engine/strength';
 import { GAP, STALE_SESSION_HOURS } from '../engine/tuning';
@@ -20,8 +20,11 @@ export interface Overview {
   next: SessionTemplate;
   queue: SessionTemplate[];
   dots: { filled: number; total: number };
+  /** How many exercises the next session has in its full size. */
+  exercises: number;
   phase: string;
-  plan: { training: boolean; text: string };
+  /** §10.1 `open`: offered today. `rest`: the week's workouts are done. `none`: trained today, or "Not today". */
+  workout: 'open' | 'rest' | 'none';
   /** A workout that's still open; `stale` after 3 hours without a set. */
   active?: SessionRow;
   stale: boolean;
@@ -52,8 +55,7 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
   const active = await activeSession();
   const trainedToday = done.some((s) => s.day === today);
   const restToday = (await getMeta<string | null>('restDay', null)) === today;
-  const plan = planLine({ today, days: restToday ? [] : settings.days, time: settings.time, next: next.name, trainedToday });
-  if (restToday) Object.assign(plan, { training: false, text: `Rest day. Next: ${next.name}` });
+  const dots = weekDots(lite, today, p.sessions.length);
 
   // §5.4 gaps count real weights only: band sessions on a break don't count.
   const real = done.filter((s) => !s.lightOnly);
@@ -82,7 +84,8 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
     lighterWeekDue({ today, sessions: lite.filter((_, i) => !done[i].lightOnly), since: settings.lighterWeekCountFrom ?? settings.returnDay, mainLiftsDroppingTwice: dropping, runDownSessions: runDown });
 
   const ctx = await fillContext();
-  const nextMuscles = [...new Set(fill(next, ctx).flatMap((b) => b.flatMap((f) => f.exercise.muscles)))];
+  const planned = fill(next, ctx).flat();
+  const nextMuscles = [...new Set(planned.flatMap((f) => f.exercise.muscles))];
   const prefsCard = !(await getMeta('prefsCardDone', false)) && daysBetween(settings.returnDay, today) < 14;
   const recordsCard = done.length > 0 && !(await getMeta('recordsCardDone', false)) && (await db.pastRecords.count()) === 0;
 
@@ -93,9 +96,10 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
     done,
     next,
     queue: queueFrom(p, next),
-    dots: weekDots(lite, today),
+    dots,
+    exercises: planned.length,
     phase: st.label,
-    plan,
+    workout: trainedToday || restToday ? 'none' : dots.filled >= p.sessions.length ? 'rest' : 'open',
     active,
     stale: !!active && now - active.touchedAt > STALE_MS,
     trainedToday,

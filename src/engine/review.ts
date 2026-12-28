@@ -48,7 +48,7 @@ export interface ReviewInput {
   /** Movements already being kept lighter or swapped after rule 1 (not suggested again). */
   lightening?: string[];
   /** The eating-too-little alert (§6.5), if it's on. */
-  tooLittle?: { under: number; days: number; snackAt: string };
+  tooLittle?: { under: number; days: number; snackKcal: number; snackOn: boolean };
   /** Training now, for "make it smaller". */
   size: Size;
   threeDay: boolean;
@@ -147,7 +147,7 @@ export function reviewCards(i: ReviewInput): ReviewCards {
   return { training, food, weight };
 }
 
-const regularWords = (w: ReviewWeek) => (w.regular === undefined ? '' : w.regular >= 0.8 ? ' Meals were at regular times.' : w.regular >= 0.5 ? ' Meals were at regular times on most days.' : ' Meal times were all over the place.');
+const regularWords = (w: ReviewWeek) => (w.regular === undefined ? '' : w.regular >= 0.8 ? ' No long gaps between meals.' : w.regular >= 0.5 ? ' No long gaps on most days.' : ' There were long gaps on most days.');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
@@ -176,9 +176,10 @@ export function suggest(i: ReviewInput): Suggestion {
     return {
       rule: 2,
       kind: 'snack',
-      text: `Add a snack at ${i.tooLittle.snackAt}.`,
+      text: i.tooLittle.snackOn ? 'A bigger snack, or a little more at each meal, would help.' : `A snack of about ${i.tooLittle.snackKcal} kcal would help.`,
       reason: `You’ve been around ${i.tooLittle.under} kcal under for ${i.tooLittle.days} days.`,
-      change: true,
+      // With the snack switched on already there's nothing to change.
+      change: !i.tooLittle.snackOn,
     };
 
   // 3. Under 3 sessions two weeks in a row: make it smaller. Never "try harder".

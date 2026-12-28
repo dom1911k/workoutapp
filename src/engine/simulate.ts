@@ -437,7 +437,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       lifts: lifts.map((l) => ({ name: l.id === 'bench' ? 'Bench press' : 'Back squat', weeks: [3, 2, 1, 0].map((k) => weekBest(l, addDays(monday, -7 * k))) })),
       pain: lifts.map((l) => ({ exerciseId: l.id, name: l.id === 'bench' ? 'Bench press' : 'Back squat', days: pain.filter((p) => p.lift === l.id && daysBetween(p.day, today) < REVIEW.painWithinDays).length })),
       lightening: lighten && addDays(today, 1) < lighten.until ? ['bench'] : [],
-      tooLittle: tl ? { ...tl, snackAt: '16:30' } : undefined,
+      tooLittle: tl ? { ...tl, snackKcal: Math.round((t.kcal * SNACK_SHARE) / 10) * 10, snackOn: false } : undefined,
       size,
       threeDay,
       smallerSince,

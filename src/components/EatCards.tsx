@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useLiveQuery } from '../lib/live';
-import type { Anchor } from '../engine/food';
-import { round10, snackTime } from '../engine/targets';
-import { ANCHORS_MAX, SNACK_SHARE } from '../engine/tuning';
+import { fmtNum } from '../lib/num';
+import { isSnack, type Anchor } from '../engine/food';
+import { snackKcal } from '../engine/targets';
 import { dayKey } from '../lib/day';
 import { useDayTargets } from './Targets';
-import { saveAnchors } from '../lib/food';
-import { newId } from '../lib/db';
+import { addSnack, saveAnchors } from '../lib/food';
 import { answerSuggestion, reminderSuggestion, setReminder } from '../lib/reminders';
 import { answerTooLittle, tooLittleNow } from '../lib/targets';
 import { openFromAnywhere } from '../lib/navBus';
@@ -14,8 +13,8 @@ import { toast } from './Toast';
 import { Button, Section } from './ui';
 
 /**
- * §6.5 eating too little is a real alert: a plain card with a button that adds the meal.
- * "You've been around 500 kcal under for 3 days. Adding a snack at 16:30 would fix most of it."
+ * §6.5 eating too little is a real alert: a plain card with a button that switches the snack on.
+ * "You've been around 500 kcal under for 3 days. A snack of about 260 kcal would help."
  */
 export const useTooLittle = (anchors: Anchor[] | undefined) => useLiveQuery(async () => (anchors ? ((await tooLittleNow(anchors)) ?? null) : undefined), [anchors]);
 
@@ -29,40 +28,37 @@ export function LowCard({ anchors }: { anchors: Anchor[] }) {
   );
 }
 
-/** The card's text and buttons, for Today's numbered cards and the Eat screen. */
+/** The card's text and buttons, for Today's big card and the Eat screen. */
 export function LowBody({ anchors, low, first = false }: { anchors: Anchor[]; low: { under: number; days: number }; first?: boolean }) {
-  const at = snackTime(anchors);
-  const room = anchors.length < ANCHORS_MAX;
+  const on = anchors.some(isSnack);
   // Honest about how far a snack goes: a tenth of the day, compared with the gap.
   const tg = useDayTargets(dayKey());
-  const snack = tg?.t ? round10((tg.t.kcal * SNACK_SHARE) / (anchors.reduce((s, a) => s + a.share, 0) + SNACK_SHARE)) : undefined;
+  const snack = tg?.t ? snackKcal(tg.t, anchors) : undefined;
   const fixes = snack === undefined || low.under <= snack * 1.5;
   return (
     <div className="space-y-3">
       <p className="text-[17px] leading-snug">
-        You’ve been around {low.under} kcal under for {low.days} days.{' '}
-        {room
-          ? fixes
-            ? `Adding a snack at ${at} would fix most of it.`
-            : `A snack at ${at} (about ${snack} kcal) would help, and a bit more at each meal would do the rest.`
-          : 'A bigger snack, or a little more at each meal, would fix most of it.'}
+        You’ve been around {fmtNum(low.under)} kcal under for {low.days} days.{' '}
+        {on
+          ? 'A bigger snack, or a little more at each meal, would help.'
+          : `A snack${snack ? ` of about ${snack} kcal` : ''} would ${fixes ? 'help' : 'help, and a bit more at each meal would do the rest'}.`}
       </p>
       <div className="flex gap-2">
-        {room ? (
+        {on ? (
+          <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={() => (void answerTooLittle(), openFromAnywhere({ page: 'yourDay' }))}>
+            Your day
+          </Button>
+        ) : (
           <Button
             kind={first ? 'primary' : 'fill'}
             className="flex-[2]"
             onClick={async () => {
-              await saveAnchors([...anchors, { id: newId(), name: 'Snack', time: at, share: SNACK_SHARE, main: false }]);
+              await addSnack();
               await answerTooLittle();
-              toast(`Snack at ${at} added to your meal times.`);
+              toast('A snack is offered from now on. Your day has the switch.', { undo: () => saveAnchors(anchors) });
             }}
           >
-            Add a snack at {at}
-          </Button>
-        ) : (
-          <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={() => (void answerTooLittle(), openFromAnywhere({ page: 'mealTimes' }))}>
-            Meal times
+            Offer me a snack
           </Button>
         )}
         <Button kind="fill" className="flex-1" onClick={() => void answerTooLittle()}>

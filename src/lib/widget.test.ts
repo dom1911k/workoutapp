@@ -13,16 +13,18 @@ import { widgetNow } from './widget';
 // Tuesday 22 December 2026, 12:00 UTC.
 const DAY = '2026-12-22';
 const NOON = Date.parse(`${DAY}T12:00:00Z`);
+// On the clock where I am: the weigh-in is only offered until 14:00, and noon UTC is evening in Tokyo.
+const MORNING = new Date(2026, 11, 22, 8).getTime();
 const usual = { id: 'u1', anchor: 'lunch', weekend: false, name: 'Wrap', items: [{ name: 'Wrap', kcal: 600, protein: 35 }] };
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()));
   await saveGym(presetGym(), true);
-  await saveSettings({ ...defaultSettings('2026-12-08'), days: [0, 1, 3, 4], time: '18:30' });
+  await saveSettings({ ...defaultSettings('2026-12-08') });
   await setMeta('setupDone', true);
 });
 
-const now = async (minute: number, day = 0) => pick((await widgetNow(NOON))?.[day], minute);
+const now = async (minute: number, day = 0, at = NOON) => pick((await widgetNow(at))?.[day], minute);
 
 describe('the widget’s plan from what’s stored (§10.7)', () => {
   it('nothing before the quick start is done', async () => {
@@ -30,7 +32,7 @@ describe('the widget’s plan from what’s stored (§10.7)', () => {
     expect(await widgetNow(NOON)).toBeUndefined();
   });
   it('follows weigh-in, meals and planned meals', async () => {
-    expect((await now(8 * 60))?.title).toBe('Weigh-in');
+    expect((await now(8 * 60, 0, MORNING))?.title).toBe('Weigh-in');
     await saveWeighIn(DAY, 85);
     expect((await now(8 * 60))?.title).toBe('Breakfast');
     await addEntry({ day: DAY, meal: 'breakfast', kind: 'skipped' });
@@ -39,15 +41,17 @@ describe('the widget’s plan from what’s stored (§10.7)', () => {
     expect(await now(8 * 60)).toMatchObject({ detail: 'Planned: Salmon rice', link: 'rack://planned/lunch' });
     // Planned for Thursday: on that day, not before, also when Rack isn't opened until then.
     await addEntry({ day: '2026-12-24', meal: 'lunch', kind: 'food', name: 'Tofu', planned: true });
-    expect((await now(13 * 60, 1))?.detail).toBe('');
-    expect(await now(13 * 60, 2)).toMatchObject({ detail: 'Planned: Tofu', button: 'Ate it' });
+    const lunch = async (day: number) => (await widgetNow(NOON))![day].items.find((i) => i.id === 'lunch');
+    expect((await lunch(1))?.detail).toBe('');
+    expect(await lunch(2)).toMatchObject({ detail: 'Planned: Tofu', button: 'Ate it' });
   });
   it('names a pot with something left, on the days it’s offered', async () => {
     await saveMeal({ id: 'm1', name: 'Chili', items: [{ name: 'Beef', kcal: 2000 }], uses: {}, pot: { servings: 3 } });
     await logSaved({ id: 'm1', name: 'Chili', items: [{ name: 'Beef', kcal: 2000 }], uses: {}, pot: { servings: 3 } }, 'dinner', '2026-12-21', { share: 0.4, keep: 'rest' });
-    expect((await now(13 * 60))?.detail).toBe('Left over: Chili');
-    expect((await now(13 * 60, 2))?.detail).toBe('Left over: Chili');
-    expect((await now(13 * 60, 3))?.detail).toBe('');
+    const lunch = async (day: number) => (await widgetNow(NOON))![day].items.find((i) => i.id === 'lunch')?.detail;
+    expect(await lunch(0)).toBe('Left over: Chili');
+    expect(await lunch(2)).toBe('Left over: Chili');
+    expect(await lunch(3)).toBe('');
   });
   it('holds no weight and no calories', async () => {
     await saveWeighIn('2026-12-21', 85.4);

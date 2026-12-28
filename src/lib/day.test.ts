@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, afterMidnight, dayKey, daysBetween, weekStart } from './day';
+import { addDays, afterMidnight, atOn, dayKey, daysBetween, weekStart } from './day';
 
 const BERLIN = 'Europe/Berlin';
 const TOKYO = 'Asia/Tokyo';
 const at = (iso: string) => Date.parse(iso);
+
+describe('a clock time on an app day ("Eaten at")', () => {
+  it('before 04:00 it’s the night after, and it always lands on the day itself', () => {
+    expect(new Date(atOn('2026-12-28', '14:35')).toString()).toContain('Dec 28 2026 14:35');
+    expect(new Date(atOn('2026-12-31', '01:30')).toString()).toContain('Jan 01 2027 01:30');
+    for (const day of ['2026-03-28', '2026-03-29', '2026-10-25', '2026-12-31'])
+      for (const t of ['00:00', '03:59', '04:00', '12:00', '23:59']) expect(dayKey(atOn(day, t)), `${day} ${t}`).toBe(day);
+  });
+});
 
 describe('the app day starts at 04:00', () => {
   it('counts 03:59 as the day before and 04:00 as the new day', () => {

@@ -37,8 +37,10 @@ describe('§8 weekly review suggestion: the first rule that applies', () => {
   });
 
   it('2: eating too little → add a snack (only with Full tracking)', () => {
-    const tl = { under: 500, days: 3, snackAt: '16:30' };
-    expect(suggest(base({ tooLittle: tl }))).toMatchObject({ rule: 2, kind: 'snack', text: 'Add a snack at 16:30.' });
+    const tl = { under: 500, days: 3, snackKcal: 260, snackOn: false };
+    expect(suggest(base({ tooLittle: tl }))).toMatchObject({ rule: 2, kind: 'snack', text: 'A snack of about 260 kcal would help.', change: true });
+    // Switched on already: nothing to change, only said.
+    expect(suggest(base({ tooLittle: { ...tl, snackOn: true } }))).toMatchObject({ rule: 2, text: 'A bigger snack, or a little more at each meal, would help.', change: false });
     expect(suggest(base({ tooLittle: tl, phase: { type: 'maintain', day: 30, tracking: 'light' } })).rule).not.toBe(2);
   });
 
@@ -129,7 +131,7 @@ describe('§8 the cards', () => {
   it('training, food and weight in plain words', () => {
     const c = reviewCards(base());
     expect(c.training).toBe('4 sessions this week. Bench press and Squat up.');
-    expect(c.food).toBe('About 2,200 kcal and 165 g protein on 6 complete days. Meals were at regular times.');
+    expect(c.food).toBe('About 2,200 kcal and 165 g protein on 6 complete days. No long gaps between meals.');
     expect(c.weight).toBe('Trend −0.50 % this week (−0.4 kg). Inside the expected band.');
   });
   it('says so when there is too little to say', () => {

@@ -33,7 +33,7 @@ export async function openLink(url: string): Promise<void> {
 
 async function usualBreakfast() {
   const anchors = await (await import('./food')).anchors();
-  const breakfast = anchors.find((a) => a.id === 'breakfast') ?? [...anchors].sort((a, b) => (a.time < b.time ? -1 : 1))[0];
+  const breakfast = anchors.find((a) => a.id === 'breakfast') ?? anchors[0];
   await usualOf(breakfast.id);
 }
 

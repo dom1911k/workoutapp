@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Activity, Archive, Bell, Clock, CookingPot, Database, Dumbbell, Flag, History, House, Laptop, LayoutGrid, ListOrdered, NotebookPen, Smartphone, Sparkles, Target, User, Zap } from 'lucide-react';
+import { Activity, Archive, Bell, CookingPot, Database, Dumbbell, Flag, History, House, Laptop, LayoutGrid, ListOrdered, NotebookPen, SlidersHorizontal, Smartphone, Sparkles, Target, User, Zap } from 'lucide-react';
 import type { Nav } from '../App';
 import { toast } from '../components/Toast';
 import { Heading, Screen, Tile } from '../components/ui';
@@ -34,7 +34,7 @@ export function SettingsScreen({ nav }: { nav: Nav }) {
         <Tile icon={History} onClick={to('records')}>Earlier records</Tile>
       </Group>
       <Group label="Food">
-        <Tile icon={Clock} onClick={to('mealTimes')}>Meal times</Tile>
+        <Tile icon={SlidersHorizontal} onClick={to('yourDay')}>Your day</Tile>
         {!laptop && <Tile icon={Bell} onClick={to('reminders')}>Reminders</Tile>}
         <Tile icon={Zap} onClick={to('eating')}>Targets</Tile>
         <Tile icon={CookingPot} onClick={to('meals')}>My meals</Tile>

@@ -1,17 +1,15 @@
+import { dayKey } from '../lib/day';
 import type { Keep, PotShare } from './pots';
-import { MEAL_PICK_WINDOW_MIN, ROUGH_KCAL, ROUGH_PROTEIN_G } from './tuning';
+import { EAT_GAP, ROUGH_KCAL, ROUGH_PROTEIN_G } from './tuning';
 
-/**
- * §6.1, §6.2 Stage 1b: meals at regular times, what's logged, and whether a day is complete.
- * No calorie targets yet: those come in Stage 2.
- */
+/** §6.1, §6.2 my meals and their order, what's logged, and whether a day is complete. */
 
 export interface Anchor {
   id: string;
   name: string;
-  /** "09:00" */
+  /** "09:00". Only for old backups and older versions: see `inOrder`. */
   time: string;
-  /** Share of the day's food, for the targets in Stage 2. */
+  /** Share of the day's food (§6.5). */
   share: number;
   /** Breakfast, lunch and dinner by default: a day is complete when these are logged or skipped. */
   main: boolean;
@@ -49,6 +47,7 @@ export interface Entry {
   day: string;
   /** An anchor id, or "between". */
   meal: string;
+  /** When it was eaten: the moment I logged it, unless I changed "Eaten at". */
   at: number;
   kind: EntryKind;
   name?: string;
@@ -115,22 +114,89 @@ const minutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + (m || 0);
 };
+const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-/** §6.2: the + button picks the meal from the time of day and never asks first. */
-export function mealAt(anchors: Anchor[], hhmm: string): string {
-  const t = minutes(hhmm);
-  let best: { id: string; d: number } | undefined;
-  for (const a of anchors) {
-    const d = Math.abs(minutes(a.time) - t);
-    if (!best || d < best.d) best = { id: a.id, d };
-  }
-  return best && best.d <= MEAL_PICK_WINDOW_MIN ? best.id : BETWEEN;
+/**
+ * §6.1 my order. Each meal still carries a time, though no rule looks at it any more: old backups
+ * and an older Rack on the laptop sort by it. So the times always rise in my order, and sorting by
+ * them gives my order back, wherever the meals come from.
+ */
+export const inOrder = (anchors: Anchor[]): Anchor[] => [...anchors].sort((a, b) => minutes(a.time) - minutes(b.time));
+
+/** Meals in a new order: they share out the times they have, so the first one has the earliest. */
+export function withTimes(anchors: Anchor[]): Anchor[] {
+  const times = anchors.map((a) => minutes(a.time)).sort((a, b) => a - b);
+  let last = -1;
+  return anchors.map((a, i) => {
+    // Never two at the same time, and room for the ones that follow before midnight.
+    last = Math.min(Math.max(times[i], last + 1), 24 * 60 - (anchors.length - i));
+    return { ...a, time: hhmm(last) };
+  });
 }
 
-/** The next meal from now: the first anchor whose time hasn't passed by more than the window. */
-export function nextMeal(anchors: Anchor[], hhmm: string, logged: Set<string>): Anchor | undefined {
-  const t = minutes(hhmm);
-  return [...anchors].sort((a, b) => minutes(a.time) - minutes(b.time)).find((a) => !logged.has(a.id) && minutes(a.time) + MEAL_PICK_WINDOW_MIN >= t);
+/** A meal added at a place in my order, with a time between its neighbours'. */
+export function withMeal(anchors: Anchor[], meal: Omit<Anchor, 'time'>, at: number): Anchor[] {
+  const [before, after] = [anchors[at - 1], anchors[at]].map((a) => a && minutes(a.time));
+  const t = before !== undefined && after !== undefined ? (before + after) / 2 : before !== undefined ? before + 120 : after !== undefined ? after - 120 : 12 * 60;
+  return withTimes([...anchors.slice(0, at), { ...meal, time: hhmm(Math.round(Math.min(Math.max(t, 0), 24 * 60 - 1))) }, ...anchors.slice(at)]);
+}
+
+/**
+ * My order after a move on "Your day": the weigh-in and the meals as they stand there. A snack isn't
+ * in that list; it stays right before the last meal that counts for a full day.
+ */
+export function reorder(anchors: Anchor[], ids: string[], weigh: string): { anchors: Anchor[]; weighAfter: number } {
+  const meals = ids.filter((id) => id !== weigh).map((id) => anchors.find((a) => a.id === id)!);
+  const last = meals.map((a) => a.main).lastIndexOf(true);
+  meals.splice(last < 0 ? meals.length : last, 0, ...anchors.filter(isSnack));
+  return { anchors: withTimes(meals), weighAfter: Math.max(0, ids.indexOf(weigh)) };
+}
+
+/** A snack has no place in my order: it's offered when there's room for one. */
+export const isSnack = (a: Anchor) => !a.main && (a.id === 'snack' || a.name.trim().toLowerCase() === 'snack');
+
+/**
+ * §10.1 the meals still open, in my order, however late it is. One that doesn't count for a full
+ * day is only offered until the next one is logged, so it never stands in the way.
+ */
+export function openMeals(anchors: Anchor[], logged: Set<string>): Anchor[] {
+  return anchors.filter((a, i) => {
+    if (logged.has(a.id) || isSnack(a)) return false;
+    const after = anchors.slice(i + 1).filter((x) => !isSnack(x));
+    return a.main || (after.some((x) => x.main) && !after.some((x) => logged.has(x.id)));
+  });
+}
+
+/** The snack that's still open, or a meal after the last main one that doesn't count for a full day. */
+export const openSnack = (anchors: Anchor[], logged: Set<string>): Anchor | undefined => {
+  const last = anchors.map((a) => a.main).lastIndexOf(true);
+  return anchors.find((a, i) => !logged.has(a.id) && (isSnack(a) || (!a.main && i > last)));
+};
+
+/** Meals with an entry. A planned one is still open until I ate it. */
+export const loggedMeals = (entries: Entry[]) => new Set(entries.filter((e) => !e.planned).map((e) => e.meal));
+
+export const nextMeal = (anchors: Anchor[], logged: Set<string>): Anchor | undefined => openMeals(anchors, logged)[0];
+
+/** §6.2: the + button and scanning pick the next open meal and never ask first. After the last one: "Between meals". */
+export const mealAt = (anchors: Anchor[], logged: Set<string>): string => nextMeal(anchors, logged)?.id ?? BETWEEN;
+
+/** §3 were two meals or snacks in a row this day ever too far apart? Undefined: can't be judged. */
+export function noLongGap(anchors: Anchor[], day: string, entries: Entry[]): boolean | undefined {
+  if (dayStatus(anchors, entries).status !== 'complete') return undefined;
+  const food = entries.filter((e) => e.kind === 'food' && !e.planned && !e.fill).sort((a, b) => a.at - b.at);
+  // With one meal there's nothing between meals. Logged on another day: nobody knows when it was eaten.
+  if (food.length < 2 || food.some((e) => dayKey(e.at) !== day)) return undefined;
+  // Two main meals within minutes of each other: catching up on logging, not eating.
+  const mains = food.filter((e) => anchors.some((a) => a.main && a.id === e.meal));
+  if (mains.some((a) => mains.some((b) => a.meal !== b.meal && Math.abs(a.at - b.at) <= EAT_GAP.togetherMin * 60_000))) return undefined;
+  return food.every((e, i) => i === 0 || e.at - food[i - 1].at <= EAT_GAP.longestH * 3_600_000);
+}
+
+/** The share of days without a long gap, of the days that can be judged. A pause can't. */
+export function gapShare(anchors: Anchor[], days: { day: string; entries: Entry[]; paused: boolean }[]): number | undefined {
+  const known = days.filter((d) => !d.paused).map((d) => noLongGap(anchors, d.day, d.entries)).filter((x) => x !== undefined);
+  return known.length ? known.filter(Boolean).length / known.length : undefined;
 }
 
 export interface Totals {

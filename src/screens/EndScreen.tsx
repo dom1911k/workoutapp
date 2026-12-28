@@ -4,6 +4,7 @@ import { RackArt } from '../components/Drawings';
 import { BigButton, GreenPage } from '../components/Green';
 import { Button, Skeleton } from '../components/ui';
 import { bandsByLevel } from '../engine/gym';
+import { upNext } from '../engine/queue';
 import { estimatedMax } from '../engine/strength';
 import { recordsIn } from '../engine/records';
 import type { Gym, PlannedSet } from '../engine/types';
@@ -104,7 +105,7 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
           </div>
         ))}
       </section>
-      {o && <p className="px-1 text-[16px] leading-snug text-soft">{o.plan.text.startsWith('Done for today') ? `${o.plan.text.replace('Done for today. ', '')}.` : `Next: ${o.next.name}.`}</p>}
+      {o && <p className="px-1 text-[16px] leading-snug text-soft">{upNext(o.next.name)}</p>}
       {o?.recordsCard && (
         <section className="surface space-y-3 px-[18px] py-4">
           <p className="text-[16px] leading-snug">Want to add your best times from before? They’re never used as today’s weights, only to show how far back you are.</p>

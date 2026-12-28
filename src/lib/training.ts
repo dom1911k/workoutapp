@@ -35,9 +35,8 @@ export const saveProfile = (p: Profile) => db.profile.put(p as never);
 export interface TrainingSettings {
   programmeId: string;
   layoff: Layoff;
-  /** Preferred weekdays, 0 = Monday. */
+  /** Preferred weekdays and time, up to 0.10. Not used any more, kept for older versions of Rack. */
   days: number[];
-  /** Roughly when, "18:30". */
   time?: string;
   /** Usual session length. */
   size: Size;

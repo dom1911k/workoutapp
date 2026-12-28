@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROGRAMMES } from './programme';
-import { learnedPace, lighterWeekDue, lowDay, minutesLeft, nextInQueue, planLine, queueFrom, sameMusclesAsYesterday, weekday, weekDots } from './queue';
+import { learnedPace, lighterWeekDue, lowDay, minutesLeft, nextInQueue, queueFrom, sameMusclesAsYesterday, upNext, weekday, weekDots } from './queue';
 
 const ul = PROGRAMMES[0];
 
@@ -30,23 +30,14 @@ describe('week dots (§5.1)', () => {
     expect(weekDots(done, '2027-01-06')).toEqual({ filled: 2, total: 4 });
     expect(weekDots(done, '2027-01-10')).toEqual({ filled: 5, total: 5 });
     expect(weekDots(done, '2027-01-11')).toEqual({ filled: 0, total: 4 }); // Monday
+    expect(weekDots(done, '2027-01-11', 3)).toEqual({ filled: 0, total: 3 }); // three a week
   });
 });
 
-describe('preferred days (§5.1)', () => {
+describe('up next (§5.1)', () => {
   // 2027-01-05 is a Tuesday.
   it('knows the weekday', () => expect(weekday('2027-01-04')).toBe(0));
-  it('a training day: "planned for this evening"', () => {
-    expect(planLine({ today: '2027-01-05', days: [1, 3, 5], time: '18:30', next: 'Lower A', trainedToday: false }).text).toBe('Lower A, planned for this evening');
-  });
-  it('a rest day: "Rest day. Next: Lower A, probably tomorrow"', () => {
-    expect(planLine({ today: '2027-01-04', days: [1, 3, 5], next: 'Lower A', trainedToday: false }).text).toBe('Rest day. Next: Lower A, probably tomorrow');
-    expect(planLine({ today: '2027-01-06', days: [1, 3, 5], next: 'Lower A', trainedToday: false }).text).toBe('Rest day. Next: Lower A, probably tomorrow');
-    expect(planLine({ today: '2027-01-09', days: [1, 3], next: 'Lower A', trainedToday: false }).text).toBe('Rest day. Next: Lower A, probably on Tuesday');
-  });
-  it('after training, the line says so and names the next day', () => {
-    expect(planLine({ today: '2027-01-05', days: [1, 3], next: 'Upper B', trainedToday: true }).text).toBe('Done for today. Next: Upper B, probably on Thursday');
-  });
+  it('what’s next has no day', () => expect(upNext('Lower B')).toBe('Lower B is up next, on whatever day you like.'));
   it('same muscles as yesterday are named', () => {
     expect(sameMusclesAsYesterday([{ day: '2027-01-04', muscles: ['chest', 'triceps'] }], '2027-01-05', ['chest', 'back'])).toEqual(['chest']);
     expect(sameMusclesAsYesterday([{ day: '2027-01-03', muscles: ['chest'] }], '2027-01-05', ['chest'])).toEqual([]);

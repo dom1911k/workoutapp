@@ -161,14 +161,5 @@ export function ProposalBody({ st, nav, first }: { st: Steer; nav: Nav; first: b
   );
 }
 
-/** §10.1 review day, from midday: the review, on top. */
-export function ReviewBody({ nav, first, day }: { nav: Nav; first: boolean; day: string }) {
-  return (
-    <div className="space-y-3">
-      <p className="text-[17px] leading-snug">About 3 minutes: how the week went, and at most one change.{day !== dayKey() ? ` From ${dayName(day)}.` : ''}</p>
-      <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={() => nav.open('review')}>
-        Weekly review
-      </Button>
-    </div>
-  );
-}
+/** §10.1 what the weekly review is, under its name on the big card. */
+export const reviewWords = (day: string) => `About 3 minutes: how the week went, and at most one change.${day !== dayKey() ? ` From ${dayName(day)}.` : ''}`;
