@@ -8,7 +8,6 @@ import { db, getMeta, SCHEMA_VERSION, setMeta } from './db';
 import { DriveError, driveRemote, type Remote, type Why } from './drive';
 import { forgetGoogle, googleToken, loadGoogle } from './googleAccess';
 import { isNative } from './native';
-import { syncReminders } from './reminders';
 import { clockOf } from './stamps';
 import { forgetAll, LAST_SYNC, stampOld, SYNC_ON, unsent } from './syncDb';
 import { otherOf, othersIn, sentUpTo, syncRound, type Other, type Round } from './syncRound';
@@ -60,8 +59,6 @@ async function finished(r: Round) {
   localStorage.setItem(LAST_SYNC, String(Date.now()));
   set({ at: Date.now(), others: r.others, problem: problemText(r.problem) });
   quietLooks = r.changed ? 0 : quietLooks + 1;
-  // Meals logged on the laptop keep the phone's reminders quiet, and new meal times move them.
-  if (r.changed) await syncReminders();
 }
 
 // ---- The rhythm: often while the other device is in use, rarely otherwise ----

@@ -3,7 +3,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, CookingPot, ListChecks,
 import type { Nav } from '../App';
 import { FillSheet, fillWord } from '../components/AiSheets';
 import { leftAt, MealCard, mealIcon, MealRow } from '../components/DayCards';
-import { LowCard, ReminderCard } from '../components/EatCards';
+import { LowCard } from '../components/EatCards';
 import { FoodFlow } from '../components/FoodFlow';
 import { AddSheet, eatenAt, EntrySheet, mealName, numbers, plusMeal, useFoodDay } from '../components/FoodSheets';
 import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
@@ -211,7 +211,6 @@ export function EatScreen({ nav }: { nav: Nav }) {
         </Section>
       )}
       {isToday && <LowCard anchors={f.anchors} />}
-      {isToday && <ReminderCard anchors={f.anchors} />}
 
       {isToday && !breakfastUsual && !mine.asked && f.anchors.some((a) => a.id === 'breakfast') && (
         <Section label="Your usual breakfast">

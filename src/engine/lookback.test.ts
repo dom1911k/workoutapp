@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mondayOf, nextIn, noteToShow, summaryText, SUMMARY_ASK, timelineRows, wayBack, wayBackLine, wordCount, type SummaryInput } from './lookback';
+import { howFarBack, mondayOf, nextIn, noteToShow, summaryText, SUMMARY_ASK, timelineRows, wayBack, wayBackLine, wordCount, type SummaryInput } from './lookback';
 import type { Pause, Phase } from './phases';
 import { SUMMARY } from './tuning';
 import type { ExerciseHistory } from './types';
@@ -14,6 +14,20 @@ const h = (day: string, weight: number, reps: number, reserve = 2, light = false
   sets: [{ kind: 'heavy', weight, reps, reserve }],
 });
 const old = [{ exerciseId: 'bench', weight: 70, reps: 5, when: 'summer 2023', exact: false }];
+
+describe('how far back the lifts are, in words (§10.2)', () => {
+  const w = (now: number, then?: number) => ({ now, then, points: [] });
+  it('takes the average of the lifts with an old best', () => {
+    expect(howFarBack([w(61, 117), w(41, 73), w(74, 140), w(83, 165)])).toBe('about halfway back');
+    expect(howFarBack([w(99, 100), w(40)])).toBe('back at your best');
+    expect(howFarBack([w(88, 100)])).toBe('nearly all the way back');
+    expect(howFarBack([w(110, 100)])).toBe('past your old best');
+  });
+  it('says nothing without old records', () => {
+    expect(howFarBack([w(60), w(80)])).toBeUndefined();
+    expect(howFarBack([])).toBeUndefined();
+  });
+});
 
 describe('the way back (§9)', () => {
   it('then, at my return, now, and the line', () => {

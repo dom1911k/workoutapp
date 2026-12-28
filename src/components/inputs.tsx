@@ -39,27 +39,6 @@ export function Seg<T extends string | number>({ options, value, onChange, big, 
   );
 }
 
-/** Several of a row can be on (weekdays). */
-export function Toggles<T extends string | number>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T[]; onChange: (v: T[]) => void }) {
-  return (
-    <div className="flex gap-1.5">
-      {options.map((o) => {
-        const on = value.includes(o.value);
-        return (
-          <button
-            key={String(o.value)}
-            aria-pressed={on}
-            onClick={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])}
-            className={`min-h-12 min-w-0 flex-1 rounded-full text-[15px] font-bold ${on ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** A switch: on is dark with the knob at the right. The whole row it sits in should be the button. */
 export const Switch = ({ on }: { on: boolean }) => (
   <span className={`flex h-8 w-[54px] shrink-0 items-center rounded-full px-1 ${on ? 'justify-end bg-pick' : 'justify-start bg-fill shadow-[inset_0_0_0_2px_var(--color-dot)]'}`} aria-hidden>

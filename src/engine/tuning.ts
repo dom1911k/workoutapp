@@ -346,12 +346,8 @@ export const TOO_LITTLE_QUIET_DAYS = 7;
 /** Not in the spec: the share of the day a snack added from the too-little card gets (10 %). */
 export const SNACK_SHARE = 0.1;
 
-/**
- * §6.1, §10.4 meal reminders: 45 minutes after the meal's time if it isn't logged, never
- * repeated, at most 3 notifications a day, none between 21:30 and 08:00.
- * In the first week (from the 3rd day on), main meals missed on 2 or more days are suggested.
- */
-export const REMINDER = { afterMin: 45, maxPerDay: 3, quietFrom: '21:30', quietTo: '08:00', suggestAfterDays: 3, suggestWithinDays: 7, suggestMissedDays: 2 } as const;
+/** §6.1 the note after a long gap: none in these hours. When it comes and how often is in EAT_GAP. */
+export const NOTE_QUIET = { from: '21:30', to: '08:00' } as const;
 /** §6.4 Open Food Facts limits per minute. */
 export const OFF_LIMITS = { product: 15, search: 10 } as const;
 

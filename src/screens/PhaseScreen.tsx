@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useWeight } from '../components/WeighIn';
 import { useLiveQuery } from '../lib/live';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import type { Nav } from '../App';
@@ -6,19 +7,22 @@ import { DateField, Seg, Stepper, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, List, Screen, Section, Skeleton } from '../components/ui';
-import { defaultTracking, defaultWeeks, expectedWords, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, timeline, type Pause, type Phase, type Tracking } from '../engine/phases';
+import { defaultTracking, defaultWeeks, expectedWords, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, type Pause, type Phase, type Tracking } from '../engine/phases';
+import { timelineRows } from '../engine/lookback';
 import { dayTargets } from '../engine/targets';
 import { PRESCRIPTIONS } from '../engine/tuning';
 import type { PhaseType } from '../engine/types';
 import { addDays, dayKey, daysBetween } from '../lib/day';
 import { getMeta, newId, setMeta } from '../lib/db';
-import { fmtNum } from '../lib/num';
+import { fmtNum, fmtWeight } from '../lib/num';
 import { changePhase, confirmPlan, dayName, endPause, planOf, savePlan, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
 import { bodyNow, burnAdjust, targetsFor } from '../lib/targets';
 
 const TYPES: PhaseType[] = ['reentry', 'cut', 'maintain', 'build', 'peak'];
 const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const date = (d: string) => DATE.format(new Date(`${d}T12:00`));
+const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const short = (d: string) => SHORT.format(new Date(`${d}T12:00`));
 const weeksWord = (w?: number) => (w === undefined ? 'open' : `${w} week${w === 1 ? '' : 's'}`);
 
 /** How the main lifts and the extras train in a phase (§5.4), in words for the before/after. */
@@ -36,17 +40,18 @@ export function trainingWords(t: PhaseType): { main: string; extras: string } {
 export function PhaseScreen({ nav }: { nav: Nav }) {
   const today = dayKey();
   const data = useLiveQuery(async () => ({ st: await steer(today), body: await bodyNow() }), [today]);
+  const w = useWeight();
   const [change, setChange] = useState<PhaseChoice | null>(null);
   const [pause, setPause] = useState(false);
   const [add, setAdd] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
-  if (!data) return <Screen title="Phase" onBack={nav.back}><Skeleton /></Screen>;
+  if (!data || !w) return <Screen title="Phase" onBack={nav.back}><Skeleton /></Screen>;
   const { st, body } = data;
   const n = st.now;
   const ph = n?.phase;
   const plan = planOf(st.phases);
   const proposal = plan.some((p) => p.proposal);
-  const past = timeline(st.phases).filter((p) => p.id !== ph?.id).reverse();
+  const rows = timelineRows(st.phases, st.pauses, w.pts, today).reverse();
   const kg = body.body?.kg;
 
   const movePlan = (i: number, d: number) => {
@@ -177,22 +182,40 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
         </div>
       </Section>
 
-      <Section label="Before">
-        {past.length === 0 && st.pauses.length === 0 && <p className="text-[15px] text-soft">Nothing yet. Every phase stays here once it’s over.</p>}
-        <div>
-          {past.map((p) => (
-            <KV key={p.id} k={date(p.start!)}>
-              {PHASE_NAMES[p.type]}
-              <span className="text-soft">, {p.end ? `${Math.max(1, Math.round(daysBetween(p.start!, p.end) / 7))} wk` : 'running'}{p.resumes ? ', in between' : ''}{p.why ? `. ${p.why}` : ''}</span>
-            </KV>
-          ))}
-          {[...st.pauses].sort((a, b) => (a.start < b.start ? 1 : -1)).map((p) => (
-            <KV key={p.id} k={date(p.start)}>
-              Pause: {p.kind === 'ill' ? 'ill' : 'away'}
-              <span className="text-soft">, {p.end ? `${daysBetween(p.start, p.end)} days` : 'now'}{p.filed ? ', filed afterwards' : ''}</span>
-            </KV>
-          ))}
-        </div>
+      <Section label="So far">
+        {!rows.length && <p className="text-[15px] text-soft">Nothing yet. Every phase stays here once it has started.</p>}
+        {rows.length > 0 && (
+          <ol className="ml-[5px] border-l-2 border-line">
+            {rows.map((r) => (
+              <li key={r.phase.id} className="relative py-1.5 pl-4">
+                <span className={`absolute top-[0.8rem] -left-[7px] h-3 w-3 rounded-full ${r.running ? 'bg-bar' : 'bg-card shadow-[inset_0_0_0_2.5px_var(--color-dot)]'}`} aria-hidden />
+                <p className="flex items-baseline gap-2">
+                  <span className="text-[16px] font-bold">{PHASE_NAMES[r.phase.type]}</span>
+                  <span className="text-[15px] text-soft">
+                    {r.weeks} wk{r.running ? ', running' : ''}
+                    {r.phase.resumes ? ', in between' : ''}
+                  </span>
+                  <span className="ml-auto shrink-0 text-[15px] text-soft">
+                    {short(r.start)}
+                    {r.running ? '' : ` – ${short(r.last)}`}
+                  </span>
+                </p>
+                {r.kg && (
+                  <p className="text-[15px] text-soft">
+                    {fmtWeight(r.kg[0])} → {fmtWeight(r.kg[1])} kg trend
+                  </p>
+                )}
+                {!r.running && r.phase.why && <p className="text-[15px] text-soft">{r.phase.why}</p>}
+                {r.pauses.map((p) => (
+                  <p key={p.id} className="text-[15px] text-soft">
+                    Pause on {short(p.start)}: {p.kind === 'ill' ? 'ill' : 'away'}, {p.end ? `${daysBetween(p.start, p.end)} days` : 'now'}
+                    {p.filed ? ', filed afterwards' : ''}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ol>
+        )}
       </Section>
 
       {change && <ChangeSheet choice={change} onClose={() => setChange(null)} plan={plan} />}
@@ -341,7 +364,7 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
             <Seg options={LEVELS} value={level} onChange={setLevel} />
             <p className="text-[15px] leading-snug text-soft">{LEVEL_TEXT[level]}</p>
           </div>
-          <p className="text-[15px] leading-snug">No weigh-ins, no review, no reminders. Short sessions with bands or bodyweight fill the dots if you feel like it. On {dayName(until)} I’ll ask “Back home?”.</p>
+          <p className="text-[15px] leading-snug">No weigh-ins, no review, no notes about meals. Short sessions with bands or bodyweight fill the dots if you feel like it. On {dayName(until)} I’ll ask “Back home?”.</p>
         </>
       ) : (
         <p className="text-[15px] leading-snug">Nothing is asked or offered until you tap “I’m better”. The first session back is a Short one.</p>

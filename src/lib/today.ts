@@ -15,9 +15,11 @@ export interface YourDay {
   workout: boolean;
   /** Food leads after this many hours without any. */
   gapH: number;
+  /** One quiet note after a long gap (§6.1). */
+  note: boolean;
 }
 
-export const yourDay = async (): Promise<YourDay> => ({ weighAfter: 0, workout: true, gapH: EAT_GAP.h, ...(await getMeta<Partial<YourDay>>('yourDay', {})) });
+export const yourDay = async (): Promise<YourDay> => ({ weighAfter: 0, workout: true, gapH: EAT_GAP.h, note: true, ...(await getMeta<Partial<YourDay>>('yourDay', {})) });
 export const saveYourDay = async (d: Partial<YourDay>) => setMeta('yourDay', { ...(await yourDay()), ...d });
 
 /** What I tapped today, on this device only (LOCAL_META in stamps.ts). */

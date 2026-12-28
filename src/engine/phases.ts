@@ -61,8 +61,6 @@ export interface Pause {
   level: 'meals' | 'camera' | 'off';
   /** Filed afterwards, from "Were you away, ill, or just not logging?" */
   filed?: boolean;
-  /** Reminders stay on during this pause (§6.7 "unless I switch one on"). */
-  reminders?: boolean;
 }
 
 export const PHASE_NAMES: Record<PhaseType, string> = { reentry: 'Re-entry', cut: 'Cut', maintain: 'Maintain', build: 'Build', peak: 'Peak' };
@@ -246,8 +244,6 @@ export function endQuestion(phases: Phase[], pauses: Pause[], today: string): En
 /** The plan: phases not started yet, in order. */
 export const planned = (phases: Phase[]) => phases.filter((p) => !p.start).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-/** Phases that started, oldest first: the timeline. */
-export const timeline = (phases: Phase[]) => phases.filter((p) => p.start).sort((a, b) => (a.start! < b.start! ? -1 : a.start! > b.start! ? 1 : a.createdAt - b.createdAt));
 
 /**
  * The day a change starts: today if nothing of today depends on the old phase yet (no food

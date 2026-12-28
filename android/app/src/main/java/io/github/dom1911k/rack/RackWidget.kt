@@ -31,10 +31,10 @@ data class WidgetItem(
 
 /** The same rules as src/engine/widget.ts (`pick`, `nextLook`), so the phone and the app agree. */
 object WidgetRules {
-    const val DAY_UNTIL = (24 + ReminderRules.DAY_START_HOUR) * 60
+    const val DAY_UNTIL = (24 + NoteRules.DAY_START_HOUR) * 60
 
     /** After midnight it's still the day before: 00:30 is minute 1470. */
-    fun minuteOfDay(now: LocalDateTime): Int = now.hour * 60 + now.minute + if (now.hour < ReminderRules.DAY_START_HOUR) 24 * 60 else 0
+    fun minuteOfDay(now: LocalDateTime): Int = now.hour * 60 + now.minute + if (now.hour < NoteRules.DAY_START_HOUR) 24 * 60 else 0
 
     fun pick(items: List<WidgetItem>, minute: Int, done: Set<String>): WidgetItem? =
         items.firstOrNull { minute >= it.from && minute < it.until && it.id !in done }
@@ -43,7 +43,7 @@ object WidgetRules {
         items.flatMap { listOf(it.from, it.until) }.filter { it > minute }.plus(DAY_UNTIL).min()
 
     /** When that minute is on the clock. */
-    fun clock(now: LocalDateTime, minute: Int): LocalDateTime = ReminderRules.appDay(now).atStartOfDay().plusMinutes(minute.toLong())
+    fun clock(now: LocalDateTime, minute: Int): LocalDateTime = NoteRules.appDay(now).atStartOfDay().plusMinutes(minute.toLong())
 }
 
 /**
@@ -97,10 +97,10 @@ class RackWidget : AppWidgetProvider() {
             val all = ids(ctx)
             if (all.isEmpty()) return
             val now = LocalDateTime.now()
-            val day = ReminderRules.appDay(now).toString()
+            val day = NoteRules.appDay(now).toString()
             val minute = WidgetRules.minuteOfDay(now)
             val items = itemsOn(ctx, day)
-            val item = items?.let { WidgetRules.pick(it, minute, MealReminders.doneMeals(ctx, day)) }
+            val item = items?.let { WidgetRules.pick(it, minute, GapNote.doneMeals(ctx, day)) }
                 ?: WidgetItem("none", "Rack", "Open Rack", "to see what’s next today", "Open", "rack://today", 0, 0)
             val manager = AppWidgetManager.getInstance(ctx)
             for (id in all) {

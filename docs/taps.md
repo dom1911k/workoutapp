@@ -14,9 +14,9 @@ Made by `npm run taps` (also part of `npm run screens`) with made-up data in the
 | Describe it (AI helper) | – | 5 | – | + → Food → Describe → Make the list → Log it | plus typing the description |
 | Photo of a meal, in the Claude app | 6 + sending in Claude | 2 | yes | Ask in the Claude app → Paste Claude’s answer | from the photo taken to the list on screen (before it: + → Food → Photo) |
 | Describe it, in the Claude app | – | 6 | – | + → Food → Describe → Ask in the Claude app → Paste Claude’s answer → Log it | plus typing, and sending in Claude |
-| Waist | – | 3 | – | Progress → Add waist → Save | plus typing the number |
-| Progress photos, front and side | – | 5 | – | Progress → Add photos → Front → Side → Done | the camera itself isn’t counted |
-| Copy summary for Claude | – | 2 | – | Progress → Copy summary for Claude | then paste it in Claude |
+| Waist | – | 4 | – | Progress → More → Add waist → Save | plus typing the number |
+| Progress photos, front and side | – | 6 | – | Progress → More → Add photos → Front → Side → Done | the camera itself isn’t counted |
+| Copy summary for Claude | – | 3 | – | Progress → More → Copy summary for Claude | then paste it in Claude |
 | A note on what worked | – | 4 | – | Train → Best times → Add a note → Save | plus typing |
 | The rest of yesterday’s pot | – | 1 | – | Ate the rest |  |
 | Shopping list from the usual meals | – | 2 | – | Eat → Shopping list |  |

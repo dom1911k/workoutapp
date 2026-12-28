@@ -45,6 +45,25 @@ export function wayBackLine(name: string, w: WayBack, today: string): string | u
   return `${name}: ${now}% of your best, from ${start}% ${when}.`;
 }
 
+const HOW_FAR: [number, string][] = [
+  [0.25, 'about a quarter of the way back'],
+  [0.33, 'about a third of the way back'],
+  [0.5, 'about halfway back'],
+  [0.67, 'about two thirds of the way back'],
+  [0.75, 'about three quarters of the way back'],
+  [0.9, 'nearly all the way back'],
+  [1, 'back at your best'],
+  [1.05, 'past your old best'],
+];
+
+/** §10.2 all main lifts in a few words, from now against the old best of each. Undefined without old records. */
+export function howFarBack(all: WayBack[]): string | undefined {
+  const parts = all.filter((w) => w.then && w.now !== undefined).map((w) => w.now! / w.then!);
+  if (!parts.length) return undefined;
+  const avg = parts.reduce((a, b) => a + b, 0) / parts.length;
+  return HOW_FAR.reduce((a, b) => (Math.abs(b[0] - avg) < Math.abs(a[0] - avg) ? b : a))[1];
+}
+
 const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const shortDay = (d: string) => SHORT.format(new Date(`${d}T12:00`));
 

@@ -7,8 +7,8 @@ import { isNative, Rack } from './native';
 import { openFromAnywhere, requestAdd } from './navBus';
 
 /**
- * §6.2 long-pressing the app icon: Scan, Usual breakfast, Start workout. And "Open" in a meal
- * reminder, and the button on the home screen widget (§10.7). They arrive as rack:// links.
+ * §6.2 long-pressing the app icon: Scan, Usual breakfast, Start workout. And "Open" in the
+ * note after a long gap, and the button on the home screen widget (§10.7). They arrive as rack:// links.
  *
  * Scan opens the camera straight away from Android (MainActivity), before Rack has even
  * loaded, so there's no screen in between. The barcode waits there until Rack asks for it.

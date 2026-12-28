@@ -83,15 +83,14 @@ First screen: *Start fresh* or *Restore from a backup*.
 **Quick start (the only things asked up front, one per screen, back always works):**
 1. **Me:** height, birth year, sex (the calorie formula needs it), current weight, how active I am outside training.
 2. **My gym:** cage with safety bars yes/no, pull-up bar yes/no, bench none/flat/adjustable, barbell weight, number of **pairs** of each plate, dumbbells (fixed pairs, or adjustable with min, max and step), bands with name and light/medium/heavy. Preset my gym: a 12.5 kg bar and one pair each of 15, 10, 5, 2.5 and 1.25 kg plates, so I only correct what's different, and let me finish the details later.
-3. **Training:** when I last trained regularly (under 4 weeks, 4–8 weeks, 2–6 months, longer), which days and roughly what time I'd like to train, usual session length.
+3. **Training:** when I last trained regularly (under 4 weeks, 4–8 weeks, 2–6 months, longer), how many workouts a week (3 × full body or 4 × upper / lower), usual session length. No days and no time of day (changed 24 December 2026, see 5.1).
 4. **Does anything hurt right now, or is there an old injury to respect?** Body area and what triggers it. "No" is one tap.
 
 **Asked later, when it's needed:**
 - **Exercise preferences:** show the exercises of my first week only, with *Like it*, *Fine*, *Don't want to*, *Can't right now*. Everything is "Fine" until I say otherwise. New exercises get the same question the first time they come up. Only "Like it" and "Fine" are ever suggested.
 - **My usual breakfast:** the first time I open Eat, or the first morning.
-- **Meal times:** suggested from my first days of logging, or set by hand.
 - **My best times:** a card after the first workout: "Want to add your old records?"
-- **Permissions:** each at the moment it's needed, with one sentence why. Notifications are asked when I start my first rest timer.
+- **Permissions:** each at the moment it's needed, with one sentence why. Notifications are asked when I start my first rest timer, or when the first note after a long gap would be due (6.1).
 
 A **second equipment profile** ("Travel: bands only") can be added any time.
 
@@ -237,7 +236,14 @@ The hard part for me is eating enough, at regular times, and keeping track witho
 - If I'm about to train and haven't logged food for 4+ hours, suggest a small snack first.
 - If I'm over the band, say it once, neutrally, and stop there: "Around 200 over today. Nothing to do." Never lower the next day to make up for it.
 - A slot **Between meals** for snacks, drinks and alcohol, because those get forgotten.
-- **Reminders:** quiet, only if that meal isn't logged 45 minutes after its time, never repeated. Suggest switching on one or two during the first week (the meals I tend to miss), otherwise off. **The notification has the answer built in:** "Ate my usual", "Skipped", "Open". The first two work without opening the app.
+- **The note after a long gap** (changed 24 December 2026, before that there were reminders per meal): one quiet notification, "It's been a while since breakfast."
+  - It comes 45 minutes after the gap is reached, so 4 hours 45 minutes after I last ate by default, and only if a main meal is still open. The line below says which meal is next.
+  - At most once a day. None between 21:30 and 8:00: if it would fall in there, it's dropped, not moved.
+  - Before the first meal, it counts from when I first opened Rack that day. If I haven't touched Rack at all, it stays silent.
+  - None on a pause, after a gap of days that isn't answered yet, or when food tracking is Off.
+  - **It has the answer built in:** "Ate my usual" (only if that meal has one and nothing is planned for it), "Skipped", "Open". The first two work without opening the app. Android keeps the answer, and Rack takes it over with the time I tapped.
+  - On by default, with a switch in Your day. Rack asks for the permission the first time it's needed. If I say no, the switch goes off and Your day says why.
+  - The phone only knows what's in Rack on the phone. A meal logged on the laptop counts once Rack was open on the phone after it.
 
 ### 6.2 The food diary
 
@@ -348,7 +354,7 @@ Abroad I can't weigh or look up most things, and I don't want to spend a holiday
   - **Off:** nothing at all.
 - Vacation offers 10–20 minute sessions with bands or bodyweight. They fill the dots, but nothing is expected.
 - **Ill:** nothing is asked or offered until I tap "I'm better". The first session back is a Short one.
-- No weigh-ins, no weekly review, and no reminders unless I switch one on.
+- No weigh-ins, no weekly review, and no note after a long gap.
 - **Coming back:** on the return date ask "Back home?" rather than switching by itself. Then one calm screen: "Welcome back. Week 4 of your Cut continues." If the gap rules in 5.4 call for Re-entry first, say so: "One or two easier weeks first, then week 4 of your Cut." Weigh-ins from the first 7 days are shown but not judged, because travel adds water. Paused days never count in averages or in the learned maintenance.
 
 **If I simply disappear.** This will happen, so make it easy to come back:
@@ -446,10 +452,10 @@ Leftovers from a pot are in a main meal's card. The update notice and sync probl
 
 ### 10.2 The other tabs
 
-- **Train:** next session with sizes and a start button, the queue, programme, exercises, history.
+- **Train:** next session with a start button (the size is chosen on the next screen), the queue, a free session or a hike, and history, exercises, best times, programme.
 - **Eat:** what there's still room for in one sentence and two bars, the next meal in a card like on Today, the other open meals, what I ate today (newest first), one big **+** (my usual, my meals, search, scan, rough guess), the meal builder, arrows for other days.
-- **Progress:** weight trend, main lifts, The way back, goals, phase timeline, measurements. Charts show the current phase by default, with 3 months, 1 year and all as options. Tapping a point shows its value.
-- **Settings:** me, gyms and equipment, exercises, Your day, reminders, phase, data and backup, updates. Rarely needed things go under "More".
+- **Progress** (made short on 28 December 2026): the weight trend in one sentence with its chart, then the way back: one sentence and a bar per main lift, from nothing to my best. Tapping a lift opens its chart. Then Goals and Phases; the phase timeline is on the Phase page. Behind **More**: all weigh-ins, best times, measurements, what I burn, the summary for Claude. Charts show the current phase by default, with 3 months, 1 year and all as options at the top. Tapping a point shows its value.
+- **Settings:** a new version on top while there is one, then tiles in four groups: you and your plan (you, phase, goals, weekly review), training (programme, exercises, gyms, earlier records), food (Your day, targets, my meals, food data), app (updates, widget, AI helper, laptop, backup, phone tests).
 
 ### 10.3 Tap budgets
 
@@ -476,7 +482,7 @@ Speed on my phone: ready within 2 seconds, camera within 1 second, every tap rea
 - Half-finished input (a meal I'm building, a review) is still there if I switch apps.
 - Works with large system font, in one hand, with the main action in the lower half of the screen.
 - **Never more than 3 notifications a day in total**, none between 21:30 and 8:00, apart from the rest timer.
-- Reminders still work after a restart, an app update and days without opening the app.
+- The note after a long gap still works after a restart, an app update and a change of time zone. After days without opening the app it stays silent, on purpose (6.1).
 - Every screen has a useful empty state that says what will appear there and offers the first step. No empty charts.
 - Every error message says what to do next. No technical text.
 - Meaning is never carried by colour alone; use a word or an arrow as well.
@@ -566,7 +572,7 @@ I train at home next to my work laptop and want the bigger screen there, for tra
 - **My data goes through my own Google Drive**, no other server. The phone and the laptop each write **only their own file** into a folder named Rack and read the other's, so neither can overwrite the other. Rack asks only for access to files it made itself (`drive.file`).
 - **Saved here first, always.** Drive only carries changes over: at the start, a few seconds after a change, and every 20 seconds while Rack is open. To spare the phone's battery, the phone does that only while the laptop is in use; otherwise it asks less and less often, down to every 5 minutes, and never in the background (settled 24 December 2026). Without internet or sign-in everything goes on and is sent later.
 - **Every row notes when and where it was last changed.** The newer change of a row wins. Deleted rows leave a note, so they don't come back. If both devices log the same thing without knowing of each other (one breakfast ticked on both, one weigh-in), one stays.
-- **Not sent:** photos, the AI key and backups. On the laptop there's no scanner, label reading, camera, reminders, backups or AI key. "Describe" works there by way of claude.ai.
+- **Not sent:** photos, the AI key and backups. On the laptop there's no scanner, label reading, camera, note after a long gap, widget, backups or AI key. "Describe" works there by way of claude.ai.
 - **The laptop's sign-in lasts about an hour** (Google's limit without a server of our own), then takes one click. The website shows nothing of mine before the first sign-in, and "Remove my data from this laptop" deletes the copy in Chrome.
 - **One quiet line** on the laptop says "Synced 18:04" or what's missing. On the phone sync is silent, except for one line on Today if it can't go on without me.
 - The workout on the laptop: the set on the left, big enough to read from a step away, the whole session on the right. The chime comes from the browser, also with another tab in front, but not while the laptop sleeps.
@@ -622,11 +628,11 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 
 **Stage 0: foundation and look.** Repo, CI, signed release, updater, database with migrations, backup and import, navigation, design basics. Plus a debug screen that proves three risky things on my real phone: the rest timer with the screen off for 3 minutes, the barcode scanner, and reading a German nutrition label with the camera. Plus **mock-ups** in one HTML file: Today (morning, evening, rest day), the workout screen (set, rest, superset), Eat, and the quick start. Stop and wait for my OK.
 
-**Stage 1a: train.** Quick start, equipment, exercise library, programme with my preferred days, Re-entry, calibration, workout screen, rest timer, plate helper, progression, pain handling, gap handling, earlier records. If Re-entry ends before Stage 3 exists, continue with the Maintain settings.
+**Stage 1a: train.** Quick start, equipment, exercise library, programme, Re-entry, calibration, workout screen, rest timer, plate helper, progression, pain handling, gap handling, earlier records. If Re-entry ends before Stage 3 exists, continue with the Maintain settings.
 
 **Stage 1b: first eating and weighing.** Meal anchors, the usual breakfast ready to confirm, "Skipped", saved meals, rough guess, just numbers, automatic day status, weigh-in with trend. No calorie targets yet. After this I start using it for real.
 
-**Stage 2: eat.** BLS database, search, barcode, label reading, meal builder, planning ahead, app icon shortcuts, calorie and protein targets (maintenance, or a simple Cut switch until Stage 3), eating-too-little alert, reminders with buttons.
+**Stage 2: eat.** BLS database, search, barcode, label reading, meal builder, planning ahead, app icon shortcuts, calorie and protein targets (maintenance, or a simple Cut switch until Stage 3), eating-too-little alert, reminders with buttons (one note after a long gap since Stage 8).
 
 **Stage 3: steer.** All phases, pause (without camera), coming back after a gap, goals with conflict check, learned maintenance, weekly review, simulation table.
 
@@ -642,7 +648,7 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 
 **Stage 7: the laptop.** Rack as a website, with training and food logging, synced with the phone through my Google Drive (11.1). Asked for on 22 December 2026, still before the 4 weeks start.
 
-**Stage 8: one thing now.** The new look and a calmer Today, from `docs/REDESIGN_PROMPT.md`, asked for on 24 December 2026. In three steps, with a stop after each: A, the look and the workout screens (10.6). B, Today without a clock. C, the rest: the note, the widget, Progress, Settings, the laptop, the quick start. The 4 weeks without new features still start when I'm back in mid January.
+**Stage 8: one thing now.** The new look and a calmer Today, from `docs/REDESIGN_PROMPT.md`, asked for on 24 December 2026. In three steps, with a stop after each: A, the look and the workout screens (10.6). B, Today without a clock. C, the rest: the note, the widget, Progress, Settings, the laptop, the quick start. (B and C were done without the stop in between, because I asked on 28 December 2026 for a full app to come back to.) The 4 weeks without new features still start when I'm back in mid January.
 
 ## 14. Not in scope
 

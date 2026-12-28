@@ -5,7 +5,6 @@ import type { Nav } from '../App';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { RackArt } from '../components/Drawings';
 import { ActiveCard, OfferCards } from '../components/TrainCards';
-import { toast } from '../components/Toast';
 import { Button, Heading, Hero, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { WeekDots } from '../components/Week';
 import { fill } from '../engine/programme';
@@ -26,7 +25,6 @@ export function TrainScreen({ nav }: { nav: Nav }) {
   }, [o?.next.id]);
   if (!o) return <Screen title="Train" ><Skeleton /></Screen>;
 
-  const when = o.workout === 'rest' ? 'if you feel like it' : 'on whatever day you like';
   return (
     <Screen title="Train" right={<WeekDots {...o.dots} onClick={() => nav.open('phase')} />}>
       {o.active ? (
@@ -34,24 +32,12 @@ export function TrainScreen({ nav }: { nav: Nav }) {
           <ActiveCard nav={nav} o={o} bare />
         </Hero>
       ) : (
-        <Hero title={`${o.next.name} is next`} sub={`${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min, ${when}`} art={<RackArt />}>
+        <Hero title={`${o.next.name} is next`} sub={`${o.workout === 'rest' ? 'If you feel like it' : 'Whenever it suits you'}, ${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min`} art={<RackArt />}>
           {!!names?.length && <p className="!mt-3 text-[15px] leading-snug text-soft">{names.join(', ').replace(/^./, (c) => c.toUpperCase())}</p>}
           <OfferCards o={o} />
           <Button className="w-full" onClick={() => nav.open('start', { t: o.next.id })}>
             Get ready
           </Button>
-          {o.workout === 'open' && (
-            <Button
-              kind="quiet"
-              className="!-mt-0 -mb-2 w-full"
-              onClick={async () => {
-                await setMeta('restDay', o.today);
-                toast(`Not today. ${o.next.name} waits for you.`, { undo: () => setMeta('restDay', null) });
-              }}
-            >
-              Not today
-            </Button>
-          )}
         </Hero>
       )}
 

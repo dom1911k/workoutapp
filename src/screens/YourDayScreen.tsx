@@ -1,5 +1,5 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { Apple, Dumbbell, GripVertical, Minus, Plus, Scale } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { Apple, Bell, Dumbbell, GripVertical, Minus, Plus, Scale } from 'lucide-react';
 import type { Nav } from '../App';
 import { mealIcon } from '../components/DayCards';
 import { NumberField, Switch, TextField } from '../components/inputs';
@@ -14,6 +14,8 @@ import { newId } from '../lib/db';
 import { addSnack, anchors as getAnchors, saveAnchors, usualMeals } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { useLiveQuery } from '../lib/live';
+import { laptop } from '../lib/mode';
+import { noteAllowed, setNote } from '../lib/note';
 import { trainOverview } from '../lib/overview';
 import { saveYourDay, yourDay } from '../lib/today';
 
@@ -25,6 +27,9 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
  */
 export function YourDayScreen({ nav }: { nav: Nav }) {
   const d = useLiveQuery(async () => ({ anchors: await getAnchors(), day: await yourDay(), usuals: await usualMeals(), perWeek: (await trainOverview())?.dots.total }), []);
+  // Not in the data: Android's own answer, asked again after the switch.
+  const [allowed, setAllowed] = useState(true);
+  useEffect(() => void noteAllowed().then(setAllowed), [d?.day.note]);
   const [open, setOpen] = useState<string | null>(null);
   if (!d) return <Screen title="Your day" onBack={nav.back}><Skeleton /></Screen>;
   const { anchors, day } = d;
@@ -43,6 +48,7 @@ export function YourDayScreen({ nav }: { nav: Nav }) {
     return u ? `usually ${lower(u.name)}` : a.main ? 'counts for a full day' : 'only if you feel like it';
   };
   const sheet = anchors.find((a) => a.id === open);
+  const noteOn = day.note && allowed;
 
   return (
     <Screen title="Your day" subtitle="Rack goes by what you’ve done, not by the clock. This is the order it suggests." onBack={nav.back}>
@@ -132,6 +138,26 @@ export function YourDayScreen({ nav }: { nav: Nav }) {
             <span className="min-w-[46px] text-center text-[22px] font-bold tracking-[-0.02em]" aria-live="polite">{day.gapH} h</span>
             <RoundButton icon={Plus} label="Longer" disabled={day.gapH >= EAT_GAP.maxH} onClick={() => void saveYourDay({ gapH: Math.min(EAT_GAP.maxH, day.gapH + 1) })} />
           </div>
+          {!laptop && (
+            <button
+              role="switch"
+              aria-checked={noteOn}
+              onClick={async () => {
+                lightTap();
+                const ok = await setNote(!noteOn);
+                setAllowed(await noteAllowed());
+                if (!ok) toast('Android doesn’t let Rack send notifications. Allow them in Android’s settings for Rack, then switch this on.', 6000);
+              }}
+              className="flex min-h-[66px] w-full items-center gap-3 py-2 text-left active:opacity-60"
+            >
+              <Spot icon={Bell} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] leading-[1.3] font-bold tracking-[-0.012em]">Also send a quiet note</span>
+                <span className="block text-[15px] leading-[1.3] text-soft">{allowed ? 'at most once a day' : 'off, because Rack may not send notifications'}</span>
+              </span>
+              <Switch on={noteOn} />
+            </button>
+          )}
         </List>
       </section>
 

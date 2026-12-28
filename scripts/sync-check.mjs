@@ -117,12 +117,12 @@ async function android(who) {
       askNotifications: { allowed: true },
       scannerReady: { barcode: true, text: true },
       aiKeyStatus: { saved: false },
-      takeReminderAnswers: { answers: [] },
+      takeNoteAnswers: { answers: [] },
       claudeInstalled: { installed: false },
       getInfo: { name: 'Rack', id: 'io.github.dom1911k.rack', version: '0.8.0', build: '1' },
     };
     window.native = [];
-    const methods = ['systemDark', 'keepAwake', 'writeBackup', 'backups', 'startTimer', 'extendTimer', 'skipTimer', 'timer', 'notificationsAllowed', 'askNotifications', 'scannerReady', 'prepareScanner', 'aiKeyStatus', 'claudeInstalled', 'claudeCleanup', 'setReminders', 'setLogged', 'takeReminderAnswers', 'takeShortcutScan', 'setWidget', 'addWidget', 'driveToken'];
+    const methods = ['systemDark', 'keepAwake', 'writeBackup', 'backups', 'startTimer', 'extendTimer', 'skipTimer', 'timer', 'notificationsAllowed', 'askNotifications', 'scannerReady', 'prepareScanner', 'aiKeyStatus', 'claudeInstalled', 'claudeCleanup', 'setNote', 'takeNoteAnswers', 'takeShortcutScan', 'setWidget', 'addWidget', 'driveToken'];
     window.CapacitorCustomPlatform = { name: 'android', plugins: {} };
     window.Capacitor = {
       PluginHeaders: [
@@ -249,6 +249,7 @@ try {
 
   // Food logged on the laptop.
   const before = (await table(phone, 'foodLog')).length;
+  const notes = await phone.evaluate(() => window.native.filter(([m]) => m === 'setNote').length);
   await click(lap, 'Eat');
   await addFood(lap);
   await click(lap, /^(Log|Plan) Korean beef and rice/);
@@ -261,7 +262,7 @@ try {
   await shot(lap, 'amount');
   await click(lap, /^(Log|Add)\b.*kcal/);
   await until('Phone: food logged on the laptop arrives by itself', async () => (await table(phone, 'foodLog')).length === before + 2, { ms: 26_000 });
-  check('Phone: its reminders hear about it', await phone.evaluate(() => window.native.some(([m]) => m === 'setLogged')));
+  await until('Phone: the note after a long gap hears about it', () => phone.evaluate((n) => window.native.filter(([m]) => m === 'setNote').length > n, notes));
   await addFood(lap);
   await click(lap, 'Search');
   await lap.getByPlaceholder('Reis, Skyr').fill('pretend');

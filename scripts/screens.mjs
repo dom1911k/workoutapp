@@ -388,8 +388,11 @@ try {
       await planOk(page);
 
       for (const [name, steps, max] of [
-        ['progress', [/^Progress$/], 5],
-        ['weight', [/^Progress$/, /^All weigh-ins/], 2],
+        ['progress', [/^Progress$/], 2],
+        ['progress-lift', [/^Progress$/, /^Bench press/], 2],
+        ['progress-range', [/^Progress$/, /^This phase/], 1],
+        ['progress-more', [/^Progress$/, /^More/], 3],
+        ['weight', [/^Progress$/, /^More/, /^Weigh-ins/], 2],
         ['history', [/^Train$/, /^History/], 2],
         ['session', [/^Train$/, /^History/, /Lower A/], 2],
         ['exercises', [/^Train$/, /^Exercises/], 1],
@@ -399,6 +402,7 @@ try {
         ['log-past', [/^Train$/, /^History/, /^Log a past session/], 1],
         ['training-settings', [/^Train$/, /^Programme/], 2],
         ['settings', [/^Settings$/], 2],
+        ['updates', [/^Settings$/, /^App updates/], 1],
         ['gym', [/^Settings$/, /^Gyms/, /^Home/], 3],
         ['your-day', [/^Settings$/, /^Your day/], 2],
         ['your-day-meal', [/^Settings$/, /^Your day/, /^Lunch/], 1],
@@ -406,7 +410,6 @@ try {
         ['meal', [/^Settings$/, /^My meals/, /^Oats with skyr/], 1],
         ['food-week', [/^Eat$/, /^This week/], 2],
         ['targets', [/^Settings$/, /^Targets/], 3],
-        ['reminders', [/^Settings$/, /^Reminders/], 2],
         ['food-data', [/^Settings$/, /^Food data/], 2],
         ['meal-pot', [/^Settings$/, /^My meals/, /^Tofu stir-fry/], 2],
         ['meal-template', [/^Settings$/, /^My meals/, /^Kimchi tuna rice/], 2],
@@ -725,7 +728,14 @@ try {
       // A quiet week before: one of my notes on Today.
       await shots(page, 'look-today-note', scheme, 3);
       await tap(page, /^Progress$/);
-      await shots(page, 'look-progress', scheme, 6);
+      await shots(page, 'look-progress', scheme, 2);
+      await tap(page, /^Phases$/);
+      await shots(page, 'look-phase', scheme, 3);
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Progress$/);
+      await tap(page, /^More/);
+      await shots(page, 'look-more', scheme, 3);
       // The summary for Claude, copied.
       await tap(page, /^Copy summary for Claude$/);
       await page.waitForTimeout(400);
@@ -734,7 +744,8 @@ try {
       await page.waitForTimeout(200);
       await page.screenshot({ path: `${out}/app-look-summary-${scheme}.png` });
       if (!order.includes('look-summary')) order.push('look-summary');
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
       await tap(page, /^Train$/);
       await tap(page, /^Best times$/);
       await shots(page, 'look-best', scheme, 4);
@@ -746,6 +757,7 @@ try {
       await page.goto(url);
       await page.waitForSelector('main h1');
       await tap(page, /^Progress$/);
+      await tap(page, /^More/);
       await tap(page, /^All measurements$/);
       await shots(page, 'look-measurements', scheme, 3);
       await tap(page, /^Add photos$/);
@@ -1026,7 +1038,7 @@ async function countTaps() {
     // What the button says (its first line), or its label for icon buttons.
     const text = ((await el.getAttribute('aria-label')) || (await el.evaluate((b) => (b.firstElementChild?.tagName === 'SPAN' ? b.firstElementChild.textContent : b.textContent) ?? ''))).replace(/\s+/g, ' ').trim();
     await el.click();
-    steps.push(text.replace(/(pot, )?\d[\d,]* kcal.*$/, '').trim() || String(name));
+    steps.push(text.replace(/(pot, )?\d[\d,]* kcal.*$/, '').trim() || String(name).replace(/[/^$]/g, ''));
     await page.waitForTimeout(350);
   };
   const open = async (time) => {
@@ -1137,6 +1149,7 @@ async function countTaps() {
   await open('21:00');
   before = await counts();
   await press('Progress');
+  await press(/^More/);
   await press('Add waist');
   await page.locator('[role=dialog] input').first().fill('92.5');
   await press(/^Save$/);
@@ -1144,6 +1157,7 @@ async function countTaps() {
   await open('21:02');
   before = await counts();
   await press('Progress');
+  await press(/^More/);
   await press('Add photos');
   await press(/^Front$/);
   await press(/^Side$/);
@@ -1152,6 +1166,7 @@ async function countTaps() {
   await open('21:04');
   await page.evaluate(() => (window.rackDemoCopied = undefined));
   await press('Progress');
+  await press(/^More/);
   await press(/Copy summary for Claude/);
   await done('Copy summary for Claude', '–', async () => !!(await page.evaluate(() => window.rackDemoCopied)), 'then paste it in Claude');
   await open('21:06');

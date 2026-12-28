@@ -90,12 +90,14 @@ export async function autoCheck(): Promise<UpdateInfo | null> {
   if (Date.now() - last < CHECK_EVERY) return null;
   try {
     const u = await checkForUpdate();
-    if (u && u.version === localStorage.getItem(SKIPPED)) return null;
+    if (u && isSkipped(u.version)) return null;
     return u;
   } catch {
     return null; // offline: try again next time
   }
 }
+
+export const isSkipped = (v: string) => v === localStorage.getItem(SKIPPED);
 
 export function skipVersion(v: string) {
   localStorage.setItem(SKIPPED, v);

@@ -82,8 +82,8 @@ const FULL_C: SessionTemplate = {
 };
 
 export const PROGRAMMES: Programme[] = [
-  { id: 'upper-lower', name: '4 days: upper / lower', sessions: [UPPER_A, LOWER_A, UPPER_B, LOWER_B] },
-  { id: 'full-body', name: '3 days: full body', sessions: [FULL_A, FULL_B, FULL_C] },
+  { id: 'upper-lower', name: 'Upper / lower', sessions: [UPPER_A, LOWER_A, UPPER_B, LOWER_B] },
+  { id: 'full-body', name: 'Full body', sessions: [FULL_A, FULL_B, FULL_C] },
 ];
 
 export const programme = (id: string) => PROGRAMMES.find((p) => p.id === id) ?? PROGRAMMES[0];

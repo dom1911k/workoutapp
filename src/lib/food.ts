@@ -7,7 +7,6 @@ import type { WeighIn } from '../engine/weight';
 import { dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
 import { copyLinks, dropPotStartedBy, movePots, putPots, setStartedBy, startPot } from './pots';
-import { mealsChanged, syncReminders } from './reminders';
 import { ensureDayTargets } from './targets';
 
 /**
@@ -17,10 +16,7 @@ import { ensureDayTargets } from './targets';
 
 /** My meals in my order (§6.1), also from an old backup or an older Rack, whose list may be mixed up. */
 export const anchors = async () => inOrder(await getMeta<Anchor[]>('anchors', DEFAULT_ANCHORS.map((a) => ({ ...a }))));
-export const saveAnchors = async (a: Anchor[]) => {
-  await setMeta('anchors', withTimes(a));
-  await syncReminders();
-};
+export const saveAnchors = (a: Anchor[]) => setMeta('anchors', withTimes(a));
 /** Switches the snack on. Between the meals before the last main one, for the lists. */
 export async function addSnack() {
   const a = await anchors();
@@ -41,19 +37,11 @@ export async function addEntry(e: Omit<Entry, 'id' | 'at'> & { at?: number }): P
   await db.foodLog.put(row as never);
   // The day keeps a copy of its targets from its first entry on (§11).
   await ensureDayTargets(e.day).catch(() => undefined);
-  void mealsChanged(e.day);
   return row;
 }
 
-export const saveEntry = async (e: Entry) => {
-  await db.foodLog.put(e as never);
-  void mealsChanged(e.day);
-};
-export const deleteEntry = async (id: string) => {
-  const e = (await db.foodLog.get(id)) as unknown as Entry | undefined;
-  await db.foodLog.delete(id);
-  if (e) void mealsChanged(e.day);
-};
+export const saveEntry = async (e: Entry) => void (await db.foodLog.put(e as never));
+export const deleteEntry = (id: string) => db.foodLog.delete(id);
 
 /** An entry changed by hand, perhaps moved to another day (§6.2). */
 export async function saveEdited(e: Entry) {
@@ -88,18 +76,14 @@ export async function skipMeal(day: string, meal: string): Promise<() => Promise
 }
 
 export const usualMeals = async () => (await db.usualMeals.toArray()) as unknown as UsualMeal[];
-/** A usual meal's name is in its reminder ("Ate my usual"), so the phone hears about it. */
-export const saveUsual = async (u: UsualMeal) => {
-  await db.usualMeals.put(u as never);
-  await syncReminders();
-};
+export const saveUsual = (u: UsualMeal) => db.usualMeals.put(u as never);
 
 export const savedMeals = async () => (await db.meals.toArray()) as unknown as SavedMeal[];
 export const saveMeal = (m: SavedMeal) => db.meals.put(m as never);
 
-/** One tap on "Ate it" (§6.2): the usual meal, logged as it is. */
-export async function logUsual(u: UsualMeal, day = dayKey(), items: MealItem[] = u.items, planned = false): Promise<Entry> {
-  return addEntry({ day, meal: u.anchor, kind: 'food', name: u.name, items, ...mealNumbers(items), source: 'usual', mealId: u.id, ...(planned ? { planned: true } : {}) });
+/** One tap on "Ate it" (§6.2): the usual meal, logged as it is. `at` is when I ate it, if not now. */
+export async function logUsual(u: UsualMeal, day = dayKey(), items: MealItem[] = u.items, planned = false, at?: number): Promise<Entry> {
+  return addEntry({ day, at, meal: u.anchor, kind: 'food', name: u.name, items, ...mealNumbers(items), source: 'usual', mealId: u.id, ...(planned ? { planned: true } : {}) });
 }
 
 const shareName = (name: string, share: number) => (share === 1 ? name : `${name}, ${Math.round(share * 100)} %`);

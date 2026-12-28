@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { HurtsSheet } from '../components/HurtsSheet';
-import { NumberField, Seg, TimeField, Toggles } from '../components/inputs';
+import { NumberField, Seg } from '../components/inputs';
 import { toast } from '../components/Toast';
 import { Button, KV, Screen, Section, Skeleton } from '../components/ui';
-import { PROGRAMMES } from '../engine/programme';
+import { programme, PROGRAMMES } from '../engine/programme';
 import { AREAS } from '../engine/pain';
-import { WEEKDAYS_SHORT } from '../engine/queue';
 import { SIZE_MINUTES } from '../engine/tuning';
 import type { Size } from '../engine/types';
 import { addDays, dayKey } from '../lib/day';
@@ -17,9 +16,19 @@ import { steer } from '../lib/phases';
 import { dayName } from './HistoryScreen';
 import { retarget } from '../lib/targets';
 
+/** 3 or 4 workouts pick the programme. Which day is up to me: the next workout waits its turn. */
+export function WorkoutsAWeek({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <>
+      <Seg options={PROGRAMMES.map((p) => ({ value: p.id, label: String(p.sessions.length), sub: p.name })).reverse()} value={value} onChange={onChange} />
+      <p className="text-[15px] text-soft">{programme(value).sessions.map((x) => x.name).join(', ')}, one after the other, on whatever day you like.</p>
+    </>
+  );
+}
+
 const area = (a: string) => AREAS.find((x) => x.id === a)?.name ?? a;
 
-/** Programme, preferred days, time, usual length, Re-entry, lighter week, and what hurts. */
+/** Programme, usual length, phase, lighter week, and what hurts. */
 export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
   const data = useLiveQuery(async () => {
     const stops = await painStops();
@@ -31,19 +40,15 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
     };
   }, []);
   const [hurts, setHurts] = useState(false);
-  if (!data?.s) return <Screen title="Training" onBack={nav.back}><Skeleton /></Screen>;
+  if (!data?.s) return <Screen title="Programme" onBack={nav.back}><Skeleton /></Screen>;
   const { s, st, inj, stops } = data;
   const today = dayKey();
   const save = (p: Partial<typeof s>) => saveSettings({ ...s, ...p });
   return (
-    <Screen title="Training" onBack={nav.back}>
-      <Section label="Programme">
-        <Seg options={PROGRAMMES.map((p) => ({ value: p.id, label: p.name }))} value={s.programmeId} onChange={(programmeId) => void save({ programmeId })} />
-        <p className="text-[15px] text-soft">{PROGRAMMES.find((p) => p.id === s.programmeId)!.sessions.map((x) => x.name).join(', ')}, in a queue. Switching keeps all your history.</p>
-      </Section>
-      <Section label="Preferred days" right="a soft plan">
-        <Toggles options={WEEKDAYS_SHORT.map((label, value) => ({ value, label: label.slice(0, 2) }))} value={s.days} onChange={(days) => void save({ days: [...days].sort() })} />
-        <TimeField label="Around" value={s.time} onChange={(time) => void save({ time })} />
+    <Screen title="Programme" onBack={nav.back}>
+      <Section label="How many workouts a week?">
+        <WorkoutsAWeek value={s.programmeId} onChange={(programmeId) => void save({ programmeId })} />
+        <p className="text-[15px] text-soft">Switching keeps all your history.</p>
       </Section>
       <Section label="Usual length">
         <Seg options={(['full', 'short', 'minimum'] as Size[]).map((v) => ({ value: v, label: `${SIZE_MINUTES[v][0]}–${SIZE_MINUTES[v][1]}` }))} value={s.size} onChange={(size) => void save({ size })} />

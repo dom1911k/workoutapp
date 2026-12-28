@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Button, Section } from './ui';
-import { autoCheck, checkForUpdate, currentVersion, installUpdate, lastChecked, skipVersion, updatesSupported, type UpdateInfo } from '../lib/update';
+import { autoCheck, checkForUpdate, currentVersion, installUpdate, isSkipped, lastChecked, skipVersion, updatesSupported, type UpdateInfo } from '../lib/update';
 import { demo } from '../lib/demo';
 
 /** For the screenshot tool only: what an offered update looks like. */
@@ -65,11 +65,11 @@ function UpdateBody({ u, onClose, go, kind = 'primary' }: { u: UpdateInfo; onClo
 }
 
 /**
- * Settings: the version you have, when Rack last looked for a new one, and a button to look now.
+ * App updates: the version you have, when Rack last looked for a new one, and a button to look now.
  * A new version found here (or by the automatic check on Today) downloads and installs from
  * inside the app; Android only asks you to confirm.
  */
-export function UpdateCard() {
+export function UpdateCard({ go }: { go?: boolean }) {
   const [version, setVersion] = useState('');
   const [state, setState] = useState<'idle' | 'checking' | 'none' | 'error'>('idle');
   const [update, setUpdate] = useState<UpdateInfo | null>(demo ? DEMO_UPDATE : null);
@@ -77,6 +77,7 @@ export function UpdateCard() {
 
   useEffect(() => {
     void currentVersion().then(setVersion);
+    if (go && !update) void check();
   }, []);
 
   const check = async () => {
@@ -92,7 +93,7 @@ export function UpdateCard() {
   };
 
   return (
-    <Section label="App updates" right={demo ? 'v0.1.0' : version === 'web' ? 'browser preview' : version && `v${version}`}>
+    <Section label="Your version" right={demo ? 'v0.1.0' : version === 'web' ? 'browser preview' : version && `v${version}`}>
       <p className="text-[15px] leading-relaxed text-soft">
         Rack looks for a new version each time you open it, and installs it from here. Everything you logged is kept.
         {checkedAt && !demo && ` Last looked ${dayAndTime(checkedAt)}.`}
@@ -105,8 +106,25 @@ export function UpdateCard() {
       {!updatesSupported() && !demo && <p className="text-[15px] text-soft">Only works on the phone, not in this browser preview.</p>}
       {state === 'none' && <p className="text-[15px] text-soft">This is the newest version.</p>}
       {state === 'error' && <p className="text-[15px] text-soft">Couldn’t reach GitHub. Check the internet connection and try again.</p>}
-      {update && <UpdateBody u={update} onClose={() => setUpdate(null)} />}
+      {update && <UpdateBody u={update} go={go && !demo} onClose={() => setUpdate(null)} />}
     </Section>
+  );
+}
+
+/** Settings, on top: only while a new version is waiting. Update starts it on the updates page. */
+export function UpdateBar({ onUpdate }: { onUpdate: () => void }) {
+  const [version, setVersion] = useState(demo ? DEMO_UPDATE.version : '');
+  useEffect(() => {
+    if (updatesSupported()) void checkForUpdate().then((u) => u && !isSkipped(u.version) && setVersion(u.version), () => {});
+  }, []);
+  if (!version) return null;
+  return (
+    <div className="on-hero flex items-center gap-2.5 rounded-[31px] p-[7px] pl-5">
+      <span className="flex-1 text-[16px] font-bold">Version {version} is ready</span>
+      <Button className="!min-h-12 shrink-0 !px-6 !text-[16px]" onClick={onUpdate}>
+        Update
+      </Button>
+    </div>
   );
 }
 

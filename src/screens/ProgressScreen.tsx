@@ -1,24 +1,22 @@
 import { useState } from 'react';
+import { ChevronDown, ClipboardCopy, Ellipsis, Flag, Scale, Target } from 'lucide-react';
 import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
-import { Gear } from '../components/Gear';
 import { Sentence } from '../components/Targets';
 import { Seg } from '../components/inputs';
 import { LineChart } from '../components/LineChart';
-import { Button, KV, Screen, Section, Skeleton } from '../components/ui';
+import { Button, ItemRow, KV, List, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { useWeight } from '../components/WeighIn';
 import { LIBRARY } from '../engine/library';
-import { timelineRows, wayBack, wayBackLine, wordCount } from '../engine/lookback';
-import { trendChange, type TrendPoint } from '../engine/weight';
+import { howFarBack, wayBack, wayBackLine, wordCount, type WayBack } from '../engine/lookback';
+import { trendChange } from '../engine/weight';
 import { fmtKg, fmtNum, fmtWeight } from '../lib/num';
 import { dayKey } from '../lib/day';
-import { expectedWords, PHASE_NAMES, planned } from '../engine/phases';
 import { burnOf } from '../engine/targets';
 import type { Body } from '../engine/targets';
 import { LEARN } from '../engine/tuning';
-import { goalViews, progressWords, type GoalView } from '../lib/goals';
-import { steer, type Steer } from '../lib/phases';
+import { steer } from '../lib/phases';
 import { learnedBurn, type Learned } from '../lib/review';
 import { bodyNow } from '../lib/targets';
 import { historyFor, pastRecords } from '../lib/training';
@@ -27,49 +25,60 @@ import { RANGES, rangeFrom, WeightChart, type Range } from './WeightScreen';
 import { dayShort, dueWords, lastWaistLine, PhotosSheet, WaistSheet } from './LookBackScreens';
 import { measureDue, measures, summaryNow, type Measure } from '../lib/lookback';
 import { copyText, sendToClaude } from '../lib/claudeApp';
-import { ClipboardCopy } from 'lucide-react';
 
 const MAIN = LIBRARY.filter((e) => e.main);
 
 /**
  * Draw the old best as a dashed line only when it's close to where the line is: far above, it
- * would squash the line flat. Then it's in the sentence instead.
+ * would squash the line flat. Then it's in the bar instead.
  */
 const near = (old: number, pts: { max: number }[]) => old <= Math.max(...pts.map((p) => p.max)) * 1.15;
 
+const RANGE_WORDS: Record<Range, string> = { phase: 'This phase', 90: '3 months', 365: '1 year', 0: 'All' };
+
 /**
- * §10.2 Progress: weight trend, main lifts and the way back, goals, the phase timeline,
- * measurements, what I burn, and the summary for Claude. One range for every chart: the current
- * phase by default, 3 months, 1 year or all.
+ * §10.2 Progress: where the weight and the main lifts are, then goals and phases. A lift's chart
+ * opens on a tap. Everything looked at now and then is behind "More". One range for every chart:
+ * the current phase by default, 3 months, 1 year or all.
  */
 export function ProgressScreen({ nav }: { nav: Nav }) {
   const w = useWeight();
   const [range, setRange] = useState<Range>('phase');
+  const [choose, setChoose] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const today = dayKey();
-  const lifts = useLiveQuery(async () => {
-    const out = [];
+  const d = useLiveQuery(async () => {
+    const lifts = [];
     for (const e of MAIN) {
       const [history, old] = await Promise.all([historyFor(e.id), pastRecords(e.id)]);
       const wb = wayBack(history, old);
-      if (!wb.points.length) continue;
-      out.push({ e, wb, line: wayBackLine(e.name, wb, today) });
+      if (wb.points.length) lifts.push({ e, wb, line: wayBackLine(e.name, wb, today) });
     }
-    return out;
+    return { lifts, start: (await steer()).now?.phase.start };
   }, [today]);
-  const more = useLiveQuery(async () => {
-    const [st, views, learned, body, waist, photos, due] = await Promise.all([steer(), goalViews(), learnedBurn(), bodyNow(), measures('waist'), measures('front'), measureDue()]);
-    return { st, views, learned, body: body.body, waist, photos, due };
-  }, []);
-  if (!w || !lifts || !more) return <Screen title="Progress" right={<Gear nav={nav} />}><Skeleton /></Screen>;
+  if (!w || !d) return <Screen title="Progress"><Skeleton /></Screen>;
+  const { lifts } = d;
   const week = trendChange(w.pts, 7);
-  const from = rangeFrom(range, more.st.now?.phase.start, today);
+  const from = rangeFrom(range, d.start, today);
   const charts = w.pts.length >= 2 || lifts.some((l) => l.wb.points.length >= 2);
+  const far = howFarBack(lifts.map((l) => l.wb));
 
   return (
-    <Screen title="Progress" right={<Gear nav={nav} />}>
+    <Screen
+      title="Progress"
+      right={
+        charts && (
+          <button onClick={() => setChoose(!choose)} aria-expanded={choose} aria-label={`${RANGE_WORDS[range]}. Change how far back the charts go`} className="flex min-h-12 items-center gap-2 rounded-full bg-fill pr-3.5 pl-[18px] text-[16px] font-bold active:brightness-95">
+            {RANGE_WORDS[range]}
+            <ChevronDown size={20} strokeWidth={2.2} className={choose ? 'rotate-180' : ''} aria-hidden />
+          </button>
+        )
+      }
+    >
+      {choose && <Seg options={RANGES} value={range} onChange={(r) => (setRange(r), setChoose(false))} />}
       {!w.all.length ? (
         <Section label="Weight">
-          <p className="text-[16px] leading-snug text-soft">The trend starts with your first weigh-in. It’s on Today every morning until noon.</p>
+          <p className="text-[16px] leading-snug text-soft">The trend starts with your first weigh-in. Today offers it in the morning, before your first meal.</p>
         </Section>
       ) : (
         <>
@@ -78,55 +87,82 @@ export function ProgressScreen({ nav }: { nav: Nav }) {
               ? `Not enough weigh-ins for a trend yet: ${w.collecting.replace(/^C/, 'c')}.`
               : `Your weight trend is ${fmtWeight(w.last!.trend)} kg${week === undefined ? '' : Math.abs(week) < 0.05 ? ', steady over 7 days' : `, ${week < 0 ? 'down' : 'up'} ${fmtWeight(Math.abs(week))} kg in 7 days`}.`}
           </Sentence>
-          {w.pts.length >= 2 && <WeightChart range={range} />}
-          {charts && <Seg options={RANGES} value={range} onChange={setRange} />}
-          <Button kind="fill" className="w-full" onClick={() => nav.open('weight')}>
-            All weigh-ins
-          </Button>
+          {w.pts.length >= 2 && <WeightChart range={range} quiet />}
         </>
       )}
 
-      <Section label="The way back" right="estimated max">
-        {!lifts.length && (
-          <p className="text-[16px] leading-snug text-soft">Each main lift gets a line here after its first session. Your old records show as a dashed line.</p>
-        )}
-        {lifts.map(({ e, wb, line }) => {
-          const pts = wb.points.filter((p) => p.day >= from);
-          const old = wb.then;
-          return (
-            <div key={e.id} className="space-y-1.5 border-t border-line pt-3 first:border-t-0 first:pt-0">
-              <p className="text-[17px] font-bold">{e.name}</p>
-              <div className="grid grid-cols-3 gap-2">
-                <Then label="Then" kg={old} />
-                <Then label={wb.atReturn ? `Back, ${dayName(wb.atReturn.day).replace(/^\w+ /, '')}` : 'Back'} kg={wb.atReturn?.max} />
-                <Then label="Now, last 3" kg={wb.now} />
-              </div>
-              {line && <p className="text-[15px] leading-snug text-soft">{line.replace(`${e.name}: `, '')}</p>}
-              {pts.length >= 2 ? (
-                <LineChart
-                  height={130}
-                  unit="kg"
-                  step={5}
-                  points={pts.map((p) => ({ day: p.day, y: Math.round(p.max * 10) / 10, label: `${dayName(p.day)}, estimated max ${fmtKg(Math.round(p.max))} kg` }))}
-                  reference={old && near(old, pts) ? { y: Math.round(old), label: `old best ~${Math.round(old)}` } : undefined}
-                />
-              ) : (
-                <p className="text-[15px] text-soft">{wb.points.length < 2 ? 'One session so far: the line starts with the second.' : 'Fewer than 2 sessions in this range.'}</p>
-              )}
-            </div>
-          );
-        })}
-        <Button kind="fill" className="w-full" onClick={() => nav.open('best')}>
-          My best times
-        </Button>
-      </Section>
+      <section className="space-y-2">
+        <div className="space-y-[3px]">
+          <Sentence>{!lifts.length ? 'Your main lifts get a bar here after their first workout.' : far ? `Your lifts are *${far}*.` : 'Your lifts, next to your best in Rack.'}</Sentence>
+          {lifts.length > 0 && <p className="text-[15px] leading-snug text-soft">Estimated max, next to your best. Tap for a chart.</p>}
+        </div>
+        {lifts.map(({ e, wb, line }) => (
+          <div key={e.id}>
+            <LiftBar name={e.name} wb={wb} open={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)} />
+            {open === e.id && <LiftMore wb={wb} line={line?.replace(`${e.name}: `, '')} pts={wb.points.filter((p) => p.day >= from)} />}
+          </div>
+        ))}
+      </section>
 
-      <GoalsPart views={more.views} nav={nav} />
-      <PhasePart st={more.st} nav={nav} kg={w.last?.trend} pts={w.pts} />
-      <MeasurePart nav={nav} waist={more.waist} photos={more.photos} due={more.due} />
-      <BurnPart learned={more.learned} body={more.body} />
-      <SummaryPart />
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <Tile icon={Target} onClick={() => nav.open('goals')}>Goals</Tile>
+          <Tile icon={Flag} onClick={() => nav.open('phase')}>Phases</Tile>
+        </div>
+        <List round>
+          <ItemRow icon={Ellipsis} title="More" detail="measurements, what you burn, summary" onClick={() => nav.open('progressMore')} />
+        </List>
+      </div>
     </Screen>
+  );
+}
+
+/** One lift: how far the level now is on the way to the best. */
+function LiftBar({ name, wb, open, onClick }: { name: string; wb: WayBack; open: boolean; onClick: () => void }) {
+  const best = Math.max(wb.then ?? 0, ...wb.points.map((p) => p.max));
+  const now = wb.now ?? wb.points.at(-1)!.max;
+  const at = `${Math.min(100, Math.max(0, (now / best) * 100))}%`;
+  return (
+    <button onClick={onClick} aria-expanded={open} aria-label={`${name}, estimated max ${Math.round(now)} kg, best ${Math.round(best)}`} className="block w-full py-1 text-left active:opacity-60">
+      <span className="mb-[5px] flex items-baseline justify-between gap-3 text-[16px]">
+        <span className="font-bold">{name}</span>
+        <span className="font-semibold text-soft">best {Math.round(best)}</span>
+      </span>
+      {/* The number stays inside, also at the very start or the end of the bar. */}
+      <span className="relative mr-[34px] ml-[34px] block h-7" aria-hidden>
+        <span className="absolute top-[11px] -right-[34px] -left-[34px] h-1.5 rounded-full bg-fill" />
+        <span className="absolute top-[11px] -left-[34px] h-1.5 rounded-full bg-bar" style={{ width: `calc(34px + ${at})` }} />
+        <span className="absolute top-[7px] -right-[34px] h-3.5 w-3.5 rounded-full border-[3px] border-soft bg-bg" />
+        <span className="absolute top-0 h-7 -translate-x-1/2 rounded-full bg-pick px-[11px] text-[15px] leading-7 font-bold whitespace-nowrap text-on-pick" style={{ left: at }}>
+          {Math.round(now)} kg
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Then, at my return, now, and the line in between. */
+function LiftMore({ wb, line, pts }: { wb: WayBack; line?: string; pts: { day: string; max: number }[] }) {
+  return (
+    <Section className="mt-1 mb-2">
+      <div className="grid grid-cols-3 gap-2">
+        <Then label="Then" kg={wb.then} />
+        <Then label={wb.atReturn ? `Back, ${dayName(wb.atReturn.day).replace(/^\w+ /, '')}` : 'Back'} kg={wb.atReturn?.max} />
+        <Then label="Now, last 3" kg={wb.now} />
+      </div>
+      {line && <p className="text-[15px] leading-snug text-soft">{line}</p>}
+      {pts.length >= 2 ? (
+        <LineChart
+          height={130}
+          unit="kg"
+          step={5}
+          points={pts.map((p) => ({ day: p.day, y: Math.round(p.max * 10) / 10, label: `${dayName(p.day)}, estimated max ${fmtKg(Math.round(p.max))} kg` }))}
+          reference={wb.then && near(wb.then, pts) ? { y: Math.round(wb.then), label: `old best ~${Math.round(wb.then)}` } : undefined}
+        />
+      ) : (
+        <p className="text-[15px] text-soft">{wb.points.length < 2 ? 'One session so far: the line starts with the second.' : 'Fewer than 2 sessions in this range.'}</p>
+      )}
+    </Section>
   );
 }
 
@@ -140,81 +176,28 @@ function Then({ label, kg }: { label: string; kg?: number }) {
   );
 }
 
-function GoalsPart({ views, nav }: { views: GoalView[]; nav: Nav }) {
-  const act = views.filter((v) => v.goal.role !== 'parked' && !v.goal.reached);
+/** §10.2 behind "More": what I look at now and then. */
+export function ProgressMoreScreen({ nav }: { nav: Nav }) {
+  const d = useLiveQuery(async () => {
+    const [learned, body, waist, photos, due] = await Promise.all([learnedBurn(), bodyNow(), measures('waist'), measures('front'), measureDue()]);
+    return { learned, body: body.body, waist, photos, due };
+  }, []);
+  if (!d) return <Screen title="More" onBack={nav.back}><Skeleton /></Screen>;
   return (
-    <Section label="Goals" right={`${act.length} of 3`}>
-      {!act.length && <p className="text-[15px] text-soft">No active goals.</p>}
-      <div>
-        {act.map((v) => (
-          <div key={v.goal.id} className="border-t border-line py-2.5 first:border-t-0 first:pt-0">
-            <p className="flex items-baseline gap-2">
-              <span className="min-w-0 flex-1 text-[17px] font-bold">{v.name}</span>
-              <span className="shrink-0 text-[15px] font-semibold text-soft">{v.goal.main ? 'Main, Push' : v.goal.role === 'hold' ? 'Hold' : 'Push'}</span>
-            </p>
-            <p className="text-[15px] leading-snug text-soft">{progressWords(v.goal, v.progress)}</p>
-          </div>
-        ))}
+    <Screen title="More" meta="Progress" onBack={nav.back}>
+      <div className="grid grid-cols-2 gap-2">
+        <Tile icon={Scale} onClick={() => nav.open('weight')}>Weigh-ins</Tile>
+        <Tile icon={Flag} onClick={() => nav.open('best')}>Best times</Tile>
       </div>
-      <Button kind="fill" className="w-full" onClick={() => nav.open('goals')}>
-        Goals
-      </Button>
-    </Section>
+      <MeasurePart nav={nav} waist={d.waist} photos={d.photos} due={d.due} />
+      <BurnPart learned={d.learned} body={d.body} />
+      <SummaryPart />
+    </Screen>
   );
 }
 
 const MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const date = (d: string) => MONTH.format(new Date(`${d}T12:00`));
-
-/** §10.2 the phase timeline: where I am, then every phase so far with its weeks and what the trend did. */
-function PhasePart({ st, nav, kg, pts }: { st: Steer; nav: Nav; kg?: number; pts: TrendPoint[] }) {
-  const n = st.now;
-  const today = dayKey();
-  const rows = timelineRows(st.phases, st.pauses, pts, today).reverse();
-  const next = planned(st.phases)[0];
-  return (
-    <Section label="Phase timeline">
-      {n && (
-        <div>
-          <p className="text-[20px] leading-snug font-bold tracking-[-0.01em]">{st.label}</p>
-          <p className="text-[15px] leading-snug text-soft">
-            {n.phase.type === 'reentry' ? 'Weight isn’t judged in Re-entry.' : `Expected: ${expectedWords(n.phase.type, kg)}.`}
-            {next ? ` Then ${PHASE_NAMES[next.type]}${next.weeks ? `, ${next.weeks} weeks` : ''}.` : ''}
-          </p>
-        </div>
-      )}
-      {rows.length > 0 && (
-        <ol className="ml-[5px] border-l-2 border-line">
-          {rows.map((r) => (
-            <li key={r.phase.id} className="relative py-1.5 pl-4">
-              <span className={`absolute top-[0.8rem] -left-[7px] h-3 w-3 rounded-full ${r.running ? 'bg-bar' : 'bg-card shadow-[inset_0_0_0_2.5px_var(--color-dot)]'}`} aria-hidden />
-              <p className="flex items-baseline gap-2">
-                <span className="text-[16px] font-bold">{PHASE_NAMES[r.phase.type]}</span>
-                <span className="text-[15px] text-soft">
-                  {r.weeks} wk{r.running ? ', running' : ''}
-                </span>
-                <span className="ml-auto shrink-0 text-[15px] text-soft">
-                  {date(r.start)}
-                  {r.running ? '' : ` – ${date(r.last)}`}
-                </span>
-              </p>
-              {(r.kg || r.pauses.length > 0) && (
-                <p className="text-[15px] text-soft">
-                  {r.kg ? `${fmtWeight(r.kg[0])} → ${fmtWeight(r.kg[1])} kg trend` : ''}
-                  {r.kg && r.pauses.length ? ', ' : ''}
-                  {r.pauses.length ? `${r.pauses.length} ${r.pauses.length === 1 ? 'pause' : 'pauses'}` : ''}
-                </p>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-      <Button kind="fill" className="w-full" onClick={() => nav.open('phase')}>
-        Phase and plan
-      </Button>
-    </Section>
-  );
-}
 
 /** §7 optional: waist every 2 weeks, front and side photos once a month. */
 function MeasurePart({ nav, waist, photos, due }: { nav: Nav; waist: Measure[]; photos: Measure[]; due: { waist: number; photos: number; started: boolean } }) {

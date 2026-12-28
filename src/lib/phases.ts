@@ -236,7 +236,6 @@ export async function updatePhase(id: string, patch: Partial<Phase>) {
 export async function startPause(kind: Pause['kind'], o: { until?: string; level?: Pause['level'] } = {}, today = dayKey()) {
   const p: Pause = { id: newId(), kind, start: today, until: kind === 'vacation' ? o.until : undefined, level: o.level ?? 'meals' };
   await putPause(p);
-  await syncReminders();
   return p;
 }
 
@@ -263,7 +262,6 @@ export async function endPause(today = dayKey()): Promise<BackHome | undefined> 
   if (!p) return undefined;
   const days = daysBetween(p.start, today);
   await putPause({ ...p, end: today });
-  await syncReminders();
   for (const ph of await allPhases()) if (ph.resumes && ph.end && ph.end > p.start) await putPhase({ ...ph, end: addDays(ph.end, days) });
   if (p.kind === 'ill') await setMeta('shortNext', true);
   const sessions = ((await db.sessions.where('status').equals('done').toArray()) as unknown as { day: string; lightOnly?: boolean }[]).filter((s) => !s.lightOnly);
@@ -315,11 +313,6 @@ export async function answerGap(a: GapAnswer, gap: { from: string }, today = day
   if (a === 'not-logging') return;
   await putPause({ id: newId(), kind: a === 'away' ? 'vacation' : 'ill', start: gap.from, end: today, level: 'off', filed: true });
   if (a === 'ill') await setMeta('shortNext', true);
-}
-
-/** §6.7 no reminders on a pause unless I switch one on: Android gets the list again. */
-async function syncReminders() {
-  await (await import('./reminders')).syncReminders();
 }
 
 /** Today's targets follow a phase change made before anything was logged. */

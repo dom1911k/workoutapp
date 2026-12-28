@@ -2,12 +2,10 @@ import { useState, type ReactNode } from 'react';
 import type { Nav } from '../App';
 import { GymForm } from '../components/GymForm';
 import { InjuryFields, toInjury, type InjuryDraft } from '../components/HurtsSheet';
-import { NumberField, Seg, TimeField, Toggles } from '../components/inputs';
+import { NumberField, Seg } from '../components/inputs';
 import { BackButton, Button, Section } from '../components/ui';
 import { presetGym } from '../engine/gym';
 import { AREAS } from '../engine/pain';
-import { programme } from '../engine/programme';
-import { WEEKDAYS_SHORT } from '../engine/queue';
 import { SIZE_MINUTES } from '../engine/tuning';
 import type { Layoff } from '../engine/strength';
 import type { Gym, Size } from '../engine/types';
@@ -17,6 +15,7 @@ import { defaultSettings, reentryWeeksFor, saveGym, saveProfile, saveSettings, t
 import { startPhases } from '../lib/phases';
 import { ensureGoals } from '../lib/goals';
 import { DataScreen } from './DataScreen';
+import { WorkoutsAWeek } from './TrainingSettingsScreen';
 
 /** The launcher icon's drawing: a black barbell on signal orange. */
 const Logo = () => (
@@ -73,8 +72,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
   const [me, setMe] = useState<Profile>({ id: 'me' });
   const [gym, setGym] = useState<Gym>(presetGym());
   const [layoff, setLayoff] = useState<Layoff>('longer');
-  const [days, setDays] = useState<number[]>([0, 1, 3, 4]);
-  const [time, setTime] = useState('18:30');
+  const [programmeId, setProgrammeId] = useState('upper-lower');
   const [size, setSize] = useState<Size>('full');
   const [hurts, setHurts] = useState<null | boolean>(null);
   const [injury, setInjury] = useState<InjuryDraft>({ now: true, trigger: '' });
@@ -85,10 +83,8 @@ export function QuickStart({ nav }: { nav: Nav }) {
     const s = {
       ...defaultSettings(today),
       layoff,
-      days: [...days].sort(),
-      time,
       size,
-      programmeId: days.length && days.length <= 3 ? 'full-body' : 'upper-lower',
+      programmeId,
       reentryWeeks: reentryWeeksFor(layoff),
     };
     await db.transaction('rw', [db.profile, db.equipmentProfiles, db.meta, db.injuries, db.weighIns, db.phases], async () => {
@@ -204,15 +200,8 @@ export function QuickStart({ nav }: { nav: Nav }) {
             You start with {reentryWeeksFor(layoff) === 1 ? '1 easier week' : `${reentryWeeksFor(layoff)} easier weeks`} (Re-entry), finding today’s weights from scratch. They count from your first workout. Then a suggested plan: Cut 8 weeks, Maintain 2. You can change it any time.
           </p>
         </Row>
-        <Row label="Days you’d like to train">
-          <Toggles options={WEEKDAYS_SHORT.map((label, value) => ({ value, label: label.slice(0, 2) }))} value={days} onChange={setDays} />
-          <p className="text-[15px] text-soft">
-            A soft plan, not a calendar. {days.length && days.length <= 3 ? 'With 3 days or fewer: 3× full body.' : '4 days: upper / lower.'}{' '}
-            {programme(days.length && days.length <= 3 ? 'full-body' : 'upper-lower').sessions.map((s) => s.name).join(', ')}.
-          </p>
-        </Row>
-        <Row label="Roughly what time">
-          <TimeField value={time} onChange={setTime} />
+        <Row label="How many workouts a week?">
+          <WorkoutsAWeek value={programmeId} onChange={setProgrammeId} />
         </Row>
         <Row label="Usual session length">
           <Seg

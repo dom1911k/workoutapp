@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { Activity, Archive, Bell, CookingPot, Database, Dumbbell, Flag, History, House, Laptop, LayoutGrid, ListOrdered, NotebookPen, SlidersHorizontal, Smartphone, Sparkles, Target, User, Zap } from 'lucide-react';
+import { Activity, Apple, CookingPot, Database, Download, Dumbbell, Flag, History, House, Laptop, LayoutGrid, ListOrdered, NotebookPen, Smartphone, Sparkles, Sun, Target, User, Zap } from 'lucide-react';
 import type { Nav } from '../App';
 import { toast } from '../components/Toast';
 import { Heading, Screen, Tile } from '../components/ui';
-import { UpdateCard } from '../components/Updates';
+import { UpdateBar, UpdateCard } from '../components/Updates';
 import { laptop } from '../lib/mode';
 import { isNative, Rack } from '../lib/native';
 
@@ -20,7 +20,7 @@ export function SettingsScreen({ nav }: { nav: Nav }) {
   const to = (page: Parameters<Nav['open']>[0]) => () => nav.open(page);
   return (
     <Screen title="Settings" onBack={nav.back}>
-      {!laptop && <UpdateCard />}
+      {!laptop && <UpdateBar onUpdate={() => nav.open('updates', { go: '1' })} />}
       <Group label="You and your plan">
         <Tile icon={User} onClick={to('me')}>You</Tile>
         <Tile icon={Flag} onClick={to('phase')}>Phase</Tile>
@@ -34,33 +34,40 @@ export function SettingsScreen({ nav }: { nav: Nav }) {
         <Tile icon={History} onClick={to('records')}>Earlier records</Tile>
       </Group>
       <Group label="Food">
-        <Tile icon={SlidersHorizontal} onClick={to('yourDay')}>Your day</Tile>
-        {!laptop && <Tile icon={Bell} onClick={to('reminders')}>Reminders</Tile>}
+        <Tile icon={Sun} onClick={to('yourDay')}>Your day</Tile>
         <Tile icon={Zap} onClick={to('eating')}>Targets</Tile>
         <Tile icon={CookingPot} onClick={to('meals')}>My meals</Tile>
-        <Tile icon={Database} onClick={to('foodData')}>Food data</Tile>
+        <Tile icon={Apple} onClick={to('foodData')}>Food data</Tile>
       </Group>
       <Group label="App">
         {laptop ? (
           <Tile icon={Smartphone} onClick={to('sync')}>Sync</Tile>
         ) : (
           <>
+            <Tile icon={Download} onClick={to('updates')}>App updates</Tile>
             <Tile icon={LayoutGrid} onClick={() => void addWidget()}>Widget</Tile>
             <Tile icon={Sparkles} onClick={to('aiSettings')}>AI helper</Tile>
             <Tile icon={Laptop} onClick={to('sync')}>Laptop</Tile>
-            <Tile icon={Archive} onClick={to('data')}>Backup</Tile>
+            <Tile icon={Database} onClick={to('data')}>Backup</Tile>
             <Tile icon={Activity} onClick={to('phoneTests')}>Phone tests</Tile>
           </>
         )}
       </Group>
-      {laptop && <p className="px-1 text-[15px] leading-snug text-soft">Backups, reminders, the widget, photos, scanning and the AI helper are in the app on your phone.</p>}
+      {laptop && <p className="px-1 text-[15px] leading-snug text-soft">Backups, the note after a long gap, the widget, photos, scanning and the AI helper are in the app on your phone.</p>}
     </Screen>
   );
 }
 
+/** §10.2 App updates: the version I have, and looking for a new one. */
+export const UpdatesScreen = ({ nav, go }: { nav: Nav; go?: boolean }) => (
+  <Screen title="App updates" onBack={nav.back}>
+    <UpdateCard go={go} />
+  </Screen>
+);
+
 const Group = ({ label, children }: { label: string; children: ReactNode }) => (
-  <section className="space-y-2.5">
+  <section className="space-y-2">
     <Heading>{label}</Heading>
-    <div className="grid grid-cols-2 gap-2">{children}</div>
+    <div className="grid grid-cols-2 gap-2 [&>button]:min-h-[52px]">{children}</div>
   </section>
 );

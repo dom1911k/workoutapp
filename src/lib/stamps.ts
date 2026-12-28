@@ -17,7 +17,7 @@ export interface StampRow {
 }
 
 /** Settings that belong to one device: they're not sent. (blsInfo: from the food import up to 0.9.1. taps: what I tapped on Today.) */
-export const LOCAL_META = new Set(['blsInfo', 'backupPhotos', 'restoredAt', 'notifAsked', 'taps']);
+export const LOCAL_META = new Set(['blsInfo', 'backupPhotos', 'restoredAt', 'notifAsked', 'taps', 'openedAt', 'noteAsked']);
 
 export const stampId = (table: string, key: string) => `${table}/${key}`;
 export const synced = (table: string, key: string) => !(table === 'meta' && LOCAL_META.has(key));

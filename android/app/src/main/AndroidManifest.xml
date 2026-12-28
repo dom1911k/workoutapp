@@ -30,12 +30,12 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Meal reminders: the alarm going off, and "Ate my usual" / "Skipped" in the notification. -->
+        <!-- The note after a long gap: the alarm going off, and "Ate my usual" / "Skipped" in it. -->
         <receiver
-            android:name=".ReminderReceiver"
+            android:name=".NoteReceiver"
             android:exported="false" />
 
-        <!-- Sets the meal reminders again after a restart, an update, or a change of time or time zone. -->
+        <!-- Sets the note's alarm again after a restart, an update, or a change of time or time zone. -->
         <receiver
             android:name=".RescheduleReceiver"
             android:exported="true">
@@ -114,6 +114,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A second alarm on the exact second the rest ends, in case Android pauses the first one. Granted at install for timer apps. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <!-- Meal reminders are set again after the phone restarts. -->
+    <!-- The note's alarm is set again after the phone restarts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

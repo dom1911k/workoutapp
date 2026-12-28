@@ -4,8 +4,8 @@ import { App as CapApp } from '@capacitor/app';
 import { TodayScreen } from './screens/TodayScreen';
 import { TrainScreen } from './screens/TrainScreen';
 import { EatScreen } from './screens/EatScreen';
-import { ProgressScreen } from './screens/ProgressScreen';
-import { SettingsScreen } from './screens/SettingsScreen';
+import { ProgressMoreScreen, ProgressScreen } from './screens/ProgressScreen';
+import { SettingsScreen, UpdatesScreen } from './screens/SettingsScreen';
 import { DataScreen } from './screens/DataScreen';
 import { PhoneTestsScreen } from './screens/PhoneTestsScreen';
 import { Toasts } from './components/Toast';
@@ -41,7 +41,7 @@ import { MeScreen, TrainingSettingsScreen } from './screens/TrainingSettingsScre
 import { MealScreen, MealsScreen } from './screens/MealScreens';
 import { YourDayScreen } from './screens/YourDayScreen';
 import { WeightScreen } from './screens/WeightScreen';
-import { EatingScreen, FoodDataScreen, FoodWeekScreen, RemindersScreen } from './screens/FoodScreens';
+import { EatingScreen, FoodDataScreen, FoodWeekScreen } from './screens/FoodScreens';
 import { onOpenRequest } from './lib/navBus';
 import { PhaseScreen, WelcomeScreen } from './screens/PhaseScreen';
 import { ReviewScreen, ReviewSettingsScreen } from './screens/ReviewScreen';
@@ -49,7 +49,7 @@ import { GoalScreen, GoalsScreen } from './screens/GoalsScreen';
 import { AiSettingsScreen, CompareScreen } from './screens/AiScreens';
 import { BestScreen, MeasureScreen } from './screens/LookBackScreens';
 import { noteMoment } from './lib/lookback';
-import { startReminders } from './lib/reminders';
+import { startNote } from './lib/note';
 import { startShortcuts } from './lib/shortcuts';
 import { ensurePhases } from './lib/phases';
 import { ensureGoals } from './lib/goals';
@@ -84,8 +84,9 @@ export type Page =
   | 'foodWeek'
   | 'foodData'
   | 'eating'
-  | 'reminders'
   | 'phase'
+  | 'progressMore'
+  | 'updates'
   | 'welcome'
   | 'review'
   | 'reviewSettings'
@@ -208,7 +209,7 @@ export function App() {
     void clearOldImport().catch(() => undefined);
     // Brought back from the background on another day: the note check runs then too.
     const resumed = CapApp.addListener('appStateChange', ({ isActive }) => void (isActive && noteMoment().catch(() => undefined)));
-    const stops = [startAutoBackup(), startReminders(), startWidget(), startSync(), () => void resumed.then((h) => h.remove())];
+    const stops = [startAutoBackup(), startNote(), startWidget(), startSync(), () => void resumed.then((h) => h.remove())];
     return () => stops.forEach((s) => s());
   }, []);
 
@@ -324,8 +325,9 @@ export function App() {
   else if (page === 'foodWeek') content = <FoodWeekScreen nav={nav} />;
   else if (page === 'foodData') content = <FoodDataScreen nav={nav} />;
   else if (page === 'eating') content = <EatingScreen nav={nav} />;
-  else if (page === 'reminders') content = <RemindersScreen nav={nav} />;
   else if (page === 'phase') content = <PhaseScreen nav={nav} />;
+  else if (page === 'progressMore') content = <ProgressMoreScreen nav={nav} />;
+  else if (page === 'updates') content = <UpdatesScreen nav={nav} go={!!p.go} />;
   else if (page === 'welcome') content = <WelcomeScreen nav={nav} />;
   else if (page === 'review') content = <ReviewScreen nav={nav} />;
   else if (page === 'reviewSettings') content = <ReviewSettingsScreen nav={nav} />;

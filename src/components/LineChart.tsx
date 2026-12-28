@@ -22,7 +22,7 @@ const PAD = { l: 40, r: 10, t: 12, b: 26 };
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const short = (day: string) => DAY.format(new Date(`${day}T12:00`));
 
-export function LineChart({ points, height = 170, unit, reference, band, step = 1 }: {
+export function LineChart({ points, height = 170, unit, reference, band, step = 1, quiet }: {
   points: ChartPoint[];
   height?: number;
   unit: string;
@@ -31,6 +31,8 @@ export function LineChart({ points, height = 170, unit, reference, band, step = 
   band?: { day: string; lo: number; hi: number }[];
   /** Round the axis to this. */
   step?: number;
+  /** No value above the chart until I tap one: it's said nearby already. */
+  quiet?: boolean;
 }) {
   const [sel, setSel] = useState<number | null>(null);
   // As many units as it has px, so the numbers keep their size on a phone and on the laptop.
@@ -69,9 +71,11 @@ export function LineChart({ points, height = 170, unit, reference, band, step = 
   const shown = points[sel ?? points.length - 1];
   return (
     <figure className="space-y-1">
-      <figcaption className="min-h-5 text-[15px] text-soft" aria-live="polite">
-        {shown.label}
-      </figcaption>
+      {(!quiet || sel !== null) && (
+        <figcaption className="min-h-5 text-[15px] text-soft" aria-live="polite">
+          {shown.label}
+        </figcaption>
+      )}
       <svg
         ref={measure}
         viewBox={`0 0 ${W} ${H}`}

@@ -62,13 +62,13 @@ export async function sendWidget(): Promise<void> {
 /** A few seconds after the last change, and when Rack leaves the screen: that's when the widget is seen. */
 const AFTER_CHANGE_MS = 3000;
 
-export function startWidget(): () => void {
-  if (!isNative) return () => undefined;
-  const send = () => void sendWidget().catch((e) => console.error('Widget not updated', e));
+/** Tells Android something now, a moment after every change, and whenever Rack comes or goes. */
+export function keepSending(what: () => Promise<void>, afterMs: number): () => void {
+  const send = () => void what().catch((e) => console.error('Android not told', e));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const changed = () => {
     clearTimeout(timer);
-    timer = setTimeout(send, AFTER_CHANGE_MS);
+    timer = setTimeout(send, afterMs);
   };
   send();
   Dexie.on('storagemutated', changed);
@@ -81,3 +81,4 @@ export function startWidget(): () => void {
   };
 }
 
+export const startWidget = (): (() => void) => (isNative ? keepSending(sendWidget, AFTER_CHANGE_MS) : () => undefined);

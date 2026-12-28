@@ -2,22 +2,20 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
-import { Seg, Stepper } from '../components/inputs';
+import { Stepper } from '../components/inputs';
 import { toast } from '../components/Toast';
 import { KcalProtein } from '../components/Targets';
 import { Box, Button, KV, Screen, Section, Skeleton } from '../components/ui';
 import { BLS_CREDIT, BLS_DOI } from '../engine/bls';
 import type { DayStatus } from '../engine/food';
-import { inQuiet, reminderTime } from '../engine/reminder';
 import { dayTargets, restingNeed, weekAverage } from '../engine/targets';
-import { ACTIVITY_FACTOR, ACTIVITY_DEFAULT, PROTEIN_PER_KG, REMINDER } from '../engine/tuning';
+import { ACTIVITY_FACTOR, ACTIVITY_DEFAULT, PROTEIN_PER_KG } from '../engine/tuning';
 import { blsFoods } from '../lib/catalog';
 import { addDays, dayKey, weekStart } from '../lib/day';
 import { db } from '../lib/db';
 import { anchors as getAnchors } from '../lib/food';
 import { fmtNum } from '../lib/num';
 import { OFF_CREDIT } from '../lib/off';
-import { reminderSettings, setReminder } from '../lib/reminders';
 import { bodyNow, burnAdjust, changeProtein, changes, foodWeek, targetsFor, type ChangeRow } from '../lib/targets';
 import { steer } from '../lib/phases';
 import { learnedBurn, reviewDay } from '../lib/review';
@@ -258,47 +256,4 @@ function changeWords(c: ChangeRow): string {
   if (c.kind === 'phase') return `Phase: ${String(c.to)}${why}.`;
   if (c.kind === 'eating') return `Eating: ${String((c.to as { mode?: string })?.mode ?? '')}${why}.`;
   return `${c.kind}: ${String(c.to ?? '')}${why}.`;
-}
-
-/** §6.1 reminders: off unless switched on, one per meal, with the rules in plain words. */
-export function RemindersScreen({ nav }: { nav: Nav }) {
-  const data = useLiveQuery(async () => ({ anchors: await getAnchors(), s: await reminderSettings() }), []);
-  const [busy, setBusy] = useState(false);
-  if (!data) return <Screen title="Reminders" onBack={nav.back}><Skeleton /></Screen>;
-  const sorted = [...data.anchors].sort((a, b) => (a.time < b.time ? -1 : 1));
-  return (
-    <Screen
-      title="Reminders"
-      subtitle={`Quiet, ${REMINDER.afterMin} minutes after a meal’s time, only if it isn’t logged yet. Never repeated, at most ${REMINDER.maxPerDay} a day, none from ${REMINDER.quietFrom} to ${REMINDER.quietTo}.`}
-      onBack={nav.back}
-    >
-      {sorted.map((a) => {
-        const on = data.s.meals.includes(a.id);
-        const at = reminderTime(a.time);
-        const quiet = inQuiet(at);
-        return (
-          <Section key={a.id} label={a.name} right={`${a.time} → ${at}`}>
-            <Seg
-              options={[
-                { value: 0, label: 'Off' },
-                { value: 1, label: 'On' },
-              ]}
-              value={on ? 1 : 0}
-              onChange={async (v) => {
-                if (busy || !!v === on) return;
-                setBusy(true);
-                const ok = await setReminder(a.id, !!v);
-                setBusy(false);
-                if (!ok) toast('Notifications are off for Rack. Allow them in Android settings, then try again.', 5000);
-              }}
-            />
-            {on && quiet && <p className="text-[15px] leading-snug text-soft">{at} falls in the quiet hours, so this one never rings. Move the meal time to change that.</p>}
-          </Section>
-        );
-      })}
-      <p className="px-1 text-[15px] leading-snug text-soft">
-        The notification has the answer built in: “Ate my usual” (if the meal has a usual one), “Skipped” and “Open”. The first two work without opening Rack.
-      </p>
-    </Screen>
-  );
 }

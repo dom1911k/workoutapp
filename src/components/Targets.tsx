@@ -41,7 +41,7 @@ export function KcalProtein({ kcal, protein }: { kcal: number; protein: number }
 export function Sentence({ children }: { children: string }) {
   return (
     <p className="text-[23px] leading-[1.34] font-semibold tracking-[-0.028em] text-pretty text-soft">
-      {children.split(/(\d[\d,.]*(?: (?:kcal|kg|g protein|g))?)/).map((x, i) => (i % 2 ? <b key={i} className="whitespace-nowrap text-ink">{x.replace(/[.,]$/, '')}{/[.,]$/.test(x) ? <span className="font-semibold text-soft">{x.slice(-1)}</span> : ''}</b> : x))}
+      {children.split(/(\*[^*]+\*|\d[\d,.]*(?: (?:kcal|kg|g protein|g))?)/).map((x, i) => (i % 2 ? <b key={i} className={`${x[0] === '*' ? '' : 'whitespace-nowrap'} text-ink`}>{x.replace(/[.,]$|\*/g, '')}{/[.,]$/.test(x) ? <span className="font-semibold text-soft">{x.slice(-1)}</span> : ''}</b> : x))}
     </p>
   );
 }

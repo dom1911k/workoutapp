@@ -230,23 +230,16 @@ class RackPlugin : Plugin() {
     @PluginMethod
     fun takeShortcutScan(call: PluginCall) = ShortcutScan.take(call)
 
-    // ---- Meal reminders (§6.1) ----
+    // ---- The note after a long gap (§6.1) ----
 
     @PluginMethod
-    fun setReminders(call: PluginCall) = background(call) {
-        MealReminders.configure(ctx, call.data)
+    fun setNote(call: PluginCall) = background(call) {
+        GapNote.configure(ctx, call.data)
         JSObject()
     }
 
     @PluginMethod
-    fun setLogged(call: PluginCall) = background(call) {
-        val meals = call.getArray("meals")?.toList<String>() ?: emptyList()
-        MealReminders.setLogged(ctx, call.getString("day") ?: "", meals)
-        JSObject()
-    }
-
-    @PluginMethod
-    fun takeReminderAnswers(call: PluginCall) = background(call) { JSObject().put("answers", MealReminders.takeAnswers(ctx)) }
+    fun takeNoteAnswers(call: PluginCall) = background(call) { JSObject().put("answers", GapNote.takeAnswers(ctx)) }
 
     /** §10.7 what the home screen widget shows on the coming days. */
     @PluginMethod
@@ -657,9 +650,9 @@ class RackPlugin : Plugin() {
         }
 
         /** "Ate my usual" or "Skipped" was tapped in a notification while Rack is open. */
-        fun emitReminderAnswer() {
+        fun emitNoteAnswer() {
             val p = instance?.get() ?: return
-            p.notifyListeners("reminderAnswer", JSObject(), false)
+            p.notifyListeners("noteAnswer", JSObject(), false)
         }
     }
 }

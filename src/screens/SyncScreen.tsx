@@ -71,7 +71,7 @@ export function SyncScreen({ nav }: { nav: Nav }) {
             Sync now
           </Button>
           <p className="text-[15px] leading-snug text-soft">
-            It also runs by itself while Rack is open.{!laptop && ' Reminders and the widget hear about the laptop when Rack is opened here.'}
+            It also runs by itself while Rack is open.{!laptop && ' The widget and the note after a long gap hear about the laptop when Rack is opened here.'}
           </p>
         </Section>
       ) : (

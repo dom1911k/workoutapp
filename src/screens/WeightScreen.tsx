@@ -30,7 +30,7 @@ export const rangeFrom = (range: Range, phaseStart: string | undefined, today: s
   range === 'phase' ? (phaseStart ?? addDays(today, -90)) : range ? addDays(today, -range) : '0000';
 
 /** The weight chart with its range chips, and the current phase's expected band behind it (§7). */
-export function WeightChart({ range }: { range: Range }) {
+export function WeightChart({ range, quiet }: { range: Range; quiet?: boolean }) {
   const w = useWeight();
   const st = useLiveQuery(() => steer(), []);
   if (!w || !st || w.pts.length < 2) return null;
@@ -49,6 +49,7 @@ export function WeightChart({ range }: { range: Range }) {
     <>
       <LineChart
         unit="kg"
+        quiet={quiet}
         step={0.5}
         band={shown}
         points={pts.map((p) => ({ day: p.day, y: p.trend, raw: p.kg, label: `${dayName(p.day)}, ${fmtWeight(p.kg)} kg, trend ${fmtWeight(p.trend)}` }))}
