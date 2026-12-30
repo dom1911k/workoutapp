@@ -590,3 +590,18 @@ export const WIDGET = { days: 5 } as const;
  * a minute left. My choices.
  */
 export const SYNC = { afterChangeMs: 3000, everyMs: 20_000, inUseMs: 300_000, quietEveryMs: 300_000, quietAfterChangeMs: 15_000, tokenSpareMs: 60_000 } as const;
+
+// ---- Stage 9, part C (added 30 December 2026) ----
+
+/**
+ * §2 "How it went" at the end of a phase: how much has to be logged before a number is shown.
+ * Averages need this many complete days without a pause, a lift this many heavy sessions, and the
+ * weight a trend that spans this many days. Below that it says "not enough logged". My choice.
+ */
+export const PHASE_STORY = { completeDays: 5, liftSessions: 2, weighSpanDays: 7 } as const;
+/**
+ * §6.5 a protein top-up: named with only the last main meal open, or none, when at least `shortG`
+ * would still be missing. Only foods logged `times` times in `days` days with `minG` protein in my
+ * usual amount.
+ */
+export const TOP_UP = { shortG: 20, minG: 15, times: 2, days: 30 } as const;

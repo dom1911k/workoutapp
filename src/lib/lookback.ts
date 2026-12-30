@@ -1,4 +1,5 @@
-import { mondayOf, nextIn, noteToShow, summaryText, type SummaryInput } from '../engine/lookback';
+import { mondayOf, nextIn, noteToShow, summaryText, timelineRows, type SummaryInput } from '../engine/lookback';
+import { phaseStory, sentencesOf, spanWords, type PhaseStory } from '../engine/phaseStory';
 import { expectedWords, pauseOn, PHASE_NAMES, planned, type Pause } from '../engine/phases';
 import { programme } from '../engine/programme';
 import { bestOf, bestRecord } from '../engine/strength';
@@ -9,11 +10,11 @@ import { activitiesBetween } from './activities';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta, newId, setMeta } from './db';
 import { goalViews, progressWords } from './goals';
-import { allPauses, steer } from './phases';
+import { allPauses, allPhases, steer } from './phases';
 import type { PhotoRow } from './photos';
-import { learnedBurn, load, reviews, weekOf } from './review';
+import { foodDays, learnedBurn, load, reviews, weekOf } from './review';
 import { bodyNow, targetsFor } from './targets';
-import { doneSessions, exerciseById, getSettings, pastRecords, toHistory } from './training';
+import { allExercises, doneSessions, exerciseById, getSettings, pastRecords, toHistory } from './training';
 import { burnOf } from '../engine/targets';
 
 /**
@@ -37,7 +38,10 @@ export interface WorkedNote {
   ended?: string;
   /** One sentence from the weekly review ("What helped this week?", §8). */
   text?: string;
-  from?: 'review';
+  /** From the weekly review, or a phase I saved (§2 "How it went"). Left out: written by me. */
+  from?: 'review' | 'phase';
+  /** A copy of that phase's numbers. */
+  story?: PhaseStory;
   photoId?: string;
   /** The last day it was shown on Today. */
   shownOn?: string;
@@ -80,6 +84,55 @@ export async function deleteNote(n: WorkedNote): Promise<() => Promise<void>> {
     if (photo) await db.photos.put(photo);
     await db.notesThatWorked.put(n as never);
   };
+}
+
+// ---- How a phase went (§2) ----
+
+export interface StoryPage {
+  story: PhaseStory;
+  running: boolean;
+  /** My sentences from its weekly reviews. They're notes of their own already. */
+  sentences: { week: string; text: string }[];
+  saved?: WorkedNote;
+}
+const storyId = (phaseId: string) => `phase-${phaseId}`;
+
+export async function storyPage(phaseId: string, today = dayKey()): Promise<StoryPage | undefined> {
+  const [phases, pauses, exercises, revs] = await Promise.all([allPhases(), allPauses(), allExercises(), reviews()]);
+  const first = phases.find((p) => p.id === phaseId)?.start;
+  if (!first) return undefined;
+  const d = await load(first, today);
+  const row = timelineRows(phases, pauses, trend(d.weigh), today).find((r) => r.phase.id === phaseId);
+  if (!row) return undefined;
+  const { start, last } = row;
+  const history = toHistory(d.sessions, (await db.sets.where('day').between(start, last, true, true).toArray()) as never);
+  const story = phaseStory({
+    type: row.phase.type,
+    start,
+    last,
+    weeks: row.weeks,
+    why: row.phase.why,
+    kg: row.kg,
+    weighDays: d.weigh.map((w) => w.day),
+    sessions: d.sessions.map((s) => s.day),
+    food: foodDays(d, start, last),
+    lifts: exercises.filter((e) => e.main).map((e) => ({ name: e.name, history: history.filter((h) => h.exerciseId === e.id) })).filter((l) => l.history.length),
+    pauses,
+  });
+  return {
+    story,
+    running: row.running,
+    sentences: sentencesOf(revs, start, last).map((r) => ({ week: r.week, text: r.helped!.trim() })),
+    saved: (await db.notesThatWorked.get(storyId(phaseId))) as unknown as WorkedNote | undefined,
+  };
+}
+
+/** One entry per phase in My best times: my sentence and a copy of the numbers. Returns the way back. */
+export async function saveStory(phaseId: string, story: PhaseStory, text: string): Promise<() => Promise<void>> {
+  const id = storyId(phaseId);
+  const old = await db.notesThatWorked.get(id);
+  await saveNote({ ...(old as unknown as WorkedNote), id, day: dayKey(), at: Date.now(), from: 'phase', when: spanWords(story.start, story.last), text: text.trim(), story: JSON.parse(JSON.stringify(story)) as PhaseStory });
+  return async () => void (await (old ? db.notesThatWorked.put(old) : db.notesThatWorked.delete(id)));
 }
 
 // ---- One note at the right moment (§9) ----

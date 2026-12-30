@@ -230,6 +230,11 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
                     {p.filed ? ', filed afterwards' : ''}
                   </p>
                 ))}
+                {!r.running && (
+                  <Button kind="quiet" className="-ml-4" onClick={() => nav.open('story', { id: r.phase.id })}>
+                    How it went
+                  </Button>
+                )}
               </li>
             ))}
           </ol>

@@ -44,6 +44,7 @@ import { WeightScreen } from './screens/WeightScreen';
 import { EatingScreen, FoodDataScreen, FoodWeekScreen } from './screens/FoodScreens';
 import { onOpenRequest } from './lib/navBus';
 import { PhaseScreen, WelcomeScreen } from './screens/PhaseScreen';
+import { StoryScreen } from './screens/StoryScreen';
 import { ReviewScreen, ReviewSettingsScreen } from './screens/ReviewScreen';
 import { GoalScreen, GoalsScreen } from './screens/GoalsScreen';
 import { AiSettingsScreen, CompareScreen } from './screens/AiScreens';
@@ -85,6 +86,7 @@ export type Page =
   | 'foodData'
   | 'eating'
   | 'phase'
+  | 'story'
   | 'progressMore'
   | 'updates'
   | 'welcome'
@@ -327,6 +329,7 @@ export function App() {
   else if (page === 'foodData') content = <FoodDataScreen nav={nav} />;
   else if (page === 'eating') content = <EatingScreen nav={nav} />;
   else if (page === 'phase') content = <PhaseScreen nav={nav} />;
+  else if (page === 'story') content = <StoryScreen nav={nav} id={p.id} />;
   else if (page === 'progressMore') content = <ProgressMoreScreen nav={nav} />;
   else if (page === 'updates') content = <UpdatesScreen nav={nav} go={!!p.go} />;
   else if (page === 'welcome') content = <WelcomeScreen nav={nav} />;

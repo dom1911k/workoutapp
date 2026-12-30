@@ -32,7 +32,7 @@ const n = (count: number, one: string, many = `${one}s`) => (count ? [`${count.t
 export async function cleanPreview(): Promise<CleanPreview | undefined> {
   const s = await getMeta<TrainingSettings | null>('training', null);
   if (!s) return undefined;
-  const [food, workouts, weighIns, activities, reviews, pots, pauses, notes, measures] = await Promise.all([
+  const [food, workouts, weighIns, activities, reviews, pots, pauses, notes, stories, measures] = await Promise.all([
     db.foodLog.filter((e) => (e as { kind?: string }).kind === 'food').count(),
     db.sessions.where('status').equals('done').count(),
     db.weighIns.count(),
@@ -40,7 +40,8 @@ export async function cleanPreview(): Promise<CleanPreview | undefined> {
     db.reviews.count(),
     db.pots.count(),
     db.pauses.count(),
-    db.notesThatWorked.filter((r) => goes({}, 'notesThatWorked', r)).count(),
+    db.notesThatWorked.filter((r) => r.from === 'review').count(),
+    db.notesThatWorked.filter((r) => r.from === 'phase').count(),
     db.measurements.count(),
   ]);
   return {
@@ -51,6 +52,7 @@ export async function cleanPreview(): Promise<CleanPreview | undefined> {
       ...n(activities, 'hike or other activity', 'hikes and other activities'),
       ...n(reviews, 'weekly review'),
       ...n(notes, 'note from a review', 'notes from reviews'),
+      ...n(stories, 'phase you saved', 'phases you saved'),
       ...n(pots, 'cooked pot'),
       ...n(pauses, 'pause'),
     ],

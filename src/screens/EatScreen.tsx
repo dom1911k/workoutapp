@@ -13,6 +13,7 @@ import { loggedMeals, mealNumbers, openSnack, totals, usualFor, type Anchor, typ
 import { germanOf } from '../engine/foods';
 import { mealLine } from '../engine/now';
 import { dayPicture, roomForSnack } from '../engine/targets';
+import { topUpNow } from '../engine/topUp';
 import { PLAN_DAYS } from '../engine/tuning';
 import { addDays, dayKey } from '../lib/day';
 import { getMeta, setMeta } from '../lib/db';
@@ -23,6 +24,7 @@ import { onAddRequest, setEatDay } from '../lib/navBus';
 import { steer } from '../lib/phases';
 import type { OpenPot } from '../lib/pots';
 import { bringUp, later, taps as getTaps } from '../lib/today';
+import { couldTopUp } from '../lib/topUp';
 import { dayName } from './HistoryScreen';
 
 const STATUS: Record<string, string> = {
@@ -49,7 +51,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
   const [day, setDay] = useState(today);
   const f = useFoodDay(day);
   const tg = useDayTargets(day);
-  const mine = useLiveQuery(async () => ({ taps: await getTaps(today), paused: !!(await steer(today)).now?.paused, asked: await getMeta('usualAsked', false) }), [today]);
+  const mine = useLiveQuery(async () => ({ topUps: await couldTopUp(today), taps: await getTaps(today), paused: !!(await steer(today)).now?.paused, asked: await getMeta('usualAsked', false) }), [today]);
   const [add, setAdd] = useState<string | null>(null);
   const [scan, setScan] = useState<{ meal?: string; code?: string } | null>(null);
   const [edit, setEdit] = useState<Entry | null>(null);
@@ -80,6 +82,8 @@ export function EatScreen({ nav }: { nav: Nav }) {
   const breakfastUsual = f.usuals.some((u) => u.anchor === 'breakfast');
   const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries, !isToday) : undefined;
   const tracking = tg.t?.tracking ?? 'full';
+  // §6.5 short on protein near the end of the day: one food I eat anyway.
+  const top = picture && isToday && tracking === 'full' && !mine.paused ? topUpNow(picture, f.anchors, f.entries, mine.topUps) : undefined;
 
   // ---- Today: the next open meal as the card, the other open ones as rows ----
   const snack = openSnack(f.anchors, loggedMeals(f.entries));
@@ -163,7 +167,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
       }
     >
       {tg.t ? (
-        <DayTargets t={tg.t} anchors={f.anchors} entries={planned} isToday={isToday} ahead={ahead} />
+        <DayTargets t={tg.t} anchors={f.anchors} entries={planned} isToday={isToday} ahead={ahead} top={top} />
       ) : ahead ? (
         <p className="px-1 text-[17px] font-bold">{planned.length ? `${numbers(totals(planned.map((e) => ({ ...e, planned: undefined }))))} planned` : 'Nothing planned'}</p>
       ) : (

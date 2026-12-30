@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from '../lib/live';
 import type { Anchor, Entry } from '../engine/food';
 import { dayPicture, type DayPicture, type Targets } from '../engine/targets';
+import { topUpFood, topUpSentence, type TopUp } from '../engine/topUp';
 import { LOW_END_KCAL } from '../engine/tuning';
 import { dayKey } from '../lib/day';
 import { db } from '../lib/db';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import { fmtNum } from '../lib/num';
 import { bodyNow, ensureDayTargets, targetsFor, type DayRow } from '../lib/targets';
+import { logTopUp } from '../lib/topUp';
+import { Button } from './ui';
 
 /**
  * The day's targets, live. Today gets its copy taken the first time it's looked at (§11). A day
@@ -106,13 +109,15 @@ export function endSentence(p: DayPicture, t: Targets): string {
  * §6.1, §6.5 the top of the Eat screen: eaten against the band and what there's room for. Only
  * calories and protein up front; carbs and fat one tap away.
  */
-export function DayTargets({ t, anchors, entries, isToday, ahead }: {
+export function DayTargets({ t, anchors, entries, isToday, ahead, top }: {
   t: Targets;
   anchors: Anchor[];
   entries: Entry[];
   isToday: boolean;
   /** §6.2 a day I'm planning: how the plan adds up, nothing is eaten yet. */
   ahead?: boolean;
+  /** §6.5 protein is short, and this would help. */
+  top?: TopUp;
 }) {
   const [more, setMore] = useState(false);
   const p = dayPicture(t, anchors, entries, !isToday);
@@ -152,7 +157,12 @@ export function DayTargets({ t, anchors, entries, isToday, ahead }: {
   );
   return (
     <div className="space-y-4">
-      <Sentence>{sentence}</Sentence>
+      <Sentence>{top ? `${sentence} ${capital(topUpSentence(top))}` : sentence}</Sentence>
+      {top && (
+        <Button kind="fill" className="w-full" onClick={() => void logTopUp(top, anchors, entries)}>
+          <Plus size={20} strokeWidth={2.2} className="shrink-0" aria-hidden /> Log {topUpFood(top)}
+        </Button>
+      )}
       {ahead ? (
         bars
       ) : (

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Apple, ArrowUp, Camera, ChevronDown, ClipboardCheck, Dumbbell, Flag, Footprints, Play, Scale as ScaleIcon, Target, Utensils } from 'lucide-react';
+import { Apple, ArrowUp, Camera, ChevronDown, ClipboardCheck, Dumbbell, Flag, Footprints, Play, Plus, Scale as ScaleIcon, Target, Utensils } from 'lucide-react';
 import type { Nav } from '../App';
 import { CameraBody, FillCardBody, FillSheet, fillWord, RangeBody } from '../components/AiSheets';
 import { DoneToday, gapWords, MealCard, mealIcon, MealRow, type DoneItem } from '../components/DayCards';
@@ -9,7 +9,7 @@ import { AddSheet, eatenAt, EntrySheet, hhmm, mealName, MissingCard, useFoodDay 
 import { Gear } from '../components/Gear';
 import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, reviewWords } from '../components/SteerCards';
 import { SyncNotice } from '../components/SyncLine';
-import { andList, cameInLow, endSentence, useDayTargets } from '../components/Targets';
+import { andList, cameInLow, capital, endSentence, useDayTargets } from '../components/Targets';
 import { toast } from '../components/Toast';
 import { ActiveCard, OfferCards } from '../components/TrainCards';
 import { Button, Heading, Hero, ItemRow, List, QuietRow, Screen, Section, Skeleton } from '../components/ui';
@@ -22,6 +22,7 @@ import { askAboutYesterday, isSnack, nextMeal, type Entry } from '../engine/food
 import { decide, lastAte, mealsOver, PHOTO, REVIEW, TRAIN, WEIGH, YESTERDAY } from '../engine/now';
 import { PHASE_NAMES } from '../engine/phases';
 import { dayPicture } from '../engine/targets';
+import { topUpNow, topUpSentence } from '../engine/topUp';
 import { SIZE_MINUTES, TODAY_ROWS, VACATION_SESSION_MIN } from '../engine/tuning';
 import { activitiesBetween } from '../lib/activities';
 import { addDays, afterMidnight, dayKey } from '../lib/day';
@@ -34,6 +35,7 @@ import { trainOverview, type Overview } from '../lib/overview';
 import { todaySteer, type TodaySteer } from '../lib/phases';
 import { planFree, startSession } from '../lib/session';
 import { bringUp, doingNow, later, notToday, taps as getTaps, yourDay } from '../lib/today';
+import { couldTopUp, logTopUp } from '../lib/topUp';
 import { useNow } from '../lib/useNow';
 import { ReachedBody } from './GoalsScreen';
 import { NoteBody, noteTitle } from './LookBackScreens';
@@ -58,7 +60,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   const tg = useDayTargets(today);
   const low = useTooLittle(f?.anchors);
   const s = useLiveQuery(() => todaySteer(), [today]);
-  const mine = useLiveQuery(async () => ({ day: await yourDay(), taps: await getTaps(today) }), [today]);
+  const mine = useLiveQuery(async () => ({ day: await yourDay(), taps: await getTaps(today), topUps: await couldTopUp(today) }), [today]);
   const reached = useLiveQuery(async () => (await reachedGoal(today)) ?? null, [today]);
   const note = useLiveQuery(async () => (await noteCardNow(today)) ?? null, [today]);
   const other = useLiveQuery(() => activitiesBetween(today, today), [today]);
@@ -206,6 +208,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   const unfolded = unfoldedOn === today;
   const folded = !unfolded && d.small.length > 0 && (d.small.length === 1 ? `For later: ${wordOf(d.small[0])}` : `${d.small.length} small things for later`);
   const room = d.snack && picture?.ahead.find((x) => x.anchor.id === d.snack);
+  const top = d.snack && picture && tracking === 'full' ? topUpNow(picture, f.anchors, f.entries, mine.topUps) : undefined;
   // Eating too little for days is said once, by its own row.
   const words = tracking === 'full' && tg.t && picture && firstMeal && !(low && cameInLow(picture, tg.t)) ? endSentence(picture, tg.t) : undefined;
 
@@ -236,9 +239,13 @@ export function TodayScreen({ nav }: { nav: Nav }) {
         ) : (
           <Hero title="That’s it for today" sub={words} className="overflow-hidden">
             {d.snack && (
-              <Button kind="fill" className="w-full !justify-start !px-[18px] !text-left !text-[16px]" onClick={() => setAdd(d.snack!)}>
+              <Button kind="fill" className="w-full !justify-start !px-[18px] !text-left !text-[16px]" onClick={() => (top ? void logTopUp(top, f.anchors, f.entries) : setAdd(d.snack!))}>
                 <Apple size={20} strokeWidth={2} className="shrink-0" aria-hidden />
-                <span className="flex-1">There’s room for a snack{room && tracking === 'full' ? `, about ${fmtNum(room.kcal)}\u00a0kcal` : ''}</span>
+                <span className="flex-1 py-1 leading-snug">
+                  There’s room for a snack{room && tracking === 'full' ? `, about ${fmtNum(room.kcal)}\u00a0kcal` : ''}
+                  {top && <span className="block font-medium text-soft">{capital(topUpSentence(top))}</span>}
+                </span>
+                {top && <Plus size={22} strokeWidth={2.2} className="shrink-0" aria-hidden />}
               </Button>
             )}
             <div className="-mx-5 -mb-5">
@@ -269,8 +276,8 @@ export function TodayScreen({ nav }: { nav: Nav }) {
       <DoneToday items={done} all={!d.one} single={single} />
       {note && (
         // §9: one of my own notes, as I wrote it. Below the list, and no comment from the app.
-        <Section label="Your note" right={noteTitle(note, today)}>
-          <NoteBody n={note} />
+        <Section label="Your note" right={note.story ? note.when : noteTitle(note, today)}>
+          <NoteBody n={note} line />
           <Button kind="quiet" className="w-full" onClick={() => void closeNoteCard()}>
             Close
           </Button>

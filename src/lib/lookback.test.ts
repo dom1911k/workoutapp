@@ -2,11 +2,11 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { presetGym } from '../engine/gym';
 import { SUMMARY_ASK, wordCount } from '../engine/lookback';
-import { SUMMARY } from '../engine/tuning';
+import { DEFAULT_ANCHORS, SUMMARY } from '../engine/tuning';
 import { exportAll, importAll } from './backup';
 import { addDays } from './day';
 import { db, getMeta, setMeta } from './db';
-import { allNotes, closeNoteCard, deleteNote, measureDue, measures, noteCardNow, noteMoment, saveBodyPhoto, saveNote, saveWaist, summaryNow } from './lookback';
+import { allNotes, closeNoteCard, deleteNote, measureDue, measures, noteCardNow, noteMoment, saveBodyPhoto, saveNote, saveStory, saveWaist, storyPage, summaryNow } from './lookback';
 import { changePhase, ensurePhases, startPause } from './phases';
 import { tidyPhotos } from './photos';
 import { defaultSettings, saveGym, saveSettings } from './training';
@@ -160,5 +160,52 @@ describe('§11 the summary for Claude', () => {
   it('this week on a pause that goes on past today counts only the days so far', async () => {
     await startPause('vacation', { until: '2027-02-28', level: 'meals' }, '2027-02-16');
     expect(await summaryNow('2027-02-18')).toContain('Week of 15 Feb (so far, 4 days): 0 sessions, 3 days paused, 0 of 1 days complete');
+  });
+});
+
+describe('§2 how a phase went', () => {
+  const cut = async () => ((await db.phases.toArray()) as unknown as { id: string; type: string; start?: string }[]).find((p) => p.type === 'cut' && p.start)!.id;
+  const eat = (day: string, kcal?: number) =>
+    db.foodLog.bulkPut(['breakfast', 'lunch', 'dinner'].map((meal, k) => ({ id: `${day}${meal}`, day, meal, at: Date.parse(`${day}T12:00`) + k, kind: 'food', kcal, protein: 50 })) as never[]);
+  beforeEach(async () => {
+    await setMeta('anchors', DEFAULT_ANCHORS);
+    for (let k = 0; k < 28; k++) {
+      const day = addDays('2027-01-25', k);
+      await db.weighIns.put({ id: day, day, at: k, kg: 86 - k * 0.05 } as never);
+      // The fourth day of each week without calories: not a complete day.
+      await eat(day, k % 7 === 3 ? undefined : 700);
+      if (k % 2 === 0) await done(day);
+    }
+    await db.reviews.bulkPut([{ id: 'r1', week: '2027-01-25', day: '2027-01-31', at: 1, helped: 'Lunch prepped on Sunday' }, { id: 'r2', week: '2027-01-04', day: '2027-01-10', at: 0, helped: 'An early night' }] as never[]);
+    await changePhase({ type: 'maintain', weeks: 4 }, '2027-02-22');
+  });
+
+  it('shows the numbers and my review sentences, and saves one entry however often I tap', async () => {
+    const id = await cut();
+    const p = (await storyPage(id, '2027-02-23'))!;
+    expect(p).toMatchObject({ running: false, story: { type: 'cut', start: '2027-01-25', last: '2027-02-21', weeks: 4, perWeek: 3.5, kcal: 2100, protein: 150, days: 24 }, sentences: [{ text: 'Lunch prepped on Sunday' }] });
+    expect(p.story.kg![0]).toBeGreaterThan(p.story.kg![1]);
+    await saveStory(id, p.story, 'Fixed lunches');
+    const undo = await saveStory(id, p.story, ' Fixed lunches, early dinners ');
+    const notes = await allNotes();
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ from: 'phase', text: 'Fixed lunches, early dinners', when: '25 Jan to 21 Feb 2027', story: { kcal: 2100 } });
+    // A copy: what I change later in the diary doesn't change it.
+    await db.foodLog.clear();
+    expect((await storyPage(id, '2027-02-23'))!.saved!.story!.kcal).toBe(2100);
+    await undo();
+    expect((await allNotes())[0].text).toBe('Fixed lunches');
+  });
+
+  it('at the right moment only with a sentence of mine', async () => {
+    const id = await cut();
+    const { story } = (await storyPage(id, '2027-02-23'))!;
+    await db.sessions.clear();
+    await saveStory(id, story, '');
+    await noteMoment('2027-03-08');
+    expect(await noteCardNow('2027-03-08')).toBeUndefined();
+    await saveStory(id, story, 'Fixed lunches');
+    await noteMoment('2027-03-15');
+    expect(await noteCardNow('2027-03-15')).toMatchObject({ text: 'Fixed lunches', story: { type: 'cut' } });
   });
 });

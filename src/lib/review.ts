@@ -128,6 +128,16 @@ function dayOf(d: Data, day: string) {
   };
 }
 
+/** Every day from the 1st to the last with food on it. `complete`: every main meal, and every entry with calories. */
+export function foodDays(d: Data, from: string, to: string) {
+  const out = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    const o = dayOf(d, day);
+    if (o.entries.length) out.push({ day, complete: o.complete && o.entries.every((e) => e.kind !== 'food' || e.kcal !== undefined), kcal: o.kcal, protein: o.protein });
+  }
+  return out;
+}
+
 export function weekOf(d: Data, first: string, today: string): ReviewWeek {
   const days = Array.from({ length: 7 }, (_, k) => addDays(first, k)).filter((x) => x <= today);
   const all = days.map((x) => ({ day: x, ...dayOf(d, x) }));

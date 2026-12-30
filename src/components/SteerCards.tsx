@@ -138,6 +138,9 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
           Ask me later
         </Button>
       </div>
+      <Button kind="quiet" className="w-full" onClick={() => nav.open('story', { id: n.phase.id })}>
+        How it went
+      </Button>
     </div>
   );
 }

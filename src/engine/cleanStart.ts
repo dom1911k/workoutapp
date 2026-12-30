@@ -34,8 +34,8 @@ const GOES: Record<string, (r: Row) => boolean> = {
   changes: all,
   pauses: all,
   phases: all,
-  // My sentences from the weekly review. My own notes, and phases I saved, stay.
-  notesThatWorked: (r) => r.from === 'review',
+  // My sentences from the weekly review, and saved phases: their numbers come from what goes. My own notes stay.
+  notesThatWorked: (r) => r.from === 'review' || r.from === 'phase',
   // The goals a phase brought by itself, unless I changed them.
   goals: (r) => !!r.preset && !r.edited,
 };

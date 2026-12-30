@@ -7,6 +7,7 @@ import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Button, Screen, Section, Skeleton } from '../components/ui';
 import { wayBack, wayBackLine } from '../engine/lookback';
+import { storyLine, storyTitle } from '../engine/phaseStory';
 import { bests, type Best } from '../engine/records';
 import { MEASURE } from '../engine/tuning';
 import { laptop } from '../lib/mode';
@@ -29,6 +30,7 @@ import {
 import { fmtKg, fmtWeight } from '../lib/num';
 import { getPhoto, photoUrl, takePhoto } from '../lib/photos';
 import { allExercises, historyFor, pastRecords } from '../lib/training';
+import { StoryNumbers } from './StoryScreen';
 
 /**
  * §9 My best times: what I've already achieved, like opening an old training log. And §7 the
@@ -151,11 +153,12 @@ function BestRow({ label, best, when }: { label: string; best: Best; when: strin
 
 // ---- Notes ----
 
-/** A note as I wrote it. No comment from the app (§9). */
-export function NoteBody({ n }: { n: WorkedNote }) {
+/** A note as I wrote it. No comment from the app (§9). `line`: a saved phase shows one line of numbers, not all of them. */
+export function NoteBody({ n, line }: { n: WorkedNote; line?: boolean }) {
   return (
     <div className="space-y-2">
       {n.text && <p className="text-[17px] leading-snug">{n.text}</p>}
+      {n.story && (line ? <p className="text-[15px] leading-snug text-soft">{storyLine(n.story)}</p> : <StoryNumbers s={n.story} />)}
       {NOTE_FIELDS.filter(([k]) => n[k]?.trim()).map(([k, q]) => (
         <div key={k}>
           <div className="text-[15px] font-semibold text-soft">{q}</div>
@@ -168,7 +171,7 @@ export function NoteBody({ n }: { n: WorkedNote }) {
 }
 
 /** Its heading: roughly when, or where it came from. */
-export const noteTitle = (n: WorkedNote, today = dayKey()) => (n.from === 'review' ? `Weekly review, ${dayShort(n.day, today)}` : n.when?.trim() || `Written ${dayShort(n.day, today)}`);
+export const noteTitle = (n: WorkedNote, today = dayKey()) => (n.from === 'review' ? `Weekly review, ${dayShort(n.day, today)}` : n.story ? `${storyTitle(n.story)}, ${n.when}` : n.when?.trim() || `Written ${dayShort(n.day, today)}`);
 
 function NoteView({ n, onEdit }: { n: WorkedNote; onEdit: () => void }) {
   return (
@@ -191,7 +194,7 @@ function NoteSheet({ note, onClose }: { note: Partial<WorkedNote>; onClose: () =
   // undefined: keep the photo as it is; null: take it off; a photo: the new one.
   const [photo, setPhoto] = useState<NewPhoto | null | undefined>(undefined);
   const shownPhoto = photo === undefined ? n.photoId : undefined;
-  const ok = hasWords(n) || !!photo || (photo === undefined && !!n.photoId);
+  const ok = hasWords(n) || !!n.story || !!photo || (photo === undefined && !!n.photoId);
   const pick = async (from: 'camera' | 'gallery') => {
     try {
       const p = await takePhoto(from);
@@ -202,12 +205,13 @@ function NoteSheet({ note, onClose }: { note: Partial<WorkedNote>; onClose: () =
   };
   return (
     <Sheet title={note.id ? 'Your note' : 'A time it went well'} onClose={onClose}>
-      {n.from === 'review' ? (
-        <TextField label="What helped" multiline value={n.text ?? ''} onChange={(text) => setN({ ...n, text })} />
+      {n.from ? (
+        <TextField label={n.from === 'review' ? 'What helped' : 'What made it work, or what got in the way?'} multiline value={n.text ?? ''} onChange={(text) => setN({ ...n, text })} />
       ) : (
         <TextField label="When, roughly" placeholder="Spring 2022" value={n.when ?? ''} onChange={(when) => setN({ ...n, when })} />
       )}
-      {NOTE_FIELDS.map(([k, q]) => (
+      {/* A saved phase has its numbers and one sentence. */}
+      {(n.story ? [] : NOTE_FIELDS).map(([k, q]) => (
         <TextField key={k} label={q} multiline value={n[k] ?? ''} onChange={(v) => setN({ ...n, [k]: v })} />
       ))}
       {!laptop && (

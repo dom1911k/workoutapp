@@ -233,6 +233,16 @@ try {
         await shots(page, 'today-done-low', scheme, 1);
         await tap(page, /later/i);
         await shots(page, 'today-done-low-open', scheme, 1);
+        // The same evening with a food I eat anyway: it's named in the sentence on Eat and on the snack button.
+        await page.evaluate(() => window.rackDemo.skyr('2026-12-13', '2026-12-15'));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await shots(page, 'today-top-up', scheme, 1);
+        await tap(page, /^Eat$/);
+        await shots(page, 'eat-top-up', scheme, 1);
+        await page.getByRole('button', { name: /^Log 200 g skyr/ }).click();
+        await page.getByText('200 g skyr logged.').waitFor();
+        await shots(page, 'eat-top-up-logged', scheme, 1);
         await ctx.close();
       }
 
@@ -791,6 +801,37 @@ try {
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${out}/app-look-data-${scheme}.png` });
       if (!order.includes('look-data')) order.push('look-data');
+      // §2 "How it went": the Re-entry with little logged, then the Cut, saved with a sentence.
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Progress$/);
+      await tap(page, /^Phases$/);
+      await page.getByRole('button', { name: 'How it went' }).last().click();
+      await shots(page, 'story-reentry', scheme, 2);
+      await page.evaluate(() => window.rackDemo.maintain());
+      await page.clock.setFixedTime(at('2026-12-22', '09:10'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, /^Progress$/);
+      await tap(page, /^Phases$/);
+      await shots(page, 'story-timeline', scheme, 3);
+      await tap(page, /^How it went$/);
+      await page.locator('main textarea').fill('Lunch prepped on Sunday, and training right after work.');
+      await shots(page, 'story', scheme, 3);
+      await tap(page, /^Save to My best times$/);
+      await tap(page, /^Saved\. Open/);
+      await page.getByText('What worked then').scrollIntoViewIfNeeded();
+      await shots(page, 'story-best', scheme, 5);
+      await page.evaluate(async () => {
+        const { db, setMeta } = await import('/src/lib/db.ts');
+        const n = (await db.notesThatWorked.toArray()).find((x) => x.from === 'phase');
+        await setMeta('noteCard', { id: n.id, day: '2026-12-22' });
+      });
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await shots(page, 'story-today', scheme, 3);
+      await tap(page, /^Settings$/);
+      await tap(page, /^Backup$/);
       // §11.2 the clean start: what goes and what stays, then the first Today after it.
       await tap(page, /^Clean start…$/);
       await shots(page, 'clean-ask', scheme, 1);

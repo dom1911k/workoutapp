@@ -108,6 +108,13 @@ export async function food(day: string, o: { breakfast?: boolean; lunch?: 'wrap'
   if (o.dinner) await addEntry({ day, meal: 'dinner', at: at(19), kind: 'food', name: 'Rice-cooker salmon rice', kcal: 890, protein: 44, source: 'saved' });
 }
 
+/** 200 g of skyr on these days, as a snack. */
+export async function skyr(...days: string[]) {
+  const food = (await blsByCode('M710100'))!;
+  for (const day of days) await addEntry({ day, meal: 'snack', at: new Date(`${day}T16:20`).getTime(), kind: 'food', ...itemFor(food, 200), source: 'food' });
+  await saveFood({ ...food, lastG: 200, uses: days.length, lastUsed: new Date(`${days.at(-1)}T16:20`).getTime() });
+}
+
 export const weigh = (day: string, kg: number) => saveWeighIn(day, kg);
 /** One meal, logged now (scripts/four-weeks.mjs). */
 export const meal = (day: string, id: string, name: string, kcal: number, protein: number) => addEntry({ day, meal: id, at: Date.now(), kind: 'food', name, kcal, protein, source: 'saved' });
@@ -163,11 +170,13 @@ export async function plan(day: string, meal: string, name: string) {
 
 // ---- Stage 3: phases and pauses ----
 
+/** The running phase ends today and Maintain begins. */
+export const maintain = () => changePhase({ type: 'maintain', weeks: 4 }, dayKey());
 /** Start the planned Cut on this day (the Re-entry ends there). */
 export async function cut(day: string) {
   const next = planOf(await allPhases()).find((p) => p.type === 'cut');
   await setMeta('proposalSeen', true);
-  return changePhase({ type: 'cut', plannedId: next?.id }, day);
+  return changePhase({ type: 'cut', plannedId: next?.id, why: 'Feel lighter on long hikes.' }, day);
 }
 
 export const vacation = (from: string, until: string, level: 'meals' | 'camera' = 'meals') => startPause('vacation', { until, level }, from);
@@ -262,8 +271,9 @@ export async function lookBack() {
     await saveBodyPhoto('front', day, { data: figure(w, false), width: 450, height: 600 });
     await saveBodyPhoto('side', day, { data: figure(w, true), width: 450, height: 600 });
   }
-  const review = (week: string, day: string, text: string, reason: string, answer: string, choice?: string) =>
-    db.reviews.put({ id: newId(), week, day, at: Date.parse(`${day}T19:00:00Z`), cards: {}, numbers: { weeks: [] }, suggestion: { rule: 0, kind: 'none', text, reason }, answer, choice } as never);
+  const review = (week: string, day: string, text: string, reason: string, answer: string, choice?: string, helped?: string) =>
+    db.reviews.put({ id: newId(), week, day, at: Date.parse(`${day}T19:00:00Z`), cards: {}, numbers: { weeks: [] }, suggestion: { rule: 0, kind: 'none', text, reason }, answer, choice, helped } as never);
+  await review('2026-11-09', '2026-11-15', 'Keep going, nothing to change.', 'Regular meals, trend inside the band, lifts rising.', 'seen', undefined, 'Cooking rice and salmon for three days on Sunday.');
   await review('2026-11-23', '2026-11-29', 'Keep going, nothing to change.', 'On vacation most of the week: nothing to judge.', 'seen');
   await review('2026-11-30', '2026-12-06', 'Keep going, nothing to change.', 'Regular meals, trend inside the band, lifts rising.', 'seen');
   await review('2026-12-07', '2026-12-13', '100 kcal less a day from tomorrow.', 'The trend has been flat for 3 weeks while food was logged well.', 'adjusted', '-50');
