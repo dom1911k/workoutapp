@@ -244,6 +244,25 @@ export function Stepper({ value, unit, below, onStep, onType, label, typeDecimal
   );
 }
 
+/** A small count in a field: "Servings I ate, 1 of 2" with − and +. */
+export function CountField({ label, value, text, min, max, step = 1, onChange }: { label: string; value: number; text: string; min: number; max: number; step?: number; onChange: (n: number) => void }) {
+  const button = (Icon: typeof Minus, word: string, to: number) => (
+    <button aria-label={`${word}: ${label}`} disabled={to < min || to > max} onClick={() => onChange(to)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-bg active:brightness-90 disabled:opacity-35">
+      <Icon size={22} strokeWidth={2.2} />
+    </button>
+  );
+  return (
+    <div className="field flex min-h-15 items-center gap-2 pr-1.5 pl-[18px]">
+      <span className="min-w-0 flex-1 text-[15px] leading-tight font-semibold text-soft">{label}</span>
+      {button(Minus, 'Less', value - step)}
+      <span role="status" className="min-w-16 text-center text-[20px] font-bold whitespace-nowrap">
+        {text}
+      </span>
+      {button(Plus, 'More', value + step)}
+    </div>
+  );
+}
+
 /**
  * The workout's number: a panel with a very large number and − and + under it, 64 dp. Two of them
  * stand next to each other. A long value (a band's name, 112.5) gets a smaller size, never cut off.

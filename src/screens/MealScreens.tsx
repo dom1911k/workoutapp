@@ -13,13 +13,13 @@ import { NumberField, Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Button, Empty, RowButton, Screen, Section, Skeleton } from '../components/ui';
-import { loggedMeals, mealAt, mealNumbers, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
-import { portionOf, regram, scaleItems, type Per100 } from '../engine/foods';
+import { mealNow, mealNumbers, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
+import { portionOf, regram, scaleItems, shortName, type Per100 } from '../engine/foods';
 import { TEMPLATES } from '../engine/templates';
 import { blsByCode } from '../lib/catalog';
-import { dayKey } from '../lib/day';
+import { addDays, dayKey } from '../lib/day';
 import { db, newId, setMeta } from '../lib/db';
-import { anchors as getAnchors, entriesOn, logSaved, saveMeal, saveUsual, savedMeals, undoLog, usualMeals } from '../lib/food';
+import { anchors as getAnchors, asUsual, entriesOn, logSaved, saveMeal, saveUsual, savedMeals, undoLog, usualMeals } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { fmtNum } from '../lib/num';
 
@@ -88,6 +88,8 @@ interface Draft {
   items: MealItem[];
   /** A pot I cook for two or three and eat a share of. */
   pot?: SavedMeal['pot'];
+  /** Filled in from the diary, for the line above it. */
+  from?: string;
 }
 
 const draftKey = (id: string, usual?: string, template?: string) => `rack.mealDraft:${id}:${usual ?? ''}:${template ?? ''}`;
@@ -120,6 +122,14 @@ async function fromTemplate(i: number): Promise<Draft> {
   return { name: t.name, items, pot: { servings: 2 } };
 }
 
+async function lastBreakfast(): Promise<Draft | null> {
+  for (const day of [dayKey(), addDays(dayKey(), -1)]) {
+    const had = await asUsual((await entriesOn(day)).filter((e) => e.meal === 'breakfast'));
+    if (had) return { ...had, from: day === dayKey() ? 'today’s breakfast' : 'yesterday’s breakfast' };
+  }
+  return null;
+}
+
 const itemLine = (i: MealItem) => (i.kcal === undefined && i.protein === undefined ? (i.per100 ? 'type the grams' : 'no numbers') : numbers(i));
 
 /**
@@ -134,7 +144,8 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
     return ((usual ? await db.usualMeals.get(id) : await db.meals.get(id)) as unknown as UsualMeal | SavedMeal | undefined) ?? null;
   }, [id]);
   const anchorsList = useLiveQuery(getAnchors, []);
-  const fresh = useLiveQuery(async () => (template !== undefined ? fromTemplate(Number(template)) : null), [template]);
+  // §6.1 my usual breakfast starts with today's, or yesterday's.
+  const fresh = useLiveQuery(async () => (template !== undefined ? fromTemplate(Number(template)) : usual === 'breakfast' && id === 'new' ? await lastBreakfast() : null), [template]);
   const [draft, setDraft] = useDraft(draftKey(id, usual, template));
   const [restored] = useState(() => !!readDraft(draftKey(id, usual, template)));
   const [flow, setFlow] = useState<null | { start: 'search' | 'scan'; swap?: number }>(null);
@@ -163,7 +174,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
     if (usual) {
       const u: UsualMeal = { id: stored?.id ?? newId(), anchor, weekend: weekendFlag === 'weekend', name: cur.name.trim() || 'Usual', items: clean };
       await saveUsual(u);
-      await setMeta('usualAsked', true);
+      if (anchor === 'breakfast') await setMeta('usualAsked', true);
       return undefined;
     }
     const m: SavedMeal = { id: saved?.id ?? newId(), name: cur.name.trim() || 'My meal', items: clean, uses: saved?.uses ?? {}, lastUsed: saved?.lastUsed, ...(cur.pot ? { pot: cur.pot } : {}), ...(unfinished ? { template: true } : {}) };
@@ -196,6 +207,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
         </div>
       )}
       <Section>
+        {!stored && cur.from && <p className="text-[15px] leading-snug text-soft">Filled in from {cur.from}. Change what’s usually different.</p>}
         <TextField label="Name" placeholder={usual ? 'Oats with berries' : 'Salmon rice'} value={cur.name} onChange={(name) => change({ name })} />
       </Section>
       <Section label="What’s in it" right={cur.items.length ? `${cur.items.length} ${cur.items.length === 1 ? 'item' : 'items'}` : undefined}>
@@ -204,7 +216,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
           {cur.items.map((it, k) => (
             <button key={k} onClick={() => setEditing(k)} className="block min-h-14 w-full border-t border-line py-2.5 text-left first:border-t-0 active:opacity-60">
               <span className="block text-[16px] leading-snug font-bold">
-                {it.name || 'Item'}
+                {shortName(it, 'Item')}
                 <PrepTag prep={it.prep} />
               </span>
               <SmallName item={it} />
@@ -264,7 +276,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
                 <NumberField stack className="flex-1" label="Finished pot" unit="g, if weighed" decimal={false} value={cur.pot.potG} onChange={(potG) => change({ pot: { ...cur.pot, potG } })} />
               </div>
               <p className="text-[15px] leading-snug text-soft">
-                The items are the whole pot. Each time, you log your portion: a share, servings, or the grams on your plate. {cur.pot.servings && total.kcal !== undefined ? `One serving is ${numbers(portionOf(total, 1 / cur.pot.servings))}.` : ''}
+                The items are the whole pot. Each time, you log your portion: the servings you ate, a share, or the grams on your plate. {cur.pot.servings && total.kcal !== undefined ? `One serving is ${numbers(portionOf(total, 1 / cur.pot.servings))}.` : ''}
               </p>
             </>
           )}
@@ -382,7 +394,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
           m={potLog}
           onClose={() => nav.back()}
           onLog={async ({ share, keep }) => {
-            const meal = mealAt(anchorsList, loggedMeals(await entriesOn(dayKey())));
+            const meal = mealNow(anchorsList, await entriesOn(dayKey()), Date.now());
             const e = await logSaved(potLog, meal, dayKey(), { share, keep });
             lightTap();
             toast(`${e.name} logged.`, { undo: () => undoLog(e) });
@@ -406,7 +418,7 @@ function readDraft(key: string): Draft | null {
 function ItemSheet({ item, onChange, onRemove, onSwap, onClose }: { item: MealItem; onChange: (i: MealItem) => void; onRemove: () => void; onSwap: () => void; onClose: () => void }) {
   const fromFood = !!item.per100;
   return (
-    <Sheet title={item.name || 'Item'} onClose={onClose}>
+    <Sheet title={shortName(item, 'Item')} onClose={onClose}>
       {fromFood ? (
         <>
           <div className="text-[15px] leading-snug text-soft">

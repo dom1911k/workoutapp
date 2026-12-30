@@ -1168,6 +1168,104 @@ try {
     }),
   );
 
+  // ---- Stage 10 B: a meal of several foods, my usual one from it, and a pot with servings ----
+  await Promise.all(
+    (ONLY && ONLY !== '11' ? [] : SCHEMES).map(async (scheme) => {
+      const fresh = async (day, time, pot) => {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForFunction(() => window.rackDemo);
+        await page.evaluate(async ([d, p]) => (await window.rackDemo.setup(d), await window.rackDemo.weigh(d, 85), await window.rackDemo.noMeals(p), await window.rackDemo.eatSetup(d, d)), [day, pot]);
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        return page;
+      };
+      const bySearch = async (page, word, grams) => {
+        await page.getByLabel('Search foods').fill(word);
+        await page.waitForTimeout(400);
+        await page.locator('[role=dialog] .surface button').filter({ hasText: 'per 100 g' }).first().click();
+        await page.waitForTimeout(300);
+        await page.getByLabel('Amount').fill(String(grams));
+        await page.locator('[role=dialog]').getByRole('button', { name: /^Log/ }).click();
+        await page.waitForTimeout(400);
+      };
+      const several = async () => {
+        const page = await fresh('2027-01-12', '07:42');
+        await tap(page, 'Add breakfast');
+        await inSheet(page, 'Search food');
+        await bySearch(page, 'haferflocken', 60);
+        await shots(page, 'meal-one', scheme, 1);
+        // With the phone's keyboard open.
+        await page.setViewportSize({ width: 412, height: 560 });
+        await shots(page, 'meal-keyboard', scheme, 1);
+        await page.setViewportSize(CTX.viewport);
+        await page.getByLabel('Search foods').fill('skyr');
+        await page.waitForTimeout(400);
+        await shots(page, 'meal-typing', scheme, 1);
+        await bySearch(page, 'skyr', 200);
+        await shots(page, 'meal-offer', scheme, 1);
+        await inSheet(page, 'Done');
+        await tap(page, /^Eat$/);
+        await shots(page, 'meal-diary', scheme, 2);
+        await tap(page, 'Set it up');
+        await shots(page, 'meal-builder', scheme, 1);
+        await page.evaluate(() => localStorage.removeItem('rack.mealDraft:new:breakfast:'));
+        await page.clock.setFixedTime(at('2027-01-12', '08:10'));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await page.locator('button[aria-expanded]').filter({ hasText: /breakfast/ }).click();
+        await shots(page, 'meal-today', scheme, 1);
+        await tap(page, /^(Oat flakes|Skyr)/);
+        await shots(page, 'meal-sheet', scheme, 1);
+        await inSheet(page, 'Add to it');
+        await inSheet(page, 'Search food');
+        await bySearch(page, 'banane', 120);
+        await inSheet(page, 'Make this your usual breakfast');
+        await shots(page, 'meal-made', scheme, 1);
+        // Lunch: a scanned pack closes the sheet, and "Add more" opens the search for the same meal.
+        await page.clock.setFixedTime(at('2027-01-12', '12:40'));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await tap(page, 'Scan a pack');
+        await page.waitForTimeout(500);
+        await inSheet(page, /^(Whole pack|Last time)/);
+        await shots(page, 'meal-scan', scheme, 1);
+        await tap(page, 'Add more');
+        await shots(page, 'meal-more', scheme, 1);
+        // Ten minutes later + still means lunch.
+        await page.clock.setFixedTime(at('2027-01-12', '12:50'));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await addFood(page);
+        await shots(page, 'meal-plus', scheme, 1);
+        await page.context().close();
+      };
+      const pot = async () => {
+        const page = await fresh('2027-01-12', '19:10', { name: 'Spaghetti bolognese', servings: 2 });
+        await page.evaluate(async (d) => (await window.rackDemo.meal(d, 'breakfast', 'Oats with skyr', 540, 30), await window.rackDemo.food(d, { breakfast: false, lunch: 'wrap' })), '2027-01-12');
+        await tap(page, /^Eat$/);
+        await page.getByRole('button', { name: /^Add dinner$/ }).first().click();
+        await page.waitForTimeout(400);
+        await shots(page, 'pot-list', scheme, 1);
+        await inSheet(page, /^Log Spaghetti/);
+        await shots(page, 'pot-new', scheme, 1);
+        await page.getByRole('button', { name: 'Less: Servings I ate' }).click();
+        await page.waitForTimeout(200);
+        await shots(page, 'pot-half', scheme, 1);
+        await page.getByRole('button', { name: 'More: Servings I ate' }).click();
+        await inSheet(page, 'All the rest', 'radio');
+        await inSheet(page, /^Log 1 of 2/);
+        await shots(page, 'pot-logged', scheme, 1);
+        await page.context().close();
+      };
+      await Promise.all([several(), pot()]);
+    }),
+  );
+
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 
@@ -1255,6 +1353,28 @@ async function countTaps() {
   await press('Scan a pack');
   await press(/^Last time/);
   await done('Scanned pack I’ve had before', '3 + scan', async () => (await counts()).food > before.food, 'the scan itself isn’t counted');
+
+  // The same meal goes on by search: + still means lunch, and after the first food the search is ready again.
+  await open('12:50');
+  before = await counts();
+  const bySearch = async (word, grams) => {
+    await page.getByLabel('Search foods').fill(word);
+    await page.waitForTimeout(500);
+    await page.locator('[role=dialog] .surface button').filter({ hasText: 'per 100 g' }).first().click();
+    steps.push(word);
+    await page.waitForTimeout(300);
+    await page.getByLabel('Amount').fill(String(grams));
+    await press(/^Log/);
+  };
+  await press('Add something');
+  steps[steps.length - 1] = '+';
+  await press('Food');
+  await press('Search food');
+  await bySearch('Banane', 120);
+  await done('A food by search', '–', async () => (await counts()).food === before.food + 1, 'plus typing the word and the grams');
+  await bySearch('Skyr', 200);
+  await press('Done');
+  await done('A second food by search', 3, async () => (await counts()).food === before.food + 2 && !(await page.locator('[role=dialog]').count()), 'plus typing; with Done');
 
   // Before training: start today's workout, then one set as planned.
   await open('17:35');
@@ -1358,7 +1478,8 @@ async function countTaps() {
   await page.evaluate((d) => window.rackDemo.clearMeal(d, 'dinner'), day);
   await open('19:40');
   before = await counts();
-  await press(/^Ate the rest$/);
+  // After a long gap the card says so, and the rest is its first offer.
+  await press(/^Ate (.*, )?the rest$/);
   await done('The rest of yesterday’s pot', '–', async () => (await counts()).food > before.food);
   await open('21:10');
   await press('Eat');

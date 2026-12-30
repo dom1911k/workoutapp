@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mealNumbers } from './food';
-import { addedOnScale, amountChoices, forAmount, itemFor, offProduct, offSearch, portionOf, portionShare, regram, scaleItems } from './foods';
+import { addedOnScale, amountChoices, forAmount, itemFor, offProduct, firstShare, inWords, offSearch, portionOf, portionShare, regram, scaleItems, servingsIn, shareWords, shortFood, shortName } from './foods';
 
 const rice = { id: 'bls:C352000', name: 'Reis poliert, roh', per100: { kcal: 347, protein: 6.8, carbs: 77.8, fat: 0.6 } };
 
@@ -45,8 +45,38 @@ describe('amounts (§6.2, §6.3)', () => {
 });
 
 describe('portions of a pot (§6.3)', () => {
+  it('titles in the diary are short; my own name for it, a pack and the AI helper’s name stay (§6.2)', () => {
+    const skyr = { name: 'Skyr Icelandic style strained yogurt < 10 % fat in dry matter', de: 'Skyr, Frischkäse < 10 % Fett i. Tr.', foodId: 'bls:M713100' };
+    expect(shortName(skyr)).toBe('Skyr');
+    expect(inWords(skyr)).toBe('skyr');
+    expect(shortName({ name: 'Banana raw', de: 'Banane roh', foodId: 'bls:F503100' })).toBe('Banana');
+    // Logged before the English names came.
+    expect(shortName({ name: 'Reis poliert, roh', foodId: 'bls:C352000' })).toBe('Reis poliert');
+    expect(shortName({ ...skyr, name: 'Skyr, the one from the corner shop', named: true })).toBe('Skyr, the one from the corner shop');
+    expect(shortName({ name: 'Wrap, chicken (spicy)', foodId: 'off:123' })).toBe('Wrap, chicken (spicy)');
+    expect(shortName({ ...skyr, name: 'Yoghurt, plain', from: 'Skyr Icelandic style' })).toBe('Yoghurt, plain');
+    expect([shortName({}), inWords({}), shortName({}, 'Meal')]).toEqual(['Food', 'food', 'Meal']);
+    expect(shortFood({ source: 'bls', name: skyr.de, en: skyr.name })).toBe('Skyr');
+  });
+
+  it('says a share in servings when it comes out in halves (30 December 2026)', () => {
+    expect(shareWords(0.5, 2)).toBe('1 of 2');
+    expect(shareWords(0.5 / 3, 3)).toBe('½ of 3');
+    expect(shareWords(0.5, 3)).toBe('1½ of 3');
+    // A share saved before, and a pot without servings.
+    expect(shareWords(0.4, 3)).toBe('40\u00a0%');
+    expect(shareWords(0.5)).toBe('50\u00a0%');
+    expect(servingsIn(1 / 3, 3)).toBe(1);
+    // Until I've logged it once it's one serving, never the whole pot; a share I saved stays.
+    expect(firstShare({ servings: 2 })).toBe(0.5);
+    expect(firstShare({ servings: 2, usualShare: 1 })).toBe(1);
+    expect(firstShare({})).toBe(1);
+  });
+
   it('servings, pot and plate, or a share', () => {
-    expect(portionShare({ kind: 'servings', servings: 3 })).toBeCloseTo(1 / 3);
+    expect(portionShare({ kind: 'servings', ate: 1, of: 2 })).toBe(0.5);
+    expect(portionShare({ kind: 'servings', ate: 0.5, of: 3 })).toBeCloseTo(1 / 6);
+    expect(portionShare({ kind: 'servings', ate: 2.5, of: 2 })).toBeUndefined();
     expect(portionShare({ kind: 'plate', potG: 1500, plateG: 450 })).toBeCloseTo(0.3);
     expect(portionShare({ kind: 'share', share: 0.4 })).toBe(0.4);
     expect(portionShare({ kind: 'plate', potG: 0, plateG: 450 })).toBeUndefined();

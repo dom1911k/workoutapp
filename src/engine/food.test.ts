@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askAboutYesterday, BETWEEN, dayStatus, gapShare, inOrder, mealAt, mealNumbers, nextMeal, noLongGap, openMeals, openSnack, roughGuess, sortSaved, totals, usualFor, withMeal, withTimes, type Anchor, type Entry, reorder } from './food';
+import { askAboutYesterday, BETWEEN, dayStatus, gapShare, inOrder, mealAt, mealNow, mealNumbers, nextMeal, noLongGap, openMeals, openSnack, roughGuess, sortSaved, totals, usualFor, withMeal, withTimes, type Anchor, type Entry, reorder } from './food';
 import { DEFAULT_ANCHORS } from './tuning';
 
 const anchors: Anchor[] = DEFAULT_ANCHORS.map((a) => ({ ...a }));
@@ -16,6 +16,19 @@ describe('the next meal in my order (§6.1, §10.1)', () => {
   it('+ and scanning pick it too, and "Between meals" after the last one', () => {
     expect(mealAt(anchors, new Set(['breakfast']))).toBe('lunch');
     expect(mealAt(anchors, new Set(['breakfast', 'lunch', 'dinner']))).toBe(BETWEEN);
+  });
+  it('for 45 minutes after the last food they still belong to that meal (30 December 2026)', () => {
+    const min = 60_000;
+    const oats = { ...e('breakfast'), at: 1000 * min };
+    const now = (m: number, ...more: Entry[]) => mealNow(anchors, [oats, ...more], (1000 + m) * min);
+    expect(now(0)).toBe('breakfast');
+    expect(now(45)).toBe('breakfast');
+    expect(now(46)).toBe('lunch');
+    // The last food counts: also a snack between meals, but no plan and nothing I skipped.
+    expect(now(30, { ...e(BETWEEN), at: 1020 * min })).toBe(BETWEEN);
+    expect(now(30, { ...e('dinner'), at: 1020 * min, planned: true }, { ...e('lunch', 'skipped'), at: 1025 * min })).toBe('breakfast');
+    // A meal I’ve taken out of my day since.
+    expect(mealNow(anchors.slice(1), [oats], 1001 * min)).toBe('lunch');
   });
   it('a meal that doesn’t count for a full day steps aside once the next one is logged', () => {
     const late = { id: 'late', name: 'Supper', time: '22:00', share: 0.1, main: false };

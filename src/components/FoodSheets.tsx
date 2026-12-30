@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import { Camera, Check, ChevronDown, CookingPot, Copy, MessageSquareText, Pencil, Plus, ScanLine, Search, type LucideIcon } from 'lucide-react';
-import { BETWEEN, dayStatus, loggedMeals, mealAt, mealNumbers, openMeals, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
-import { forAmount, germanOf, portionOf, regram } from '../engine/foods';
+import { BETWEEN, dayStatus, loggedMeals, mealNow, mealNumbers, openMeals, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
+import { firstShare, forAmount, germanOf, portionOf, regram, servingsIn, shareWords, shortName } from '../engine/foods';
 import { PLAN_DAYS, REALLY_KCAL, REALLY_PROTEIN_G } from '../engine/tuning';
-import { addEntry, anchors as getAnchors, combineEntries, confirmPlanned, copyEntries, deleteEntry, entriesOn, getFood, logFromPot, logSaved, logUsual, mark, removeEntry, saveEdited, saveEntry, saveMeal, savedMeals, skipMeal, undoLog, usualMeals } from '../lib/food';
+import { addEntry, anchors as getAnchors, combineEntries, confirmPlanned, copyEntries, deleteEntry, entriesOn, getFood, itemsOf, logFromPot, logSaved, logUsual, mark, removeEntry, saveEdited, saveEntry, saveMeal, savedMeals, skipMeal, undoLog, usualMeals } from '../lib/food';
 import { copyLinks, openPots, potsFor, type OpenPot } from '../lib/pots';
 import { lightTap } from '../lib/haptics';
 import { addDays, atOn, dayKey } from '../lib/day';
 import { FoodFlow } from './FoodFlow';
 import { DescribeSheet, FillSheet, PhotoView, SmallName } from './AiSheets';
 import { isNative } from '../lib/native';
+import { openAdd } from '../lib/navBus';
 import { demo } from '../lib/demo';
 import { photoFirst, removePhoto, takePhoto } from '../lib/photos';
 import type { ClaudeAsk } from '../lib/claudeApp';
@@ -38,9 +39,9 @@ export type FoodDay = NonNullable<ReturnType<typeof useFoodDay>>;
 const GONE: Record<string, string> = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' };
 export const mealName = (anchors: Anchor[], id: string) => (id === BETWEEN ? 'Between meals' : (anchors.find((a) => a.id === id)?.name ?? GONE[id] ?? 'Another meal'));
 
-/** The meal + stands for on a day: the next open one today, a missing one on a past day, the dinner to plan ahead. */
+/** The meal + stands for on a day: the one I just ate at or the next open one today, a missing one on a past day, the dinner to plan ahead. */
 export function plusMeal(f: FoodDay, day: string): string {
-  if (day === dayKey()) return mealAt(f.anchors, loggedMeals(f.entries));
+  if (day === dayKey()) return mealNow(f.anchors, f.entries, Date.now());
   if (day < dayKey()) return f.missing[0]?.id ?? BETWEEN;
   const mains = f.anchors.filter((a) => a.main);
   const free = mains.filter((a) => !f.entries.some((e) => e.meal === a.id) && !usualFor(f.usuals, a.id, day));
@@ -55,6 +56,13 @@ export const hhmm = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hou
 export function numbers(n: { kcal?: number; protein?: number; estimate?: boolean }) {
   const parts = [n.kcal !== undefined ? `${fmtNum(n.kcal)} kcal` : '', n.protein !== undefined ? `${fmtNum(n.protein)} g protein` : ''].filter(Boolean);
   return parts.length ? `${n.estimate ? '~' : ''}${parts.join(', ')}` : 'no numbers';
+}
+
+/** "1 of 2 servings, 1,235 kcal". A share is only mine once I've logged it; without either it's the whole pot. */
+export function potWords(pot: NonNullable<SavedMeal['pot']>, whole: { kcal?: number; protein?: number }): string {
+  const share = firstShare(pot);
+  const words = pot.usualShare === undefined && !pot.servings ? 'the whole pot' : `${pot.usualShare === undefined ? '' : 'your '}${shareWords(share, pot.servings)} ${servingsIn(share, pot.servings) ? 'servings' : 'of the pot'}`;
+  return `${words}, ${numbers({ kcal: portionOf(whole, share).kcal })}`;
 }
 
 const checkReally = async (kcal?: number, protein?: number) =>
@@ -87,11 +95,13 @@ const planDay = (day: string) => (day === dayKey() ? 'today' : day === addDays(d
  * the next open one; a tap on the title changes it. A meal further down my day is planned (confirmed
  * with one tap after eating), unless I say it's eaten; one on a later day always is.
  */
-export function AddSheet({ day, meal: start, onClose, scan, eaten, waiting }: {
+export function AddSheet({ day, meal: start, onClose, how, planned: asPlan, eaten, waiting }: {
   day: string;
   meal: string;
   onClose: () => void;
-  scan?: boolean;
+  /** Straight to the search ("Add more") or the camera; closing that closes it all. */
+  how?: 'search' | 'scan';
+  planned?: boolean;
   /** Opened from the big card: I'm eating it now, wherever it is in my order. */
   eaten?: boolean;
   /** Part B: opened again after Android closed Rack while a request was in the Claude app. */
@@ -101,10 +111,10 @@ export function AddSheet({ day, meal: start, onClose, scan, eaten, waiting }: {
   const [meal, setMeal] = useState(start);
   const [choose, setChoose] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [flow, setFlow] = useState<'search' | 'scan' | 'describe' | 'label' | null>(waiting ? (waiting.kind === 'describe' ? 'describe' : 'label') : scan ? 'scan' : null);
+  const [flow, setFlow] = useState<'search' | 'scan' | 'describe' | 'label' | null>(waiting ? (waiting.kind === 'describe' ? 'describe' : 'label') : (how ?? null));
   const [fillId, setFillId] = useState<string | null>(null);
   const [potFor, setPotFor] = useState<{ m?: SavedMeal; open: OpenPot[] } | null>(null);
-  const [planned, setPlanned] = useState<boolean | null>(waiting?.planned ?? null);
+  const [planned, setPlanned] = useState<boolean | null>(waiting?.planned ?? asPlan ?? null);
   const [n, setN] = useState<{ name: string; kcal?: number; protein?: number }>({ name: '' });
   const same = useLiveQuery(async () => {
     const out: { label: string; entries: Entry[] }[] = [];
@@ -179,7 +189,7 @@ export function AddSheet({ day, meal: start, onClose, scan, eaten, waiting }: {
         start={flow === 'label' ? 'search' : flow}
         waitingLabel={flow === 'label' && waiting?.kind === 'label' ? { code: waiting.code, start: waiting.start } : undefined}
         target={{ kind: 'log', day, meal, mealName: name, planned: plan }}
-        onClose={() => setFlow(null)}
+        onClose={() => (how ? onClose() : setFlow(null))}
         onFinished={onClose}
         onMeal={(m) => (setFlow(null), void logMeal(m))}
       />
@@ -233,7 +243,7 @@ export function AddSheet({ day, meal: start, onClose, scan, eaten, waiting }: {
         </div>
       }
     >
-      {!today && <p className="-mt-2 text-[16px] font-semibold text-soft">{LONG.format(new Date(`${day}T12:00`))}</p>}
+      {!today && <p className="text-[16px] font-semibold text-soft">{LONG.format(new Date(`${day}T12:00`))}</p>}
       {choose && (
         <div className="no-bar -mx-5 overflow-x-auto px-5">
           <Seg fit options={[...f.anchors.map((a) => ({ value: a.id, label: a.name })), { value: BETWEEN, label: 'Between' }]} value={meal} onChange={setMeal} />
@@ -278,7 +288,7 @@ export function AddSheet({ day, meal: start, onClose, scan, eaten, waiting }: {
             <ItemRow
               key={m.id}
               title={m.name}
-              detail={m.pot ? `your ${Math.round((m.pot.usualShare ?? 1) * 100)} % of the pot, ${numbers({ kcal: portionOf(mealNumbers(m.items), m.pot.usualShare ?? 1).kcal })}` : numbers(mealNumbers(m.items))}
+              detail={m.pot ? potWords(m.pot, mealNumbers(m.items)) : numbers(mealNumbers(m.items))}
               label={`${plan ? 'Plan' : 'Log'} ${m.name}`}
               onClick={() => void logMeal(m)}
               action={{ icon: Plus }}
@@ -301,7 +311,7 @@ export function AddSheet({ day, meal: start, onClose, scan, eaten, waiting }: {
             <span className="min-w-0 flex-1">
               <span className="block text-[16px] leading-snug font-bold">{o.label}</span>
               <span className="block truncate text-[15px] text-soft">
-                {o.entries.map((e) => e.name ?? 'food').join(', ')}, {numbers(totals(o.entries))}
+                {o.entries.map((e) => shortName(e, 'food')).join(', ')}, {numbers(totals(o.entries))}
               </span>
             </span>
           </button>
@@ -407,7 +417,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           onClick={async () => {
             await confirmPlanned({ ...e, planned: true });
             lightTap();
-            toast(`${e.name ?? 'Meal'} logged.`, { undo: () => void saveEdited(entry) });
+            toast(`${shortName(e, 'Meal')} logged.`, { undo: () => void saveEdited(entry) });
             onClose();
           }}
         >
@@ -416,7 +426,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
       )}
       {entry.kind === 'food' && (
         <>
-          <TextField label="What" value={e.name ?? ''} onChange={(name) => setE({ ...e, name })} />
+          <TextField label="What" value={e.name ?? ''} onChange={(name) => setE({ ...e, name, named: name !== entry.name || entry.named })} />
           {germanOf(e) && <p className="-mt-1 px-[18px] text-[15px] text-soft">{e.de}</p>}
           {e.grams !== undefined && <NumberField label="Amount" unit={food?.unit ?? 'g'} decimal={false} value={e.grams} onChange={regramTo} />}
           <div className="flex gap-2">
@@ -444,7 +454,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
             <div className="space-y-1.5 text-[15px]">
               {e.items.map((i, k) => (
                 <p key={k}>
-                  {i.grams ? `${i.name} ${fmtNum(i.grams)} g` : i.name}
+                  {i.grams ? `${shortName(i)} ${fmtNum(i.grams)} g` : shortName(i)}
                   <SmallName item={i} />
                 </p>
               ))}
@@ -514,7 +524,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           <Button
             kind="fill"
             onClick={async () => {
-              const m: SavedMeal = { id: newId(), name: e.name?.trim() || 'My meal', items: e.items ?? [{ name: e.name?.trim() || 'My meal', ...(e.de ? { de: e.de } : {}), kcal: e.kcal, protein: e.protein }], uses: { [e.meal]: 1 }, lastUsed: Date.now() };
+              const m: SavedMeal = { id: newId(), name: shortName(e, 'My meal').trim(), items: await itemsOf([{ ...e, name: e.name?.trim() || 'My meal' }]), uses: { [e.meal]: 1 }, lastUsed: Date.now() };
               await saveMeal(m);
               await saveEntry({ ...e, mealId: m.id });
               toast(`Saved as “${m.name}” in My meals.`);
@@ -560,6 +570,41 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
   );
 }
 
+/** §6.2 one meal of a day: its foods, each to change with a tap, and "Add to it". */
+export function MealSheet({ day, meal, onClose }: { day: string; meal: string; onClose: () => void }) {
+  const f = useFoodDay(day);
+  const [open, setOpen] = useState<Entry | 'add' | null>(null);
+  const foods = f && ateAt(f.entries, meal);
+  const gone = foods?.length === 0;
+  useEffect(() => {
+    if (gone) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
+  if (!f || !foods?.length) return null;
+  if (open === 'add') return <AddSheet day={day} meal={meal} eaten onClose={onClose} />;
+  if (open) return <EntrySheet entry={open} anchors={f.anchors} onClose={() => setOpen(null)} />;
+  return (
+    <Sheet
+      title={mealName(f.anchors, meal)}
+      onClose={onClose}
+      footer={
+        <Button className="w-full" onClick={() => setOpen('add')}>
+          Add to it
+        </Button>
+      }
+    >
+      <p className="text-[16px] font-semibold text-soft">{[eatenAt(foods[0]), numbers(totals(foods))].filter(Boolean).join(', ')}</p>
+      <List>
+        {foods.map((e) => (
+          <ItemRow key={e.id} title={shortName(e)} value={e.kcal !== undefined ? numbers({ kcal: e.kcal, estimate: e.estimate }) : numbers(e)} onClick={() => setOpen(e)} />
+        ))}
+      </List>
+    </Sheet>
+  );
+}
+/** What I ate at a meal, in the order I ate it. */
+export const ateAt = (entries: Entry[], meal: string) => entries.filter((e) => e.meal === meal && e.kind === 'food' && !e.planned && !e.fill);
+
 /** "No banana today": a copy for today only. */
 export function ChangeSheet({ u, day, onClose }: { u: UsualMeal; day: string; onClose: () => void }) {
   const [items, setItems] = useState<(MealItem & { on: boolean })[]>(u.items.map((i) => ({ ...i, on: true })));
@@ -572,7 +617,7 @@ export function ChangeSheet({ u, day, onClose }: { u: UsualMeal; day: string; on
           <div key={k} className="flex items-center gap-2 py-1.5">
             <button aria-pressed={it.on} onClick={() => setItems(items.map((x, j) => (j === k ? { ...x, on: !x.on } : x)))} className="flex min-h-13 min-w-0 flex-1 items-center gap-3 text-left text-[16px] leading-snug font-semibold active:opacity-60">
               <Tick on={it.on} />
-              <span className={it.on ? '' : 'text-soft line-through'}>{it.name}</span>
+              <span className={it.on ? '' : 'text-soft line-through'}>{shortName(it)}</span>
             </button>
             <NumberField className="w-32 !px-3.5" decimal={false} unit="kcal" value={it.kcal} onChange={(kcal) => setItems(items.map((x, j) => (j === k ? { ...x, kcal } : x)))} />
           </div>
@@ -596,7 +641,6 @@ export function ChangeSheet({ u, day, onClose }: { u: UsualMeal; day: string; on
 
 /** §6.2: the next morning, one card for yesterday's missing main meals: Add, Skipped, Don't know. */
 export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }) {
-  const [add, setAdd] = useState<string | null>(null);
   const [fill, setFill] = useState<string | null>(null);
   const mine = useLiveQuery(() => entriesOn(day), [day]);
   const a = missing[0];
@@ -619,7 +663,7 @@ export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }
       <p className="text-[17px] leading-snug">
         Yesterday’s {missing.map((m) => m.name.toLowerCase()).join(' and ')} {missing.length > 1 ? 'are' : 'is'} missing.
         {missing.length > 1 && <span className="text-soft"> First: {a.name.toLowerCase()}.</span>}
-        {plans.length > 0 && <span className="block text-soft">Planned: {plans.map((e) => e.name ?? 'a meal').join(', ')}.</span>}
+        {plans.length > 0 && <span className="block text-soft">Planned: {plans.map((e) => shortName(e, 'a meal')).join(', ')}.</span>}
       </p>
       {plans.length > 0 && (
         <Button
@@ -635,7 +679,7 @@ export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }
         </Button>
       )}
       <div className="flex gap-2">
-        <Button kind={plans.length ? 'fill' : 'primary'} className="flex-1" onClick={() => setAdd(a.id)}>
+        <Button kind={plans.length ? 'fill' : 'primary'} className="flex-1" onClick={() => openAdd({ day, meal: a.id })}>
           {plans.length ? 'Other' : 'Add'}
         </Button>
         <Button kind="fill" className="flex-1" onClick={() => void skipMeal(day, a.id).then((undo) => toast(`${a.name} skipped.`, { undo }))}>
@@ -645,7 +689,6 @@ export function MissingCard({ day, missing }: { day: string; missing: Anchor[] }
           Don’t know
         </Button>
       </div>
-      {add && <AddSheet day={day} meal={add} onClose={() => setAdd(null)} />}
     </div>
   );
 }

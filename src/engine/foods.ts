@@ -53,6 +53,22 @@ export const namesOf = (f: Pick<Food, 'name' | 'en'>): { name: string; de?: stri
 /** The small German line: nothing if it's the same word ("Kimchi"). */
 export const germanOf = (x: { name?: string; de?: string }) => (x.de && x.de.toLowerCase() !== x.name?.trim().toLowerCase() ? x.de : undefined);
 
+/** What a name is cut to: "Quark < 10 % fat in dry matter" is quark, "Banana raw" a banana. */
+const cut = (s: string) => s.split(/,|\(|<| min\.| max\.| \d+ ?%/)[0].trim().replace(/ (raw|roh)$/i, '');
+/** "Skyr Icelandic style strained yogurt < 10 % fat …" with the German "Skyr, Frischkäse …" is skyr. */
+const short = (en: string, de: string) => (cut(en).toLowerCase().startsWith(`${cut(de).toLowerCase()} `) ? cut(de) : cut(en));
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+type Named = { name?: string; de?: string; foodId?: string; from?: string; named?: boolean };
+/** From the food database, and not under a name of mine or the AI helper's. */
+const official = (x: Named) => !!x.foodId?.startsWith('bls:') && !x.named && !x.from;
+
+/** §6.2 the title of a diary entry or an ingredient. The full name stays in the search and on the food's own page. */
+export const shortName = (x: Named, none = 'Food') => (x.name && official(x) ? short(x.name, x.de ?? x.name) : x.name || none);
+/** The same inside a sentence: a name from the database starts small, a brand stays as it's written. */
+export const inWords = (x: Named, none = 'food') => (x.name && official(x) ? lower(shortName(x)) : x.name || none);
+export const shortFood = (f: Pick<Food, 'name' | 'en' | 'source'>) => (f.source === 'bls' ? short(titleOf(f), f.name) : titleOf(f));
+export const foodInWords = (f: Pick<Food, 'name' | 'en' | 'source'>) => (f.source === 'bls' ? lower(shortFood(f)) : shortFood(f));
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** The numbers for an amount: kcal to 1, the rest to 0.1 g. Unknown stays unknown. */
@@ -106,14 +122,29 @@ export function amountChoices(food: Pick<Food, 'lastG' | 'packG' | 'unit'>): { l
 export const addedOnScale = (before: number, now: number) => (now > before ? Math.round((now - before) * 10) / 10 : undefined);
 
 /** §6.3 portions of a pot: servings, or pot weight and my plate, or a share. */
-export type Portion = { kind: 'servings'; servings: number } | { kind: 'plate'; potG: number; plateG: number } | { kind: 'share'; share: number };
+export type Portion = { kind: 'servings'; ate: number; of: number } | { kind: 'plate'; potG: number; plateG: number } | { kind: 'share'; share: number };
 
 /** The part of the whole pot that's mine. */
 export function portionShare(p: Portion): number | undefined {
-  if (p.kind === 'servings') return p.servings > 0 ? 1 / p.servings : undefined;
+  if (p.kind === 'servings') return p.ate > 0 && p.ate <= p.of ? p.ate / p.of : undefined;
   if (p.kind === 'plate') return p.potG > 0 && p.plateG > 0 ? Math.min(1, p.plateG / p.potG) : undefined;
   return p.share > 0 && p.share <= 1 ? p.share : undefined;
 }
+
+/** A share in servings of the pot, when it comes out in steps of a half: 0.5 of a pot for 3 is 1½. */
+export function servingsIn(share: number, of?: number): number | undefined {
+  if (!of) return undefined;
+  const n = Math.round(share * of * 2) / 2;
+  return n > 0 && Math.abs(n - share * of) < 0.005 ? n : undefined;
+}
+export const fmtServings = (n: number) => `${Math.floor(n) || ''}${n % 1 ? '½' : ''}` || '0';
+/** "1 of 2" for a pot with servings, otherwise "40 %". */
+export function shareWords(share: number, servings?: number): string {
+  const n = servingsIn(share, servings);
+  return n === undefined ? `${Math.round(share * 100)}\u00a0%` : `${fmtServings(n)} of ${servings}`;
+}
+/** What a pot is logged as until I say otherwise: my usual share, one serving, or all of it. */
+export const firstShare = (pot: { usualShare?: number; servings?: number }): number => pot.usualShare ?? (pot.servings ? 1 / pot.servings : 1);
 
 /** The share of a meal's numbers. */
 export function portionOf(n: Macros, share: number): Macros {

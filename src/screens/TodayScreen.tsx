@@ -5,7 +5,7 @@ import { CameraBody, FillCardBody, FillSheet, fillWord, RangeBody } from '../com
 import { DoneToday, gapWords, MealCard, mealIcon, MealRow, type DoneItem } from '../components/DayCards';
 import { Night, Plate, RackArt, Scale } from '../components/Drawings';
 import { LowBody, useTooLittle } from '../components/EatCards';
-import { AddSheet, eatenAt, EntrySheet, hhmm, mealName, MissingCard, useFoodDay } from '../components/FoodSheets';
+import { AddSheet, eatenAt, EntrySheet, hhmm, mealName, MealSheet, MissingCard, useFoodDay } from '../components/FoodSheets';
 import { Gear } from '../components/Gear';
 import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, reviewWords } from '../components/SteerCards';
 import { SyncNotice } from '../components/SyncLine';
@@ -19,6 +19,7 @@ import { useWeight, WeighInCard } from '../components/WeighIn';
 import { activityLine } from '../engine/activities';
 import { dayRange } from '../engine/ai';
 import { askAboutYesterday, isSnack, nextMeal, type Entry } from '../engine/food';
+import { inWords, shortName } from '../engine/foods';
 import { decide, lastAte, mealsOver, PHOTO, REVIEW, TRAIN, WEIGH, YESTERDAY } from '../engine/now';
 import { PHASE_NAMES } from '../engine/phases';
 import { dayPicture } from '../engine/targets';
@@ -66,6 +67,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   const other = useLiveQuery(() => activitiesBetween(today, today), [today]);
   const [add, setAdd] = useState<string | null>(null);
   const [edit, setEdit] = useState<Entry | null>(null);
+  const [meal, setMeal] = useState<string | null>(null);
   const [fillId, setFillId] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [unfoldedOn, setUnfoldedOn] = useState('');
@@ -188,10 +190,10 @@ export function TodayScreen({ nav }: { nav: Nav }) {
     const food = es.filter((e) => e.kind === 'food');
     const name = mealName(f.anchors, meal);
     const time = food[0] && eatenAt(food[0]);
-    const open = () => (es.length === 1 ? setEdit(es[0]) : nav.tab('eat'));
+    const open = () => (food.length ? setMeal(meal) : setEdit(es[0]));
     done.push(
       food.length
-        ? { key: meal, at: food[0].at, icon: mealIcon(f.anchors, meal), title: food.map((e) => e.name ?? 'Food').join(', '), detail: time ? `${name} at ${time}` : name, word: name.toLowerCase(), on: open }
+        ? { key: meal, at: food[0].at, icon: mealIcon(f.anchors, meal), title: food.map((e, i) => (i ? inWords(e) : shortName(e))).join(', '), detail: time ? `${name} at ${time}` : name, word: name.toLowerCase(), on: open }
         : { key: meal, at: es[0].at, icon: mealIcon(f.anchors, meal), title: name, detail: es[0].kind === 'skipped' ? 'skipped' : 'don’t know', word: `${name.toLowerCase()} (${es[0].kind === 'skipped' ? 'skipped' : 'don’t know'})`, on: open },
     );
   }
@@ -284,6 +286,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
         </Section>
       )}
       {add && <AddSheet day={today} meal={add} onClose={() => setAdd(null)} />}
+      {meal && <MealSheet day={today} meal={meal} onClose={() => setMeal(null)} />}
       {edit && <EntrySheet entry={edit} anchors={f.anchors} onClose={() => setEdit(null)} />}
       {fillId && <FillSheet id={fillId} mealName={mealName(f.anchors, f.entries.find((e) => e.id === fillId)?.meal ?? '')} onClose={() => setFillId(null)} />}
     </Screen>

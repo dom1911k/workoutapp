@@ -1,5 +1,6 @@
-import { inOrder, isSnack, mealNumbers, withMeal, withTimes, type Anchor, type Entry, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
-import { forAmount, namesOf, scaleItems, titleOf, type Food } from '../engine/foods';
+import { inOrder, isSnack, mealNumbers, withMeal, withTimes, type Anchor, type Entry, type Macros, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
+import { firstShare, forAmount, inWords, namesOf, scaleItems, shareWords, titleOf, type Food } from '../engine/foods';
+import { listName } from '../engine/ai';
 import type { Prep } from '../engine/search';
 import type { CookedPot, Keep } from '../engine/pots';
 import { DEFAULT_ANCHORS, SNACK_SHARE } from '../engine/tuning';
@@ -86,19 +87,19 @@ export async function logUsual(u: UsualMeal, day = dayKey(), items: MealItem[] =
   return addEntry({ day, at, meal: u.anchor, kind: 'food', name: u.name, items, ...mealNumbers(items), source: 'usual', mealId: u.id, ...(planned ? { planned: true } : {}) });
 }
 
-const shareName = (name: string, share: number) => (share === 1 ? name : `${name}, ${Math.round(share * 100)} %`);
+const shareName = (name: string, share: number, servings?: number) => (share === 1 ? name : `${name}, ${shareWords(share, servings).replace('\u00a0', ' ')}`);
 
 /**
  * A saved meal into the diary. A pot is logged as my share of it, which is remembered (§6.3).
  * `keep` is what stays for later: that starts a pot with leftovers.
  */
 export async function logSaved(m: SavedMeal, meal: string, day = dayKey(), o: { share?: number; planned?: boolean; keep?: Keep } = {}): Promise<Entry> {
-  const share = m.pot ? (o.share ?? m.pot.usualShare ?? 1) : 1;
+  const share = m.pot ? (o.share ?? firstShare(m.pot)) : 1;
   const keep = m.pot ? o.keep : undefined;
   await saveMeal({ ...m, uses: { ...m.uses, [meal]: (m.uses[meal] ?? 0) + 1 }, lastUsed: Date.now(), ...(m.pot ? { pot: { ...m.pot, usualShare: share, ...(keep !== undefined ? { keep } : {}) } } : {}) });
   const items = share === 1 ? m.items : scaleItems(m.items, share);
   const pot = keep !== undefined && keep !== 'none' ? await startPot(m, day, share, keep) : undefined;
-  const e = await addEntry({ day, meal, kind: 'food', name: shareName(m.name, share), items, ...mealNumbers(items), source: 'saved', mealId: m.id, ...(o.planned ? { planned: true } : {}), ...(pot ? { pots: [{ id: pot.id, share }] } : {}) });
+  const e = await addEntry({ day, meal, kind: 'food', name: shareName(m.name, share, m.pot?.servings), items, ...mealNumbers(items), source: 'saved', mealId: m.id, ...(o.planned ? { planned: true } : {}), ...(pot ? { pots: [{ id: pot.id, share }] } : {}) });
   if (pot) await setStartedBy(pot.id, e.id);
   return e;
 }
@@ -108,7 +109,7 @@ export async function logFromPot(pot: CookedPot, share: number, meal: string, da
   const m = pot.mealId ? ((await db.meals.get(pot.mealId)) as unknown as SavedMeal | undefined) : undefined;
   if (m) await saveMeal({ ...m, uses: { ...m.uses, [meal]: (m.uses[meal] ?? 0) + 1 }, lastUsed: Date.now() });
   const items = share === 1 ? pot.items : scaleItems(pot.items, share);
-  return addEntry({ day, meal, kind: 'food', name: shareName(pot.name, share), items, ...mealNumbers(items), source: 'saved', mealId: pot.mealId, ...(planned ? { planned: true } : {}), pots: [{ id: pot.id, share }] });
+  return addEntry({ day, meal, kind: 'food', name: shareName(pot.name, share, pot.servings ?? m?.pot?.servings), items, ...mealNumbers(items), source: 'saved', mealId: pot.mealId, ...(planned ? { planned: true } : {}), pots: [{ id: pot.id, share }] });
 }
 
 /** Undo right after logging: a pot this portion started goes with it. */
@@ -186,11 +187,47 @@ export async function confirmPlanned(e: Entry) {
   await saveEdited({ ...rest, at: Date.now() });
 }
 
+/** Diary entries as the ingredients of a meal, with their numbers per 100 g so that the grams can change later. */
+export async function itemsOf(entries: Entry[]): Promise<MealItem[]> {
+  const out: MealItem[] = [];
+  for (const e of entries) {
+    if (e.items?.length) {
+      out.push(...e.items);
+      continue;
+    }
+    const n: Macros = { kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat };
+    const food = e.foodId ? await getFood(e.foodId) : undefined;
+    const g = e.grams;
+    // The food's own numbers, unless I corrected the entry by hand.
+    const same = !!g && !!food && forAmount(food.per100, g).kcal === e.kcal && forAmount(food.per100, g).protein === e.protein;
+    const per100: Macros | undefined = !g ? undefined : same ? { kcal: food!.per100.kcal, protein: food!.per100.protein, carbs: food!.per100.carbs, fat: food!.per100.fat } : forAmount(n as Food['per100'], 10_000 / g);
+    out.push({ name: e.name ?? 'Food', ...(e.de ? { de: e.de } : {}), ...(e.named ? { named: true } : {}), ...n, ...(g ? { grams: g, per100 } : {}), ...(e.foodId ? { foodId: e.foodId } : {}) });
+  }
+  return out;
+}
+
+/** §6.1 what I had for a meal, ready to become my usual one: its foods, without rough guesses. */
+export async function asUsual(entries: Entry[]): Promise<{ name: string; items: MealItem[] } | undefined> {
+  const items = await itemsOf(entries.filter((e) => e.kind === 'food' && !e.planned && !e.fill && e.source !== 'rough'));
+  if (!items.length) return undefined;
+  const name = listName(items.map((i) => ({ name: inWords(i) })));
+  return { name: name.charAt(0).toUpperCase() + name.slice(1), items };
+}
+
+/** "Make this your usual breakfast": one tap, no builder. The answer takes it back. */
+export async function makeUsual(meal: string, entries: Entry[]): Promise<() => Promise<void>> {
+  const u = await asUsual(entries);
+  if (!u) return async () => undefined;
+  const id = newId();
+  await saveUsual({ id, anchor: meal, weekend: false, ...u });
+  return async () => void (await db.usualMeals.delete(id));
+}
+
 /** Several diary entries combined into one (§6.3). */
 export async function combineEntries(list: Entry[], name: string): Promise<Entry | undefined> {
   const food = list.filter((e) => e.kind === 'food');
   if (food.length < 2) return undefined;
-  const items: MealItem[] = food.flatMap((e) => (e.items?.length ? e.items : [{ name: e.name ?? 'Food', ...(e.de ? { de: e.de } : {}), kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, grams: e.grams, foodId: e.foodId }]));
+  const items = await itemsOf(food);
   const first = food[0];
   const pots = food.flatMap((e) => e.pots ?? []);
   await db.foodLog.bulkDelete(food.map((e) => e.id));

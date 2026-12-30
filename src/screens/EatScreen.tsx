@@ -4,13 +4,13 @@ import type { Nav } from '../App';
 import { FillSheet, fillWord } from '../components/AiSheets';
 import { leftAt, MealCard, mealIcon, MealRow } from '../components/DayCards';
 import { FoodFlow } from '../components/FoodFlow';
-import { AddSheet, eatenAt, EntrySheet, mealName, numbers, plusMeal, useFoodDay } from '../components/FoodSheets';
+import { AddSheet, ateAt, eatenAt, EntrySheet, mealName, MealSheet, numbers, plusMeal, useFoodDay } from '../components/FoodSheets';
 import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
 import { DayTargets, useDayTargets } from '../components/Targets';
 import { toast } from '../components/Toast';
-import { Button, Heading, ItemRow, List, Screen, Section, Skeleton, Tile } from '../components/ui';
-import { loggedMeals, mealNumbers, openSnack, totals, usualFor, type Anchor, type Entry, type UsualMeal } from '../engine/food';
-import { germanOf } from '../engine/foods';
+import { Button, GroupRow, Heading, ItemRow, List, Screen, Section, Skeleton, Tile } from '../components/ui';
+import { BETWEEN, loggedMeals, mealNumbers, openSnack, totals, usualFor, type Anchor, type Entry, type UsualMeal } from '../engine/food';
+import { shortName } from '../engine/foods';
 import { mealLine } from '../engine/now';
 import { dayPicture, roomForSnack } from '../engine/targets';
 import { topUpNow } from '../engine/topUp';
@@ -21,6 +21,7 @@ import { confirmPlanned, copyEntries, deleteEntry, logFromPot, saveEntry, undoLo
 import { lightTap } from '../lib/haptics';
 import { useLiveQuery } from '../lib/live';
 import { onAddRequest, setEatDay } from '../lib/navBus';
+import { fmtNum } from '../lib/num';
 import { steer } from '../lib/phases';
 import type { OpenPot } from '../lib/pots';
 import { bringUp, later, taps as getTaps } from '../lib/today';
@@ -55,6 +56,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
   const [add, setAdd] = useState<string | null>(null);
   const [scan, setScan] = useState<{ meal?: string; code?: string } | null>(null);
   const [edit, setEdit] = useState<Entry | null>(null);
+  const [meal, setMeal] = useState<string | null>(null);
   const [fill, setFill] = useState<Entry | null>(null);
   const [pot, setPot] = useState<OpenPot | null>(null);
   // A notification's "Open" or the app icon's "Scan" lands here with its sheet open.
@@ -96,6 +98,28 @@ export function EatScreen({ nav }: { nav: Nav }) {
   const list = f.entries.filter((e) => !(e.planned && offered.has(e.meal))).reverse();
   const place = (meal: string) => (f.anchors.findIndex((a) => a.id === meal) + 1 || f.anchors.length + 1);
 
+  const worth = (e: Entry) => (tracking === 'light' ? (e.protein !== undefined ? `${Math.round(e.protein)} g protein` : '') : e.kcal !== undefined ? numbers({ kcal: e.kcal, estimate: e.estimate }) : numbers(e));
+  /** §6.2 a meal of two or more foods goes under one heading, where its last food would stand. Snacks between meals aren't one meal. */
+  const listRow = (e: Entry) => {
+    const foods = e.planned || e.fill || e.meal === BETWEEN ? [] : ateAt(f.entries, e.meal);
+    if (foods.length < 2) return entryRow(e);
+    if (e !== foods[foods.length - 1]) return null;
+    const name = mealName(f.anchors, e.meal);
+    const time = eatenAt(foods[0]);
+    const sum = totals(foods);
+    return (
+      <GroupRow
+        key={e.meal}
+        icon={mealIcon(f.anchors, e.meal)}
+        title={time ? `${name}, ${time}` : name}
+        value={tracking === 'light' ? `${Math.round(sum.protein)} g protein` : `${sum.estimate ? '~' : ''}${fmtNum(sum.kcal)} kcal, ${Math.round(sum.protein)} g`}
+        label={`${name}, add to it`}
+        onClick={() => setMeal(e.meal)}
+        parts={foods.map((x) => ({ key: x.id, title: shortName(x), value: worth(x), onClick: () => setEdit(x) }))}
+      />
+    );
+  };
+
   const entryRow = (e: Entry) => {
     const name = mealName(f.anchors, e.meal);
     const time = eatenAt(e);
@@ -105,25 +129,24 @@ export function EatScreen({ nav }: { nav: Nav }) {
       <ItemRow
         key={e.id}
         icon={mealIcon(f.anchors, e.meal)}
-        title={e.name ?? 'Food'}
+        title={shortName(e)}
         detail={
           <>
-            {germanOf(e) && <span className="block">{e.de}</span>}
             <span className="block">{e.planned ? `${name}, planned` : time ? `${name} at ${time}` : name}</span>
             {e.fill && <span className="block">{fillWord(e.fill)}</span>}
           </>
         }
-        value={e.fill ? undefined : tracking === 'light' ? (e.protein !== undefined ? `${Math.round(e.protein)} g protein` : undefined) : e.kcal !== undefined ? numbers({ kcal: e.kcal, estimate: e.estimate }) : numbers(e)}
+        value={e.fill ? undefined : worth(e)}
         onClick={change}
         action={
           e.planned && !ahead
             ? {
                 icon: Check,
-                label: `Ate ${e.name ?? 'it'}`,
+                label: `Ate ${shortName(e, 'it')}`,
                 on: async () => {
                   await confirmPlanned(e);
                   lightTap();
-                  toast(`${e.name ?? 'Meal'} logged.`, { undo: () => void saveEntry(e) });
+                  toast(`${shortName(e, 'Meal')} logged.`, { undo: () => void saveEntry(e) });
                 },
               }
             : undefined
@@ -203,7 +226,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
       {!ahead && list.length > 0 && (
         <section className="space-y-2.5">
           {(others.length > 0 || (!isToday && slots.length > 0)) && <Heading>Eaten</Heading>}
-          <List round>{list.map(entryRow)}</List>
+          <List round>{list.map(listRow)}</List>
         </section>
       )}
 
@@ -303,6 +326,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
           }}
         />
       )}
+      {meal && <MealSheet day={day} meal={meal} onClose={() => setMeal(null)} />}
       {edit && <EntrySheet entry={edit} anchors={f.anchors} onClose={() => setEdit(null)} />}
       {fill && <FillSheet id={fill.id} mealName={mealName(f.anchors, fill.meal)} onClose={() => setFill(null)} />}
     </Screen>

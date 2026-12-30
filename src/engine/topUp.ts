@@ -1,6 +1,6 @@
 import { addDays } from '../lib/day';
 import type { Anchor, Entry } from './food';
-import { forAmount, titleOf, type Food } from './foods';
+import { foodInWords, forAmount, type Food } from './foods';
 import { prepOf } from './search';
 import type { DayPicture } from './targets';
 import { TOP_UP } from './tuning';
@@ -78,18 +78,6 @@ export function topUpNow(p: DayPicture, anchors: Anchor[], entries: Entry[], cou
   return short >= TOP_UP.shortG ? could.find((x) => x.kcal <= p.left.kcal) : undefined;
 }
 
-/**
- * A food in a sentence. The food database's long names lose what follows ("Quark < 10 % fat in dry
- * matter" is quark, "Skyr Icelandic style …" with the German "Skyr, Frischkäse …" is skyr).
- */
-function shortName(f: Food): string {
-  if (f.source !== 'bls') return titleOf(f);
-  const cut = (s: string) => s.split(/,|\(|<| min\.| max\.| \d+ ?%/)[0].trim();
-  const [en, de] = [cut(titleOf(f)), cut(f.name)];
-  const name = en.toLowerCase().startsWith(`${de.toLowerCase()} `) ? de : en;
-  return name.charAt(0).toLowerCase() + name.slice(1);
-}
-
 /** "200 g skyr": a name from the food database starts small, a brand stays as it's written. */
-export const topUpFood = (x: TopUp) => `${x.g} ${x.food.unit ?? 'g'} ${shortName(x.food)}`;
+export const topUpFood = (x: TopUp) => `${x.g} ${x.food.unit ?? 'g'} ${foodInWords(x.food)}`;
 export const topUpSentence = (x: TopUp) => `${topUpFood(x)}, your usual amount, would add ${Math.round(x.protein)} g protein.`;

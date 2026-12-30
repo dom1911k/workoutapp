@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Apple, Check, ChevronDown, Coffee, Plus, Sandwich, ScanLine, Soup, Utensils, type LucideIcon } from 'lucide-react';
 import { BETWEEN, isSnack, loggedMeals, mealNumbers, openMeals, sortSaved, totals, usualFor, type Anchor, type Entry } from '../engine/food';
+import { shortName } from '../engine/foods';
 import { lastAte } from '../engine/now';
 import type { DayPicture, Targets } from '../engine/targets';
 import { confirmPlanned, deleteEntry, logSaved, logUsual, saveEntry, skipMeal } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { laptop } from '../lib/mode';
+import { openAdd } from '../lib/navBus';
 import { fmtNum } from '../lib/num';
 import { potsFor } from '../lib/pots';
 import { Breakfast, Dinner, Plate } from './Drawings';
-import { FoodFlow } from './FoodFlow';
-import { AddSheet, ChangeSheet, EntrySheet, numbers, type FoodDay } from './FoodSheets';
+import { ChangeSheet, EntrySheet, numbers, type FoodDay } from './FoodSheets';
 import { logOffer, offerWord, potFacts } from './PotSheet';
 import { leftSentence } from './Targets';
 import { toast } from './Toast';
@@ -44,7 +45,7 @@ function offer(f: FoodDay, a: Anchor, day: string, card?: string) {
   const planned = f.entries.filter((e) => e.meal === a.id && e.planned);
   const usual = planned.length ? undefined : usualFor(f.usuals, a.id, day);
   const left = leftAt(f, day, card) === a.id ? potsFor(f.pots, day)[0] : undefined;
-  return { planned, usual, left, names: planned.map((e) => e.name ?? 'Meal').join(', ') };
+  return { planned, usual, left, names: planned.map((e) => shortName(e, 'Meal')).join(', ') };
 }
 type Offer = ReturnType<typeof offer>;
 
@@ -95,7 +96,7 @@ export function MealCard({ f, a, day, t, picture, gap, onLater }: {
   gap?: string;
   onLater?: () => void;
 }) {
-  const [sheet, setSheet] = useState<'add' | 'scan' | 'change' | 'edit' | null>(null);
+  const [sheet, setSheet] = useState<'change' | 'edit' | null>(null);
   const o = offer(f, a, day, a.id);
   const light = t?.tracking === 'light';
   const name = a.name.toLowerCase();
@@ -151,6 +152,8 @@ export function MealCard({ f, a, day, t, picture, gap, onLater }: {
   const later = onLater && (['Later', onLater] as const);
   const skip = ['Skip', () => void skipMeal(day, a.id).then((undo) => toast(`${a.name} skipped.`, { undo }))] as const;
   const close = () => setSheet(null);
+  // Not on the card itself: it moves on to the next meal with the first food I add.
+  const add = (how?: 'scan') => openAdd({ day, meal: a.id, eaten: true, how });
   return (
     <>
       <Hero title={title} sub={facts.length > 0 && facts.map((x) => <span key={x} className="block">{x}</span>)} art={art}>
@@ -165,7 +168,7 @@ export function MealCard({ f, a, day, t, picture, gap, onLater }: {
                 </>
               )}
             </Button>
-            <QuietRow items={[['Change', () => setSheet(o.planned.length === 1 ? 'edit' : o.usual ? 'change' : 'add')], later, skip]} />
+            <QuietRow items={[['Change', () => (o.planned.length === 1 ? setSheet('edit') : o.usual ? setSheet('change') : add())], later, skip]} />
           </>
         ) : (
           <>
@@ -177,17 +180,15 @@ export function MealCard({ f, a, day, t, picture, gap, onLater }: {
               </div>
             )}
             <div className="flex gap-2">
-              <Button className="flex-1" onClick={() => setSheet('add')}>
+              <Button className="flex-1" onClick={() => add()}>
                 {picks.length ? 'Something else' : `Add ${name}`}
               </Button>
-              {!laptop && <RoundButton icon={ScanLine} label="Scan a pack" onClick={() => setSheet('scan')} className="!h-15 !w-15 [&>svg]:h-6.5 [&>svg]:w-6.5" />}
+              {!laptop && <RoundButton icon={ScanLine} label="Scan a pack" onClick={() => add('scan')} className="!h-15 !w-15 [&>svg]:h-6.5 [&>svg]:w-6.5" />}
             </div>
             <QuietRow items={[later, skip]} />
           </>
         )}
       </Hero>
-      {sheet === 'add' && <AddSheet day={day} meal={a.id} eaten onClose={close} />}
-      {sheet === 'scan' && <FoodFlow start="scan" target={{ kind: 'log', day, meal: a.id, mealName: a.name }} onClose={close} />}
       {sheet === 'change' && o.usual && <ChangeSheet u={o.usual} day={day} onClose={close} />}
       {sheet === 'edit' && o.planned[0] && <EntrySheet entry={o.planned[0]} anchors={f.anchors} onClose={close} />}
     </>

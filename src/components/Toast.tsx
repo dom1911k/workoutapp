@@ -5,6 +5,12 @@ interface T {
   ms: number;
   id: number;
   undo?: () => void | Promise<void>;
+  more?: More;
+}
+/** A second button: "Add more" after a scanned pack. */
+interface More {
+  label: string;
+  on: () => void;
 }
 type Listener = (t: T | null) => void;
 const listeners = new Set<Listener>();
@@ -17,9 +23,9 @@ export const UNDO_TOAST_MS = 5000;
  * A quiet line at the bottom of the screen that fades out. With `undo`, it carries an Undo
  * button for five seconds instead of asking "are you sure?" first.
  */
-export function toast(text: string, o: number | { ms?: number; undo?: () => void | Promise<void> } = 2000) {
+export function toast(text: string, o: number | { ms?: number; undo?: () => void | Promise<void>; more?: More } = 2000) {
   const opts = typeof o === 'number' ? { ms: o } : o;
-  const t: T = { text, ms: opts.ms ?? (opts.undo ? UNDO_TOAST_MS : 2000), id: next++, undo: opts.undo };
+  const t: T = { text, ms: opts.ms ?? (opts.undo ? UNDO_TOAST_MS : 2000), id: next++, undo: opts.undo, more: opts.more };
   listeners.forEach((l) => l(t));
 }
 
@@ -46,26 +52,27 @@ export function Toasts() {
     };
   }, [t]);
   if (!t) return null;
+  const button = (label: string, on: () => void | Promise<void>) => (
+    <button
+      onClick={() => {
+        setT(null);
+        void on();
+      }}
+      className={`min-h-12 shrink-0 rounded-full font-bold text-accent active:bg-on-hero/10 ${t.more ? 'px-3' : 'px-4'}`}
+    >
+      {label}
+    </button>
+  );
   return (
     <div
       role="status"
-      className={`note rise shadow-float fixed inset-x-5 left-[calc(var(--side)+20px)] z-50 mx-auto flex min-h-13 max-w-[536px] items-center gap-2.5 rounded-[26px] bg-note pl-[18px] text-[16px] leading-snug font-semibold text-on-hero transition-opacity duration-300 ${
+      className={`note rise shadow-float fixed inset-x-5 left-[calc(var(--side)+20px)] z-50 mx-auto flex min-h-13 max-w-[536px] items-center rounded-[26px] bg-note pl-[18px] text-[16px] leading-snug font-semibold text-on-hero transition-opacity duration-300 ${
         t.undo ? 'py-1 pr-1.5' : 'pointer-events-none py-3 pr-[18px]'
       } ${fading ? 'opacity-0' : 'opacity-100'}`}
     >
-      <span className="min-w-0 flex-1">{t.text}</span>
-      {t.undo && (
-        <button
-          onClick={() => {
-            const u = t.undo!;
-            setT(null);
-            void u();
-          }}
-          className="min-h-12 shrink-0 rounded-full px-4 font-bold text-accent active:bg-on-hero/10"
-        >
-          Undo
-        </button>
-      )}
+      <span className="mr-2 min-w-0 flex-1">{t.text}</span>
+      {t.undo && button('Undo', t.undo)}
+      {t.more && button(t.more.label, t.more.on)}
     </div>
   );
 }

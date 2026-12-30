@@ -240,6 +240,8 @@ async function everyday() {
   await lap.waitForTimeout(200);
   await shot(lap, 'amount');
   await click(lap, /^(Log|Add)\b.*kcal/);
+  // The search stays for the next food of the same meal.
+  await click(lap, 'Done');
   await until('Phone: food logged on the laptop arrives by itself', async () => (await table(phone, 'foodLog')).length === before + 2, { ms: 26_000 });
   await until('Phone: the note after a long gap hears about it', () => phone.evaluate((n) => window.native.filter(([m]) => m === 'setNote').length > n, notes));
   await addFood(lap);

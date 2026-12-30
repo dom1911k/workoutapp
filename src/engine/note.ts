@@ -1,4 +1,5 @@
 import { usualFor, type Anchor, type Entry, type UsualMeal } from './food';
+import { shortName } from './foods';
 import { lastAte, mealLine, type Taps } from './now';
 import { EAT_GAP, NOTE_QUIET } from './tuning';
 
@@ -58,7 +59,7 @@ export function gapNote(o: NoteInput): GapNote | undefined {
   // Dropped, not moved: neither to the morning, nor to right now when it's already over.
   if (at <= o.now || inQuiet(clock.getHours() * 60 + clock.getMinutes())) return undefined;
   const next = open[0];
-  const planned = o.entries.filter((e) => e.planned && e.meal === next.id).map((e) => e.name ?? 'food').join(', ');
+  const planned = o.entries.filter((e) => e.planned && e.meal === next.id).map((e) => shortName(e, 'food')).join(', ');
   const usual = planned ? undefined : usualFor(o.usuals, next.id, o.day);
   const last = ate && o.anchors.find((a) => a.id === ate.meal);
   return {

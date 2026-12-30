@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import { ScanLine, Search, Star, X } from 'lucide-react';
 import { BLS_CREDIT } from '../engine/bls';
-import { mealNumbers, type MealItem, type SavedMeal } from '../engine/food';
-import { amountChoices, forAmount, germanOf, itemFor, addedOnScale, namesOf, titleOf, type Food, type Per100 } from '../engine/foods';
+import { mealNumbers, type Entry, type MealItem, type SavedMeal } from '../engine/food';
+import { amountChoices, forAmount, germanOf, itemFor, addedOnScale, namesOf, shortFood, titleOf, type Food, type Per100 } from '../engine/foods';
 import { checkLabel, readLabel, type LabelReading } from '../engine/label';
 import type { LabelAnswer } from '../engine/ai';
 import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY } from '../engine/tuning';
@@ -18,17 +18,21 @@ import { demo } from '../lib/demo';
 import { deleteEntry, favouriteFoods, getFood, logFood, prepChoices, recentFoods, rememberPrep, saveFood, usedFood } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { isNative, Rack } from '../lib/native';
+import { openAdd } from '../lib/navBus';
 import { fmtNum } from '../lib/num';
 import { lookupBarcode, OFF_CREDIT, searchOnline } from '../lib/off';
 import { NumberField, Seg, TextField } from './inputs';
 import { Sheet } from './Sheet';
+import { SoFar, useSoFar } from './SoFar';
 import { toast } from './Toast';
 import { Box, Button, List, RoundButton } from './ui';
 
 /**
  * §6.2–6.4 finding a food and how much: search (offline, as you type), scan (barcode, then
  * the label, then typing), and the amount (last time, whole pack, half, or grams). Used by
- * the + sheet (into the diary) and the meal builder (as an ingredient).
+ * the + sheet (into the diary) and the meal builder (as an ingredient). A food from the search
+ * keeps it open for the next one, because a meal is often more than one food; a scanned pack is
+ * often all of lunch, so it closes.
  */
 
 export type FoodTarget =
@@ -86,7 +90,21 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
     if (target.kind === 'log') rememberAsk({ kind: 'label', at: Date.now(), day: target.day, meal: target.meal, planned: target.planned, code: o.code, start: o.start });
     setStep({ s: 'claudeLabel', ...o, sent });
   };
-  const close = () => (forgetAsk(), onClose());
+  const log = target.kind === 'log' ? target : undefined;
+  const so = useSoFar(log);
+  // What I've added since the sheet opened, the last one at the end: that's what Undo takes out.
+  const [added, setAdded] = useState<Entry[]>([]);
+  const last = added[added.length - 1];
+  const close = () => (forgetAsk(), last ? onFinished() : onClose());
+
+  const logged = (e: Entry, text: string) => {
+    if (viaScan && !added.length) {
+      toast(text, { undo: () => deleteEntry(e.id), more: { label: 'Add more', on: () => openAdd({ day: log!.day, meal: log!.meal, planned: log!.planned, how: 'search' }) } });
+      return onFinished();
+    }
+    setAdded([...added, e]);
+    setStep({ s: 'search' });
+  };
 
   // Scanned items in the meal builder: once its grams are in, the camera is ready for the next.
   const [viaScan, setViaScan] = useState(false);
@@ -122,6 +140,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
   }, []);
 
   const pick = async (h: Hit<Pick>, prefer: Record<string, Prep>) => {
+    setViaScan(false);
     if (h.item.meal) return onMeal?.(h.item.meal);
     const food = h.item.food!;
     const stored = (await getFood(food.id)) ?? food;
@@ -138,9 +157,27 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
     setStep({ s: 'amount', food: { ...food, ...stored, per100: food.per100 } });
   };
 
+  const soFar = !!so?.entries.length && log && (
+    <SoFar
+      name={log.mealName}
+      so={so}
+      undo={last && { last, on: () => void deleteEntry(last.id).then(() => setAdded(added.slice(0, -1))) }}
+      onDone={onFinished}
+    />
+  );
   return (
-    <Sheet title={step.s === 'amount' ? titleOf(step.food) : TITLE[step.s]} onClose={close}>
-      {step.s === 'search' && <SearchPanel onPick={pick} onScan={() => void scan()} onNew={(name) => setStep({ s: 'form', start: { name } })} target={target} meals={!!onMeal} />}
+    <Sheet
+      title={step.s === 'amount' ? titleOf(step.food) : TITLE[step.s]}
+      onClose={close}
+      footer={
+        step.s === 'search' && soFar ? (
+          <Button className="w-full" onClick={() => (forgetAsk(), onFinished())}>
+            Done
+          </Button>
+        ) : undefined
+      }
+    >
+      {step.s === 'search' && <SearchPanel onPick={pick} onScan={() => void scan()} onNew={(name) => (setViaScan(false), setStep({ s: 'form', start: { name } }))} target={target} meals={!!onMeal} soFar={soFar} />}
       {step.s === 'scanning' && <p className="py-6 text-center text-[15px] text-soft">Looking it up …</p>}
       {step.s === 'amount' && (
         <AmountPanel
@@ -151,6 +188,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
           target={target}
           onSwitch={(prep) => step.pair && setStep({ ...step, food: prep === 'raw' ? step.pair.raw : step.pair.cooked, prep })}
           onCorrect={() => setStep({ s: 'form', start: step.food, code: step.food.barcode, correcting: true })}
+          onLogged={logged}
           onDone={() => (target.kind === 'item' && target.scanNext && viaScan ? void scan(true) : onFinished())}
           onBack={() => setStep({ s: 'search' })}
         />
@@ -237,7 +275,7 @@ export function PrepTag({ prep }: { prep?: Prep }) {
   return <span className="ml-1.5 inline-block rounded-full bg-fill px-2 align-[1px] text-[14px] font-semibold">{prep === 'raw' ? 'raw/dry' : 'cooked'}</span>;
 }
 
-function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit<Pick>, prefer: Record<string, Prep>) => void; onScan: () => void; onNew: (name: string) => void; target: FoodTarget; meals: boolean }) {
+function SearchPanel({ onPick, onScan, onNew, target, meals, soFar }: { onPick: (h: Hit<Pick>, prefer: Record<string, Prep>) => void; onScan: () => void; onNew: (name: string) => void; target: FoodTarget; meals: boolean; /** Under the search until I type. */ soFar?: ReactNode }) {
   const [q, setQ] = useState('');
   const [index, setIndex] = useState<Awaited<ReturnType<typeof searchIndex>>>();
   const prefer = useLiveQuery(prepChoices, []);
@@ -320,12 +358,13 @@ function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit
         </div>
       ) : (
         <>
+          {soFar}
           {!!favs?.length && (
             <div className="space-y-2">
               <h3 className="label px-1">Favourites</h3>
               <List>
                 {favs.map((f) => (
-                  <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} />
+                  <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} mine />
                 ))}
               </List>
             </div>
@@ -335,7 +374,7 @@ function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit
               <h3 className="label px-1">Recent</h3>
               <List>
                 {recents.map((f) => (
-                  <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} last />
+                  <ResultRow key={f.id} h={asHit(f)} onClick={() => onPick(asHit(f), prefer ?? {})} target={target} mine last />
                 ))}
               </List>
             </div>
@@ -351,7 +390,7 @@ function SearchPanel({ onPick, onScan, onNew, target, meals }: { onPick: (h: Hit
   );
 }
 
-function ResultRow({ h, onClick, last }: { h: Hit<Pick>; onClick: () => void; target: FoodTarget; last?: boolean }) {
+function ResultRow({ h, onClick, mine, last }: { h: Hit<Pick>; onClick: () => void; target: FoodTarget; /** Favourites and recents: the short name is enough. */ mine?: boolean; last?: boolean }) {
   const f = h.item.food;
   const m = h.item.meal;
   const sub = m
@@ -363,7 +402,7 @@ function ResultRow({ h, onClick, last }: { h: Hit<Pick>; onClick: () => void; ta
     <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60">
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] leading-snug font-bold tracking-[-0.012em]">
-          {f ? titleOf(f) : m?.name}
+          {f ? (mine ? shortFood(f) : titleOf(f)) : m?.name}
           <PrepTag prep={h.prep} />
         </span>
         {f?.en && germanOf(namesOf(f)) && <span className="block truncate text-[15px] text-soft">{f.name}</span>}
@@ -375,13 +414,16 @@ function ResultRow({ h, onClick, last }: { h: Hit<Pick>; onClick: () => void; ta
 
 // ---- Amount ----
 
-function AmountPanel({ food, pair, prep, target, onSwitch, onCorrect, onDone, onBack }: {
+function AmountPanel({ food, pair, prep, target, onSwitch, onCorrect, onLogged, onDone, onBack }: {
   food: Food;
   pair?: Pair;
   prep?: Prep;
   target: FoodTarget;
   onSwitch: (p: Prep) => void;
   onCorrect: () => void;
+  /** Into the diary. */
+  onLogged: (e: Entry, text: string) => void;
+  /** Into a meal I'm building. */
   onDone: () => void;
   onBack: () => void;
 }) {
@@ -400,14 +442,13 @@ function AmountPanel({ food, pair, prep, target, onSwitch, onCorrect, onDone, on
     const f = { ...food, favourite: fav || undefined, packG: food.packG ?? pack };
     if (target.kind === 'log') {
       const e = await logFood(f, amount, { day: target.day, meal: target.meal, planned: target.planned, prep, stem: pair?.stem });
-      toast(`${titleOf(food)}, ${amount} ${u}${target.planned ? ' planned' : ''}.`, { undo: () => deleteEntry(e.id) });
-    } else {
-      await usedFood(f, amount);
-      if (prep && pair) await rememberPrep(pair.stem, prep);
-      target.onItem(itemFor(f, amount, prep));
-      if (scale !== undefined) target.onScaleTotal?.(scale);
-      toast(`${titleOf(food)}, ${amount} ${u} added.`);
+      return onLogged(e, `${shortFood(food)}, ${amount} ${u}${target.planned ? ' planned' : ''}.`);
     }
+    await usedFood(f, amount);
+    if (prep && pair) await rememberPrep(pair.stem, prep);
+    target.onItem(itemFor(f, amount, prep));
+    if (scale !== undefined) target.onScaleTotal?.(scale);
+    toast(`${shortFood(food)}, ${amount} ${u} added.`);
     onDone();
   };
 

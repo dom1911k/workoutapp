@@ -48,3 +48,26 @@ export function onAddRequest(l: (r: AddRequest) => void): () => void {
     if (listener === l) listener = undefined;
   };
 }
+
+/**
+ * The add sheet from a card or a message that's gone once something is logged: the big card moves on
+ * to the next meal while I'm still adding to this one, and "Add more" follows a scanned pack. App
+ * shows it.
+ */
+export interface AddTo {
+  day: string;
+  meal: string;
+  /** Straight to the search or the camera. */
+  how?: 'search' | 'scan';
+  /** From the big card: I'm eating it now. */
+  eaten?: boolean;
+  planned?: boolean;
+}
+let addTo: ((r: AddTo) => void) | undefined;
+export const openAdd = (r: AddTo) => addTo?.(r);
+export function onAdd(l: (r: AddTo) => void): () => void {
+  addTo = l;
+  return () => {
+    if (addTo === l) addTo = undefined;
+  };
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { mealNumbers, type Entry, type SavedMeal } from '../engine/food';
-import { portionOf, portionShare } from '../engine/foods';
+import { fmtServings, portionOf, portionShare, servingsIn, shareWords } from '../engine/foods';
 import { cookedWhen, type CookedPot, type Keep } from '../engine/pots';
 import { dayKey } from '../lib/day';
 import { logFromPot, undoLog } from '../lib/food';
@@ -8,17 +8,16 @@ import { lightTap } from '../lib/haptics';
 import { fmtNum } from '../lib/num';
 import { finishPot, reopenPot, setLeft, type OpenPot } from '../lib/pots';
 import { numbers } from './FoodSheets';
-import { NumberField, Seg } from './inputs';
+import { CountField, NumberField, Seg } from './inputs';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
 import { Button } from './ui';
 
 /** "694 kcal, 34 g", for buttons. */
 const short = (n: { kcal?: number; protein?: number }) => [n.kcal !== undefined ? `${fmtNum(n.kcal)} kcal` : '', n.protein !== undefined ? `${Math.round(n.protein)} g` : ''].filter(Boolean).join(', ');
-const pc = (share: number) => `${Math.round(share * 100)}\u00a0%`;
 
-/** "The rest" or "40 %": what one tap logs. */
-export const offerWord = (o: OpenPot) => (o.offer.rest ? 'The rest' : pc(o.offer.share));
+/** "The rest", "1 of 2" or "40 %": what one tap logs. */
+export const offerWord = (o: OpenPot) => (o.offer.rest ? 'The rest' : shareWords(o.offer.share, o.servings));
 
 /** One tap on an open pot: the rest of it, or my usual portion. */
 export async function logOffer(o: OpenPot, meal: string, day: string, planned = false): Promise<Entry> {
@@ -32,7 +31,7 @@ export async function logOffer(o: OpenPot, meal: string, day: string, planned = 
 const when = (o: OpenPot, day: string) => cookedWhen(o.pot.cooked, day < dayKey() ? day : dayKey(), o.toCook);
 
 /** When an open pot was cooked and what's left of it, for the big card. */
-export const potFacts = (o: OpenPot, day: string) => [`${when(o, day).replace(/^./, (c) => c.toUpperCase())}, ${pc(o.left)} left`, short(portionOf(mealNumbers(o.pot.items), o.left))];
+export const potFacts = (o: OpenPot, day: string) => [`${when(o, day).replace(/^./, (c) => c.toUpperCase())}, ${shareWords(o.left, o.servings)} left`, short(portionOf(mealNumbers(o.pot.items), o.left))];
 
 /** The two lines about an open pot: its name, then when it was cooked and what's left. */
 export function PotLines({ o, day }: { o: OpenPot; day: string }) {
@@ -40,7 +39,7 @@ export function PotLines({ o, day }: { o: OpenPot; day: string }) {
     <span className="block">
       <span className="block text-[17px] leading-snug font-bold tracking-[-0.012em]">{o.pot.name}</span>
       <span className="block text-[15px] text-soft">
-        {when(o, day)}, {pc(o.left)} left, {short(portionOf(mealNumbers(o.pot.items), o.left))}
+        {when(o, day)}, {shareWords(o.left, o.servings)} left, {short(portionOf(mealNumbers(o.pot.items), o.left))}
       </span>
     </span>
   );
@@ -49,8 +48,8 @@ export function PotLines({ o, day }: { o: OpenPot; day: string }) {
 export type PotChoice = { share: number; from?: CookedPot; keep?: Keep };
 
 /**
- * §6.3 my portion of a pot: the usual share first (one tap), or a share, servings, or pot and
- * plate weight. A new pot asks what's kept for later; a pot that's already open offers the rest.
+ * §6.3 my portion of a pot: the usual one first (one tap), or the servings I ate, a share, or pot
+ * and plate weight. A new pot asks what's kept for later; a pot that's already open offers the rest.
  */
 export function PotSheet({ m, open = [], day = dayKey(), plan, onClose, onLog }: {
   /** The dish, for a new pot. */
@@ -105,7 +104,7 @@ function NewPot({ m, plan, onLog }: { m: SavedMeal; plan?: boolean; onLog: (c: P
       </div>
       {usual && (
         <Button big  className="w-full !justify-between" disabled={kept === undefined} onClick={() => onLog({ share: usual, keep: kept })}>
-          <span className="whitespace-nowrap">Your usual {pc(usual)}</span>
+          <span className="whitespace-nowrap">Your usual {shareWords(usual, m.pot?.servings)}</span>
           <span className="font-semibold whitespace-nowrap">{short(portionOf(whole, usual))}</span>
         </Button>
       )}
@@ -115,7 +114,7 @@ function NewPot({ m, plan, onLog }: { m: SavedMeal; plan?: boolean; onLog: (c: P
 }
 
 function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; plan?: boolean; onLog: (c: PotChoice) => void; onClose: () => void }) {
-  const { pot, left, usual, offer } = o;
+  const { pot, left, usual, offer, servings } = o;
   const whole = mealNumbers(pot.items);
   const [fix, setFix] = useState(false);
   const [pct, setPct] = useState<number | undefined>(undefined);
@@ -123,26 +122,26 @@ function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; p
   const both = usual !== undefined && usual < left - 0.02;
   const rest = (
     <Button big kind={offer.rest ? 'primary' : 'fill'} className="w-full !justify-between" onClick={() => onLog({ share: left, from: pot })}>
-      <span className="whitespace-nowrap">The rest, {pc(left)}</span>
+      <span className="whitespace-nowrap">The rest, {shareWords(left, servings)}</span>
       <span className="font-semibold whitespace-nowrap">{short(portionOf(whole, left))}</span>
     </Button>
   );
   const mine = both && (
     <Button big kind={offer.rest ? 'fill' : 'primary'} className="w-full !justify-between" onClick={() => onLog({ share: usual, from: pot })}>
-      <span className="whitespace-nowrap">Your usual {pc(usual)}</span>
+      <span className="whitespace-nowrap">Your usual {shareWords(usual, servings)}</span>
       <span className="font-semibold whitespace-nowrap">{short(portionOf(whole, usual))}</span>
     </Button>
   );
   return (
     <>
       <p className="text-[15px] text-soft">
-        {when(o, day)}, {pc(left)} left
+        {when(o, day)}, {shareWords(left, servings)} left
       </p>
       <div className="space-y-2">
         {offer.rest ? rest : mine}
         {offer.rest ? mine : rest}
       </div>
-      <Amount items={pot.items} potG={pot.potG} max={left} plan={plan} onLog={(share) => onLog({ share, from: pot })} />
+      <Amount items={pot.items} usual={usual} servings={servings} potG={pot.potG} max={left} plan={plan} onLog={(share) => onLog({ share, from: pot })} />
       {o.toCook ? null : fix ? (
         <div className="space-y-2">
           <NumberField label="Left now" unit="% of the pot" decimal={false} autoFocus value={pct} onChange={setPct} />
@@ -162,7 +161,7 @@ function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; p
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <Button kind="fill" onClick={() => setFix(true)}>
-            Not {pc(left)}?
+            Not {shareWords(left, servings)}?
           </Button>
           <Button
             kind="fill"
@@ -180,10 +179,11 @@ function FromOpen({ o, day, plan, onLog, onClose }: { o: OpenPot; day: string; p
   );
 }
 
-/** Any other amount: a share of the pot, one of so many servings, or what the plate weighs. */
-function Amount({ items, usual, servings: s0, potG: g0, max, main, plan, disabled, onLog }: {
+/** Any other amount: the servings I ate, a share of the pot, or what the plate weighs. */
+function Amount({ items, usual, servings, potG: g0, max = 1, main, plan, disabled, onLog }: {
   items: SavedMeal['items'];
   usual?: number;
+  /** How many are in the pot. Only the meal itself changes that. */
   servings?: number;
   potG?: number;
   /** What's left, for a pot that's already open. */
@@ -194,35 +194,38 @@ function Amount({ items, usual, servings: s0, potG: g0, max, main, plan, disable
   onLog: (share: number) => void;
 }) {
   const whole = mealNumbers(items);
-  const [kind, setKind] = useState<'share' | 'servings' | 'plate'>('share');
+  // Not more servings than there are; with less than half a one left, a share says it better.
+  const most = Math.floor(max * (servings ?? 0) * 2 + 0.01) / 2;
+  const [kind, setKind] = useState<'share' | 'servings' | 'plate'>(most ? 'servings' : 'share');
+  const [ate, setAte] = useState(Math.min(most, (usual && servingsIn(usual, servings)) || 1));
   const [pct, setPct] = useState<number | undefined>(usual ? Math.round(usual * 100) : undefined);
-  const [servings, setServings] = useState<number | undefined>(s0);
   const [potG, setPotG] = useState<number | undefined>(g0);
   const [plateG, setPlateG] = useState<number | undefined>(undefined);
-  const share =
-    kind === 'share' ? (pct ? portionShare({ kind: 'share', share: pct / 100 }) : undefined) : kind === 'servings' ? (servings ? portionShare({ kind: 'servings', servings }) : undefined) : potG && plateG ? portionShare({ kind: 'plate', potG, plateG }) : undefined;
+  const share = kind === 'servings' ? portionShare({ kind, ate, of: servings! }) : kind === 'share' ? (pct ? portionShare({ kind, share: pct / 100 }) : undefined) : potG && plateG && plateG <= potG ? portionShare({ kind, potG, plateG }) : undefined;
+  const tooMuch = kind === 'share' ? (pct ?? 0) > 100 : kind === 'plate' && !!potG && (plateG ?? 0) > potG;
   return (
     <div className="space-y-4">
       <Seg
         options={[
+          ...(most ? [{ value: 'servings' as const, label: 'Servings' }] : []),
           { value: 'share', label: 'Share' },
-          { value: 'servings', label: 'Servings' },
           { value: 'plate', label: 'Weigh plate' },
         ]}
         value={kind}
         onChange={setKind}
       />
+      {kind === 'servings' && <CountField label="Servings I ate" value={ate} text={`${fmtServings(ate)} of ${servings}`} min={0.5} max={most} step={0.5} onChange={setAte} />}
       {kind === 'share' && <NumberField label="My share" unit="% of the pot" decimal={false} value={pct} onChange={setPct} />}
-      {kind === 'servings' && <NumberField label="Servings" unit="in the pot" decimal={false} value={servings} onChange={setServings} />}
       {kind === 'plate' && (
         <div className="space-y-2">
           <NumberField label="Whole pot" unit="g" decimal={false} value={potG} onChange={setPotG} />
           <NumberField label="My plate" unit="g" decimal={false} value={plateG} onChange={setPlateG} />
         </div>
       )}
-      {share !== undefined && max !== undefined && share > max + 0.005 && <p className="text-[15px] leading-snug text-soft">More than the {pc(max)} Rack thinks is left. That’s fine: the pot is empty then.</p>}
+      {tooMuch && <p className="text-[15px] leading-snug text-soft">That’s more than the whole pot.</p>}
+      {share !== undefined && share > max + 0.005 && <p className="text-[15px] leading-snug text-soft">More than the {shareWords(max, servings)} Rack thinks is left. That’s fine: the pot is empty then.</p>}
       <Button kind={main ? 'primary' : 'fill'} className="w-full" disabled={!share || disabled} onClick={() => share && onLog(share)}>
-        {plan ? 'Plan' : 'Log'} {share ? `${pc(share)}, ${short(portionOf(whole, share))}` : ''}
+        {plan ? 'Plan' : 'Log'} {share ? `${shareWords(share, kind === 'servings' ? servings : undefined)}, ${short(portionOf(whole, share))}` : ''}
       </Button>
     </div>
   );

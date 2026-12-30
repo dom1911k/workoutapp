@@ -1,6 +1,7 @@
 import { App as CapApp } from '@capacitor/app';
 import { toast } from '../components/Toast';
 import { usualFor } from '../engine/food';
+import { shortName } from '../engine/foods';
 import { dayKey } from './day';
 import { lightTap } from './haptics';
 import { isNative, Rack } from './native';
@@ -61,7 +62,7 @@ export async function plannedOf(meal: string) {
   if (!planned.length) return;
   for (const e of planned) await food.confirmPlanned(e);
   lightTap();
-  toast(`${planned.map((e) => e.name ?? 'Meal').join(', ')} logged.`, { undo: () => void Promise.all(planned.map((e) => food.saveEntry(e))) });
+  toast(`${planned.map((e) => shortName(e, 'Meal')).join(', ')} logged.`, { undo: () => void Promise.all(planned.map((e) => food.saveEntry(e))) });
 }
 
 /** Listens for rack:// links: the one Rack was opened with, and any that come while it runs. */

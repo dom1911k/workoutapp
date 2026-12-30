@@ -42,7 +42,7 @@ import { MealScreen, MealsScreen } from './screens/MealScreens';
 import { YourDayScreen } from './screens/YourDayScreen';
 import { WeightScreen } from './screens/WeightScreen';
 import { EatingScreen, FoodDataScreen, FoodWeekScreen } from './screens/FoodScreens';
-import { onOpenRequest } from './lib/navBus';
+import { onAdd, onOpenRequest, type AddTo } from './lib/navBus';
 import { PhaseScreen, WelcomeScreen } from './screens/PhaseScreen';
 import { StoryScreen } from './screens/StoryScreen';
 import { FreshScreen } from './screens/FreshScreen';
@@ -233,6 +233,8 @@ export function App() {
     [],
   );
   useEffect(() => startShortcuts(), []);
+  const [add, setAdd] = useState<AddTo | null>(null);
+  useEffect(() => onAdd(setAdd), []);
 
   const top = stack[stack.length - 1];
   const page = top?.page;
@@ -371,6 +373,7 @@ export function App() {
       <Toasts />
       <ConfirmHost />
       {!page && <TabBar tab={tab} nav={nav} onAdd={() => setPlus(true)} />}
+      {add && <AddSheet {...add} onClose={() => setAdd(null)} />}
       {plus && <PlusSheet nav={nav} onClose={() => setPlus(false)} />}
     </div>
   );

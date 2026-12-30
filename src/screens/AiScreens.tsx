@@ -7,6 +7,7 @@ import { toast } from '../components/Toast';
 import { Box, Button, KV, List, RowButton, Screen, Section, Skeleton } from '../components/ui';
 import { AI_MODEL_NAMES, compareSummary, fmtUsd, type AiModel } from '../engine/ai';
 import type { Entry } from '../engine/food';
+import { shortName } from '../engine/foods';
 import { AI_COMPARE, AI_MODELS } from '../engine/tuning';
 import { clearCompare, compareRows, failureText, removeKey, runCompare, saveKey, setAiLimit, setAiModel, useAi } from '../lib/ai';
 import { addDays, dayKey } from '../lib/day';
@@ -261,7 +262,7 @@ export function CompareScreen({ nav }: { nav: Nav }) {
               {data.weighed.slice(0, 6).map((e) => (
                 <button key={e.id} disabled={!ai.ready} onClick={() => void go(e)} className="flex min-h-14 w-full items-center gap-3 border-t border-line py-2 text-left first:border-t-0 active:opacity-60 disabled:opacity-40">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[17px] font-bold">{e.name ?? 'Meal'}</span>
+                    <span className="block truncate text-[17px] font-bold">{shortName(e, 'Meal')}</span>
                     <span className="text-[15px] text-soft">
                       {e.day === today ? 'today' : e.day === addDays(today, -1) ? 'yesterday' : '2 days ago'}, {fmtNum(e.kcal ?? 0)} kcal
                     </span>

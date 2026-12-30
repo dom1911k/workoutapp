@@ -107,6 +107,11 @@ export async function bare(returnDay: string) {
   await setup(returnDay);
   await db.pastRecords.clear();
 }
+/** Stage 10: nothing of mine to eat yet, or only a pot cooked for two. */
+export async function noMeals(pot?: { name: string; servings?: number }) {
+  await Promise.all([db.usualMeals.clear(), db.meals.clear()]);
+  if (pot) await saveMeal({ id: newId(), name: pot.name, items: [{ name: 'Beef mince', grams: 500, kcal: 1150, protein: 95 }, { name: 'Spaghetti', grams: 250, kcal: 890, protein: 31 }, { name: 'Tomatoes and oil', grams: 800, kcal: 430 }], uses: {}, pot: { ...(pot.servings ? { servings: pot.servings } : {}) } });
+}
 /** A gym saved before 0.16, with the preset's 24 kg dumbbells. */
 export async function oldGym() {
   await saveGym({ ...presetGym(), dumbbells: { kind: 'adjustable', min: 2, max: 24, step: 2 } }, true);

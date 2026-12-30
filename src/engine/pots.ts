@@ -27,6 +27,8 @@ export interface CookedPot {
   /** The whole pot as it was cooked: changing the saved meal later doesn't change what's left. */
   items: MealItem[];
   potG?: number;
+  /** How many servings it was cooked for. */
+  servings?: number;
   /** The share others ate, or that went in the bin. */
   gone: number;
   /** The entry that started it: undoing that one undoes the pot. */

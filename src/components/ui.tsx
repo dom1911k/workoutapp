@@ -138,8 +138,8 @@ export const Spot = ({ icon: Icon }: { icon: LucideIcon }) => (
   </span>
 );
 
-/** "60 %" stays together at the end of a line. */
-const glue = (x: ReactNode) => (typeof x === 'string' ? x.replace(/(\d) %/g, '$1\u00a0%') : x);
+/** "60 %" and "1 of 2" stay together at the end of a line. */
+const glue = (x: ReactNode) => (typeof x === 'string' ? x.replace(/(\d) %/g, '$1\u00a0%').replace(/([\d½]) of (\d)/g, '$1\u00a0of\u00a0$2') : x);
 
 /**
  * A row of a list with a round button at its end: the row itself is the first choice, the button
@@ -173,6 +173,21 @@ export function ItemRow({ icon, title, detail, value, onClick, label, action }: 
         )}
       </button>
       {action?.on && <RoundButton icon={action.icon} label={action.label ?? ''} onClick={action.on} />}
+    </div>
+  );
+}
+
+/** Several things under one heading in a list: the heading as a row, and the parts below it without lines between them. */
+export function GroupRow({ parts, ...head }: { icon: LucideIcon; title: string; value: string; label: string; onClick: () => void; parts: { key: string; title: string; value: string; onClick: () => void }[] }) {
+  return (
+    <div className="pb-1.5">
+      <ItemRow {...head} />
+      {parts.map((p) => (
+        <button key={p.key} onClick={p.onClick} className="flex min-h-12 w-full items-center gap-3 py-1 pl-14 text-left text-[16px] leading-snug active:opacity-60">
+          <span className="min-w-0 flex-1">{glue(p.title)}</span>
+          <span className="shrink-0 text-[15px] font-semibold text-soft">{p.value}</span>
+        </button>
+      ))}
     </div>
   );
 }

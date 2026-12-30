@@ -321,7 +321,17 @@ This replaces MyFitnessPal for me, so the basics I know from there have to be he
 - The same mechanism works for **planning ahead**: I can fill in tonight's dinner at noon, see how the day adds up, and confirm it with one tap when I've eaten it.
 - **Planning the next 7 days** (settled 24 December 2026): the arrow under Eat goes on to the days ahead. Usual meals come by themselves there, and the day shows how the plan adds up against its target. A plan can be moved to another day. It never counts as eaten or logged until I tap "Ate it"; if I forget, the card about yesterday offers it.
 
-**The + button** picks the next open meal in my order and never asks first; with all main meals done it's Between meals. A meal further down starts as planned, one tap switches it. One tap changes the meal or the day. Every entry can be edited, moved, copied or deleted, always with Undo.
+**The + button** picks the next open meal in my order and never asks first; with all main meals done it's Between meals. A meal further down starts as planned, one tap switches it. One tap changes the meal or the day. **For 45 minutes after the last food, + and the scan still belong to that meal** (added 30 December 2026). A button that names a meal, such as "Add lunch" and the scan next to it, always means that one. Every entry can be edited, moved, copied or deleted, always with Undo.
+
+**A meal is often more than one food** (added 30 December 2026)
+- After a food from the search the sheet stays: "Breakfast so far: oat flakes, 209 kcal", with the search empty and ready, the scan button, Undo for the last one, and **Done**.
+- Everything that is a whole meal (usual, saved, yesterday's, rough guess, photo) closes right away. So does a scanned pack, because my lunch is often just that: its message has **Add more** next to Undo. A pack scanned while I'm already adding several foods doesn't close.
+- On Today, the breakfast line under "Done" opens the meal: its foods, their sum, and **Add to it**.
+- With two or more foods for breakfast and no usual one yet, the sheet offers **Make this your usual breakfast**: one tap, no builder. "Set it up" on Eat opens the builder filled with today's or yesterday's breakfast (a rough guess isn't taken over). "It varies" ends both for good.
+
+**The diary reads like a diary, not like a database** (added 30 December 2026)
+- Titles are short: "Skyr", not "Skyr Icelandic style strained yogurt < 10 % fat in dry matter". On Today, on Eat, in messages, recents, favourites and saved meals. The full name stays in the search, on the food's own page and when I open an entry. If I've renamed an entry, my name counts.
+- "Eaten" is grouped by meal: one heading with the time and the sum ("Breakfast, 07:42, 337 kcal, 29 g"), the foods below it. A meal with one entry stays one line, and things between meals keep their own lines, because they aren't one meal.
 
 **Other ways to log, fastest first**
 1. **My meals:** saved meals, sorted by what I usually eat at this meal.
@@ -348,7 +358,9 @@ I cook for two or three and eat a share, so this has to be good:
 - **Raw or cooked must be impossible to miss.** 100 g of dry rice and 100 g of cooked rice differ by almost three times. For rice, pasta, pulses, meat, fish and potatoes, search results show "raw/dry" or "cooked" right in the name, side by side, and the app remembers which one I use. The same goes for the AI helper.
 - **Kitchen scale helper:** I can type the running total on the scale, and the app works out what I just added.
 - At the end: name it, then **Save as meal**. From then on I just pick it from my meals.
-- **Portions:** number of servings, **or** weight of the finished pot and grams on my plate, **or** a share ("about 40%"). It remembers my usual share.
+- **Portions:** the servings I ate, **or** weight of the finished pot and grams on my plate, **or** a share ("about 40%"). It remembers my usual share.
+  - **Servings means what I ate** (changed 30 December 2026: the field asked for the servings in the pot, and one plate was logged as the whole pot): "Servings I ate: 1 of 2", in steps of ½, never more than the pot holds. How many are in the pot belongs to the meal and is changed there.
+  - A new pot with servings starts on 1, with the button ready: "Log 1 of 2, 1,235 kcal, 63 g". Until I've logged it once, the list says "1 of 2 servings, 1,235 kcal". A pot without servings asks for a share. Shares I saved before stay as they are.
 - Anything I already logged can be turned into a saved meal, and several diary entries can be combined into one.
 - Duplicate and adjust a meal, scale it up or down, swap one ingredient.
 - Start with empty templates for dishes I actually cook, and let me fill in amounts: tofu stir-fry with rice, Korean beef and rice, rice-cooker salmon rice with butter, oven potatoes with salmon, whole tomato rice, kimchi tuna rice, tabbouleh.
@@ -361,7 +373,7 @@ I cook for two or three and eat a share, so this has to be good:
 - **Offline base: Bundeslebensmittelschlüssel (BLS) 4.0** from the Max Rubner-Institut (blsdb.de), about 7,100 foods, free since December 2025. Keep only: German and English name, calories, protein, carbs, fat, fibre, sugar, saturated fat, salt. Convert it with a script into a compact file. **Check the terms on blsdb.de before committing it to a public repo.** If redistribution isn't clearly allowed, or the download needs a manual step, tell me, and let me import the file on the phone instead. (Settled 24 December 2026: the licence is CC BY 4.0 and names app development, so the database is part of the app, with the Max Rubner-Institut credited. No import, and no copy of it in Drive.)
 - **Barcodes: Open Food Facts API, v3.** Send the required custom User-Agent (a WebView can't set it, so use native HTTP). Their limits are 15 product lookups and 10 searches per minute, and search-as-you-type isn't allowed, so: type-ahead searches local data only, and online search is a separate button. Cache every scanned product. Credit Open Food Facts in the app and keep its data in its own table (open database licence).
 - **Good search is make or break.** The official names are stiff ("Reis poliert, gekocht") and there are dozens of variants. Order results: my own foods and meals, then simple everyday foods, then the rest. Write a test list of 40 everyday words in German and English (Reis, Ei, banana, Skyr, Haferflocken, chicken breast …); the obvious food must be in the top 3 for each. Show me that list.
-- **English name first, German small below** (added 30 December 2026), everywhere: search, amount, meal builder, diary, shopping list, and the list as text ("Cucumber raw (Gurke roh): 750 g"). On the shopping list the German name is in the normal text colour, because it's what the shelf says. Packs keep the name on the pack, my own foods and meals keep my names. Inside the app the German name stays the main one, because raw or cooked is recognised by it. Foods from the database in my saved and usual meals switch over by themselves; old diary entries stay as they are.
+- **English name first, German small below** (added 30 December 2026), in the search, the amount, the meal builder, an entry I open, the shopping list, and the list as text ("Cucumber raw (Gurke roh): 750 g"). The diary's own lists show only the short English name (6.2). On the shopping list the German name is in the normal text colour, because it's what the shelf says. Packs keep the name on the pack, my own foods and meals keep my names. Inside the app the German name stays the main one, because raw or cooked is recognised by it. Foods from the database in my saved and usual meals switch over by themselves; old diary entries stay as they are.
 - Scan with Google's code scanner from Play services, so no camera permission is needed. Have its module downloaded when the app is installed, not at my first scan.
 - **One scan button, not three.** It starts with the barcode. If that finds nothing, the next step is the label, then typing.
 - Open Food Facts entries can be wrong. Flag impossible values (calories not matching the macros by more than 20%, over 900 kcal per 100 g) and let me correct them for myself.
@@ -539,6 +551,7 @@ Count from the moment the app is open. Test these, tell me the real number at ea
 | Saved meal | 3 taps |
 | Rough guess | 4 taps |
 | Scanned pack I've had before | 3 taps plus the scan |
+| A second food by search, for the same meal | 3 taps plus typing |
 | Start today's workout | 2 taps |
 | Photo of a meal, in the Claude app: from the photo taken to the list on screen | 6 taps plus sending in Claude |
 

@@ -1,6 +1,7 @@
 import { App as CapApp } from '@capacitor/app';
 import Dexie from 'dexie';
 import type { Entry, UsualMeal } from '../engine/food';
+import { shortName } from '../engine/foods';
 import { widgetPlan, type WidgetDay } from '../engine/widget';
 import { db, getMeta } from './db';
 import { isNative, Rack } from './native';
@@ -36,7 +37,7 @@ export async function widgetNow(now = Date.now()): Promise<WidgetDay[] | undefin
       taps: tapped,
     }),
     usuals,
-    planned: (day, meal) => entries.filter((e) => e.planned && e.day === day && e.meal === meal).map((e) => e.name ?? 'food').join(', ') || undefined,
+    planned: (day, meal) => entries.filter((e) => e.planned && e.day === day && e.meal === meal).map((e) => shortName(e, 'food')).join(', ') || undefined,
     leftover: (day) => potsFor(open, day)[0]?.pot.name,
     next: o.next.name,
     workoutOn: day.workout,

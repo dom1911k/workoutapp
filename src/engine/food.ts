@@ -1,6 +1,6 @@
 import { dayKey } from '../lib/day';
 import type { Keep, PotShare } from './pots';
-import { EAT_GAP, ROUGH_KCAL, ROUGH_PROTEIN_G } from './tuning';
+import { EAT_GAP, ROUGH_KCAL, ROUGH_PROTEIN_G, SAME_MEAL_MIN } from './tuning';
 
 /** §6.1, §6.2 my meals and their order, what's logged, and whether a day is complete. */
 
@@ -38,6 +38,8 @@ export interface MealItem extends Macros {
   prep?: 'raw' | 'cooked';
   /** §6.6 nothing in my foods or the database fitted, so these are the AI helper's own numbers. */
   guess?: boolean;
+  /** I gave it another name, which counts everywhere. */
+  named?: boolean;
   /** §6.6 the AI helper's food keeps its own name; this is the food its numbers come from. */
   from?: string;
 }
@@ -55,6 +57,8 @@ export interface Entry {
   name?: string;
   /** §6.4 one food from the database: its German name, as small print. */
   de?: string;
+  /** I gave it another name, which counts everywhere. */
+  named?: boolean;
   kcal?: number;
   protein?: number;
   carbs?: number;
@@ -184,6 +188,16 @@ export const nextMeal = (anchors: Anchor[], logged: Set<string>): Anchor | undef
 
 /** §6.2: the + button and scanning pick the next open meal and never ask first. After the last one: "Between meals". */
 export const mealAt = (anchors: Anchor[], logged: Set<string>): string => nextMeal(anchors, logged)?.id ?? BETWEEN;
+
+/**
+ * §6.2 a meal is often more than one food: for a while after the last one, + and the scan still
+ * belong to that meal. After that it's the next open one.
+ */
+export function mealNow(anchors: Anchor[], entries: Entry[], now: number): string {
+  const last = entries.filter((e) => e.kind === 'food' && !e.planned && e.at <= now).reduce<Entry | undefined>((a, e) => (a && a.at > e.at ? a : e), undefined);
+  if (last && now - last.at <= SAME_MEAL_MIN * 60_000 && (last.meal === BETWEEN || anchors.some((a) => a.id === last.meal))) return last.meal;
+  return mealAt(anchors, loggedMeals(entries));
+}
 
 /** §3 were two meals or snacks in a row this day ever too far apart? Undefined: can't be judged. */
 export function noLongGap(anchors: Anchor[], day: string, entries: Entry[]): boolean | undefined {

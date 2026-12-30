@@ -12,6 +12,8 @@ export interface OpenPot {
   left: number;
   /** My usual portion of this dish, if I have one. */
   usual?: number;
+  /** How many servings were in it, if I said so. */
+  servings?: number;
   /** The one tap: the rest, or my usual portion. */
   offer: { share: number; rest: boolean };
   /** Planned, not cooked yet (§6.2): only there to plan its leftovers. */
@@ -35,7 +37,7 @@ export async function openPots(today = dayKey()): Promise<OpenPot[]> {
     if (!left || (toCook && pot.cooked < today)) continue;
     const meal = pot.mealId ? ((await db.meals.get(pot.mealId)) as unknown as SavedMeal | undefined) : undefined;
     const usual = meal?.pot?.usualShare;
-    out.push({ pot, left, usual, offer: firstOffer(left, usual), ...(toCook ? { toCook } : {}) });
+    out.push({ pot, left, usual, servings: pot.servings ?? meal?.pot?.servings, offer: firstOffer(left, usual), ...(toCook ? { toCook } : {}) });
   }
   return out;
 }
@@ -45,7 +47,7 @@ export const potsFor = (open: OpenPot[], day: string) => open.filter((o) => offe
 
 /** The first portion of a freshly cooked pot was logged and something is kept. */
 export async function startPot(m: { id: string; name: string; items: MealItem[]; pot?: SavedMeal['pot'] }, day: string, share: number, keep: Keep): Promise<CookedPot | undefined> {
-  const pot: CookedPot = { id: newId(), mealId: m.id, name: m.name, cooked: day, at: Date.now(), items: m.items, ...(m.pot?.potG ? { potG: m.pot.potG } : {}), gone: goneAfter(share, keep) };
+  const pot: CookedPot = { id: newId(), mealId: m.id, name: m.name, cooked: day, at: Date.now(), items: m.items, ...(m.pot?.potG ? { potG: m.pot.potG } : {}), ...(m.pot?.servings ? { servings: m.pot.servings } : {}), gone: goneAfter(share, keep) };
   if (!leftOf(pot, [{ pots: [{ id: pot.id, share }] }])) return undefined;
   await db.pots.put(pot as never);
   return pot;

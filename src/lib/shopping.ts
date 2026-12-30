@@ -1,5 +1,5 @@
 import type { Entry, SavedMeal, UsualMeal } from '../engine/food';
-import type { Food } from '../engine/foods';
+import { shortName, type Food } from '../engine/foods';
 import type { CookedPot } from '../engine/pots';
 import { plannedOn, planToday, shoppingList, usualTimes, type ShoppingPlan } from '../engine/shopping';
 import { dayKey } from './day';
@@ -28,6 +28,6 @@ export async function shopping(today = dayKey()) {
     times: usualTimes(usuals, plan, entries),
     meals: meals.sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0) || a.name.localeCompare(b.name)),
     // The dish by its own name: the diary's "Chili, 40 %" is only my share.
-    planned: plannedOn(plan, d).map((e) => ({ id: e.id, day: e.day, mealId: e.mealId, name: meals.find((m) => m.id === e.mealId)?.name ?? e.name ?? 'a meal' })),
+    planned: plannedOn(plan, d).map((e) => ({ id: e.id, day: e.day, mealId: e.mealId, name: meals.find((m) => m.id === e.mealId)?.name ?? shortName(e, 'a meal') })),
   };
 }

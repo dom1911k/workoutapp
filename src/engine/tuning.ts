@@ -242,6 +242,8 @@ export const REALLY_WEIGHT_JUMP_KG = 5;
  * meals". `togetherMin`: two main meals this close were logged together, not eaten together.
  */
 export const EAT_GAP = { h: 4, minH: 3, maxH: 6, noteMin: 45, notes: 1, restMin: 60, longestH: 6, togetherMin: 20 } as const;
+/** §6.2 this long after the last food, + and the scan button still belong to that meal. */
+export const SAME_MEAL_MIN = 45;
 /** §10.1 all main meals done and more than this left: a snack is offered. */
 export const SNACK_ROOM_KCAL = 250;
 /** §6.2 yesterday’s missing meal is asked about until this many of today’s main meals are logged or skipped. */
