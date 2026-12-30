@@ -62,10 +62,10 @@ describe('readiness and the lighter week', () => {
 
 describe('time left (§5.7)', () => {
   it('defaults until there are enough sets to learn from, then my pace', () => {
-    expect(learnedPace({ main: [200], accessory: [] })).toEqual({ main: 210, accessory: 110 });
-    expect(learnedPace({ main: [180, 190, 200, 170, 185, 175, 3000], accessory: [] }).main).toBe(185);
+    expect(learnedPace({ main: [200], accessory: [], test: [] })).toEqual({ main: 210, accessory: 110, test: 120 });
+    expect(learnedPace({ main: [180, 190, 200, 170, 185, 175, 3000], accessory: [], test: [] }).main).toBe(185);
   });
   it('remaining sets × pace', () => {
-    expect(minutesLeft({ main: 3, warmups: 0, accessory: 6 }, { main: 200, accessory: 100 })).toBe(20);
+    expect(minutesLeft({ main: 3, warmups: 0, accessory: 6, test: 0 }, { main: 200, accessory: 100, test: 120 })).toBe(20);
   });
 });

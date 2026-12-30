@@ -2,10 +2,10 @@ import { lighterWeekDue, lowDay, nextInQueue, queueFrom, sameMusclesAsYesterday,
 import { programme as programmeById, fill } from '../engine/programme';
 import { bestOf } from '../engine/strength';
 import { GAP, STALE_SESSION_HOURS } from '../engine/tuning';
-import type { Programme, SessionTemplate } from '../engine/types';
+import type { Programme, SessionTemplate, Size } from '../engine/types';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta } from './db';
-import { activeSession, type SessionRow } from './session';
+import { activeSession, minutesOf, paceNow, planSession, type SessionRow } from './session';
 import { steer } from './phases';
 import { asDone, doneSessions, fillContext, getSettings, noRecord, reentryWeeksForGap, toHistory, type TrainingSettings } from './training';
 
@@ -22,6 +22,10 @@ export interface Overview {
   dots: { filled: number; total: number };
   /** How many exercises the next session has in its full size. */
   exercises: number;
+  /** §6.7 the size it starts in: mine, or Short for the first one after being ill. */
+  size: Size;
+  /** About how many minutes that takes, by the same calculation as in the workout (§5.7). */
+  minutes: number;
   phase: string;
   /** §10.1 `open`: offered today. `rest`: the week's workouts are done. `none`: trained today, or "Not today". */
   workout: 'open' | 'rest' | 'none';
@@ -89,6 +93,10 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
   const prefsCard = !(await getMeta('prefsCardDone', false)) && daysBetween(settings.returnDay, today) < 14;
   const recordsCard = done.length > 0 && !(await getMeta('recordsCardDone', false)) && (await db.pastRecords.count()) === 0 && !Object.keys(await noRecord()).length;
 
+  const mine = settings.size ?? 'full';
+  const size = mine === 'full' && (await getMeta('shortNext', false)) ? 'short' : mine;
+  const minutes = minutesOf(await planSession(next, size), [], await paceNow());
+
   return {
     today,
     settings,
@@ -98,6 +106,8 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
     queue: queueFrom(p, next),
     dots,
     exercises: planned.length,
+    size,
+    minutes,
     phase: st.line,
     workout: trainedToday || restToday ? 'none' : dots.filled >= p.sessions.length ? 'rest' : 'open',
     active,

@@ -1266,6 +1266,99 @@ try {
     }),
   );
 
+  // ---- Stage 10 C: honest time, how a new exercise felt, My meals, the message bar on a tall sheet ----
+  await Promise.all(
+    (ONLY && ONLY !== '12' ? [] : SCHEMES).map(async (scheme) => {
+      const day = '2027-01-12';
+      const fresh = async (time, how) => {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForFunction(() => window.rackDemo);
+        await page.evaluate(how, day);
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        return page;
+      };
+      const min = async (page) => Number((await page.locator('body').innerText()).match(/about (\d+) min/)?.[1]);
+      const time = async () => {
+        const page = await fresh('18:00', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.weigh(d, 85), await window.rackDemo.food(d, { lunch: 'wrap' })));
+        await shots(page, 'time-today', scheme, 1);
+        const said = [await min(page)];
+        await tap(page, /^Train$/);
+        await shots(page, 'time-train', scheme, 1);
+        said.push(await min(page));
+        await tap(page, 'Get ready');
+        await shots(page, 'time-ready', scheme, 2);
+        await page.getByRole('button', { name: /^Start Upper A/ }).click();
+        await page.waitForTimeout(600);
+        await shots(page, 'time-workout', scheme, 1);
+        said.push(await min(page));
+        await tap(page, /: size, order and more$/);
+        await shots(page, 'time-sizes', scheme, 1);
+        if (said.some((m) => !m || m !== said[0])) throw new Error(`Today, Train and the workout don't agree: ${said.join(', ')} minutes`);
+        await page.context().close();
+      };
+      const feel = async (left, name) => {
+        const page = await fresh('18:40', left === 1 ? async (d) => (await window.rackDemo.setup(d), await window.rackDemo.almost('lower-a', {}, 1)) : async (d) => (await window.rackDemo.setup(d), await window.rackDemo.almost('lower-a', {}, 'squat')));
+        // An open workout comes up by itself. In a pair the other one may be done already, so only that one is asked about.
+        if ((await page.getByText(/how do you feel about it\?/i).count()) !== (left === 1 ? 1 : 0)) throw new Error('The feeling question isn’t there exactly after a last set.');
+        await page.getByRole('button', { name: /^Done as planned/ }).click();
+        await page.waitForTimeout(500);
+        await shots(page, name, scheme, 1);
+        if (left !== 1) {
+          await page.getByRole('radio', { name: '4', exact: true }).click();
+          await page.waitForTimeout(300);
+          await shots(page, `${name}-said`, scheme, 1);
+          await page.getByRole('button', { name: 'Don’t want to' }).click();
+          await page.waitForTimeout(400);
+          await shots(page, `${name}-dont`, scheme, 1);
+          await page.getByRole('button', { name: 'Skip rest' }).click();
+          await page.waitForTimeout(400);
+          if (await page.getByText(/how do you feel about it\?/i).count()) throw new Error('The feeling question is still there after the answer.');
+        }
+        await page.context().close();
+      };
+      const meals = async () => {
+        const page = await fresh('12:40', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.weigh(d, 85)));
+        await tap(page, /^Eat$/);
+        await tap(page, /^My meals$/);
+        await shots(page, 'mine-some', scheme, 2);
+        await tap(page, /^Set a usual meal/);
+        await shots(page, 'mine-which', scheme, 1);
+        await closeSheets(page);
+        await page.evaluate(() => window.rackDemo.noMeals());
+        await page.waitForTimeout(400);
+        await shots(page, 'mine-none', scheme, 1);
+        await page.context().close();
+      };
+      const bar = async () => {
+        const page = await fresh('12:40', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.weigh(d, 85), await window.rackDemo.food(d)));
+        await addFood(page);
+        await inSheet(page, 'Rough guess');
+        await inSheet(page, /650/);
+        await addFood(page);
+        // With the phone's keyboard open the sheet reaches up to the edge.
+        await page.setViewportSize({ width: 412, height: 440 });
+        await inSheet(page, 'Describe');
+        await shots(page, 'bar-tall', scheme, 1);
+        const clear = await page.evaluate(() => {
+          const box = (e) => e.getBoundingClientRect();
+          const note = box(document.querySelector('.note'));
+          const sheet = [...document.querySelectorAll('[aria-modal=true]')].pop();
+          return [sheet.querySelector('h2'), sheet.querySelector('[aria-label=Close]')].every((e) => box(e).bottom <= note.top || box(e).top >= note.bottom);
+        });
+        if (!clear) throw new Error('The message bar covers the title or the X.');
+        await page.context().close();
+      };
+      await time();
+      await Promise.all([feel(1, 'feel-end'), feel(2, 'feel-rest'), meals(), bar()]);
+    }),
+  );
+
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 

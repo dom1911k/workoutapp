@@ -9,7 +9,6 @@ import { ActiveCard, GymCards, OfferCards } from '../components/TrainCards';
 import { Button, Heading, Hero, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { WeekDots } from '../components/Week';
 import { fill } from '../engine/programme';
-import { SIZE_MINUTES } from '../engine/tuning';
 import { setMeta } from '../lib/db';
 import { answerFresh, freshNow } from '../lib/fresh';
 import { trainOverview } from '../lib/overview';
@@ -35,7 +34,7 @@ export function TrainScreen({ nav }: { nav: Nav }) {
           <ActiveCard nav={nav} o={o} bare />
         </Hero>
       ) : (
-        <Hero title={`${o.next.name} is next`} sub={`${o.workout === 'rest' ? 'If you feel like it' : 'Whenever it suits you'}, ${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min`} art={<RackArt />}>
+        <Hero title={`${o.next.name} is next`} sub={`${o.workout === 'rest' ? 'If you feel like it' : 'Whenever it suits you'}, about ${o.minutes} min`} art={<RackArt />}>
           {!!names?.length && <p className="!mt-3 text-[15px] leading-snug text-soft">{names.join(', ').replace(/^./, (c) => c.toUpperCase())}</p>}
           <OfferCards o={o} />
           <Button className="w-full" onClick={() => nav.open('start', { t: o.next.id })}>

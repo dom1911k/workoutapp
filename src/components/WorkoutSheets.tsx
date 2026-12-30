@@ -7,10 +7,9 @@ import { PATTERN_NAMES } from '../engine/library';
 import { canDo, heaviestDumbbell, tooLight } from '../engine/gym';
 import type { Exercise, Joint, Pref, Size, Slot } from '../engine/types';
 import { db, getMeta, newId, setMeta } from '../lib/db';
-import { addExercise, addSet, doNext, startTestAt, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
+import { addExercise, addSet, doNext, minutesOf, paceNow, startTestAt, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
 import { chooseForGood, exerciseById, fillContext, saveSetupNote, setNoRecord, setPref, setSlow, setupNote, type PainStop } from '../lib/training';
 import { fmtKg } from '../lib/num';
-import { SIZE_MINUTES } from '../engine/tuning';
 import { NumberField, Seg, TextField } from './inputs';
 import { GreenPill } from './Green';
 import { Sheet } from './Sheet';
@@ -224,6 +223,7 @@ const Act = ({ icon: Icon, children, sub, onClick }: { icon: LucideIcon; childre
 /** More: one more set, skip, undo, the size, another exercise first, finish. */
 export function MenuSheet({ session, sets, item, onClose, onUndo, onFinish, onAdd }: { session: SessionRow; sets: SetRow[]; item?: PlanItem; onClose: () => void; onUndo: () => void; onFinish: () => void; onAdd: () => void }) {
   const later = visibleItems(session, sets).filter((i) => !i.skipped && !i.ended && i.key !== item?.key && order(session, sets).some((x) => x.item.key === i.key && !isDone(sets, x)));
+  const pace = useLiveQuery(paceNow, []);
   const skip = async () => {
     const started = sets.some((r) => r.itemKey === item!.key);
     await updateItem(session, item!.key, started ? { ended: true } : { skipped: true });
@@ -266,11 +266,11 @@ export function MenuSheet({ session, sets, item, onClose, onUndo, onFinish, onAd
       <div className="space-y-2">
         <h3 className="px-1 text-[17px]">Size</h3>
         <Seg<Size>
-          options={(['full', 'short', 'minimum'] as Size[]).map((v) => ({ value: v, label: v === 'full' ? 'Full' : v === 'short' ? 'Short' : 'Minimum', sub: `${SIZE_MINUTES[v][0]}–${SIZE_MINUTES[v][1]} min` }))}
+          options={(['full', 'short', 'minimum'] as Size[]).map((v) => ({ value: v, label: v === 'full' ? 'Full' : v === 'short' ? 'Short' : 'Minimum', sub: pace && `${minutesOf(session, sets, pace, v)} min left` }))}
           value={session.size}
           onChange={async (size) => {
             await db.sessions.put({ ...session, size } as never);
-            toast(`${size === 'full' ? 'Full' : size === 'short' ? 'Short' : 'Minimum'}: about ${SIZE_MINUTES[size][0]}–${SIZE_MINUTES[size][1]} min. What you did is kept.`, 3000);
+            toast(`${size === 'full' ? 'Full' : size === 'short' ? 'Short' : 'Minimum'}${pace ? `, about ${minutesOf(session, sets, pace, size)} min left` : ''}. What you did is kept.`, 3000);
           }}
         />
       </div>
@@ -297,16 +297,22 @@ export function MenuSheet({ session, sets, item, onClose, onUndo, onFinish, onAd
   );
 }
 
-/** §4: the first time an exercise comes up: how do you feel about it? Only Like it and Fine are suggested again. */
-export function PrefRow({ item, session, onSwap }: { item: PlanItem; session: SessionRow; onSwap: () => void }) {
+/** §4 a new exercise, asked once, after its last set (30 December 2026). No answer means Fine. Only Like it and Fine are suggested again. */
+export function PrefRow({ item, session }: { item: PlanItem; session: SessionRow }) {
   const choose = async (p: Pref) => {
     await setPref(item.exerciseId, p);
     await updateItem(session, item.key, { askPref: false });
-    if (p === 'dont' || p === 'cant') onSwap();
+    if (p === 'dont' || p === 'cant')
+      toast('Rack picks something else next time.', {
+        undo: async () => {
+          await db.exercisePrefs.delete(item.exerciseId);
+          await updateItem((await db.sessions.get(session.id)) as unknown as SessionRow, item.key, { askPref: true });
+        },
+      });
   };
   return (
     <section className="surface space-y-2.5 px-3 py-3.5">
-      <h2 className="px-1.5 text-[16px] leading-snug tracking-[-0.012em]">New exercise. How do you feel about it?</h2>
+      <h2 className="px-1.5 text-[16px] leading-snug tracking-[-0.012em]">{item.name}: how do you feel about it?</h2>
       <div className="grid grid-cols-4 gap-1.5">
         {(
           [

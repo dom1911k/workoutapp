@@ -172,7 +172,8 @@ body,
 }
 
 /* The undo note: above the tab bar or the buttons of a workout, never over them. While a sheet is
-   open it goes to the top, because the sheet's own buttons are at the bottom. */
+   open it goes to the top, because the sheet's own buttons are at the bottom; Toast moves it below
+   the title of a sheet that reaches up there. */
 .note {
   bottom: calc(var(--note) + env(safe-area-inset-bottom));
 }

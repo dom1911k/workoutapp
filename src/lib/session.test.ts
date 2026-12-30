@@ -2,8 +2,9 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { presetGym } from '../engine/gym';
 import { template } from '../engine/programme';
+import { DEFAULT_SET_PACE_S, SIZE_MINUTES } from '../engine/tuning';
 import { db } from './db';
-import { answerReserve, current, finishSession, logSet, nextPrescription, order, outgrown, planSession, restAfter, setsOf, startSession, startTestAt, undoLast, type SessionRow } from './session';
+import { addSet, answerReserve, current, finishSession, logSet, minutesOf, newJustDone, nextPrescription, order, outgrown, paceNow, planSession, restAfter, setsOf, startSession, startTestAt, undoLast, type SessionRow } from './session';
 import { ensurePhases } from './phases';
 import { answerOutgrown, changedNow, chooseForGood, defaultSettings, defaultsSeen, gymIsRight, gymToCheck, historyFor, saveGym, saveOldRecord, saveSettings, setNoRecord, setSlow } from './training';
 
@@ -81,6 +82,59 @@ describe('a whole first session (Upper A, Re-entry week 1)', () => {
     expect(keys.size).toBe(3);
     const m = await planSession(template('upper-a')!, 'minimum');
     expect(new Set(order(m, []).map((x) => x.item.exerciseId))).toEqual(new Set(['bench']));
+    vi.useRealTimers();
+  });
+
+  it('§5.7 the time promised before the workout is what it comes to, test sets included', async () => {
+    const real = (rows: { kind: string; role: string }[]) =>
+      rows.reduce((s, x) => s + (x.kind === 'warmup' ? DEFAULT_SET_PACE_S.main * 0.4 : x.kind === 'calibration' ? DEFAULT_SET_PACE_S.test : x.role === 'accessory' ? DEFAULT_SET_PACE_S.accessory : DEFAULT_SET_PACE_S.main), 0) / 60;
+    let at = new Date('2027-01-04T18:00:00').getTime();
+    for (const id of ['upper-a', 'lower-a', 'upper-b', 'lower-b', 'upper-a', 'lower-a', 'upper-b', 'lower-b']) {
+      vi.setSystemTime(at);
+      let s = await planSession(template(id)!, 'full');
+      await startSession(s);
+      const promised = minutesOf(s, [], await paceNow());
+      expect(promised).toBeGreaterThanOrEqual(SIZE_MINUTES.full[0] - 5);
+      expect(promised).toBeLessThanOrEqual(SIZE_MINUTES.full[1] + 5);
+      // After the first set: that one less, not half of it gone.
+      const first = await logSet(s, current(s, [])!, { weight: current(s, [])!.set.weight, reps: 8 });
+      s = first.session;
+      expect(minutesOf(s, await setsOf(s.id), await paceNow())).toBeGreaterThanOrEqual(promised - 6);
+      if (current(s, await setsOf(s.id)) === undefined || first.row.kind === 'calibration') s = (await answerReserve(s, first.row, 5)).session;
+      s = await doAll(s, (kind, w) => (kind === 'calibration' ? ((w ?? 0) >= 32.5 ? 4 : 5) : 3));
+      const rows = await setsOf(s.id);
+      expect(minutesOf(s, rows, await paceNow())).toBe(0);
+      expect(Math.abs(real(rows) - promised)).toBeLessThanOrEqual(6);
+      await finishSession(s);
+      at += 2 * 24 * 3600_000;
+    }
+    vi.useRealTimers();
+  });
+
+  it('§4 a new exercise is asked about once, after its last set', async () => {
+    vi.setSystemTime(new Date('2027-01-04T18:00:00'));
+    let s = await planSession(template('upper-a')!, 'full');
+    await startSession(s);
+    const asked: string[] = [];
+    for (let n = 0; n < 80; n++) {
+      const x = current(s, await setsOf(s.id));
+      if (!x) break;
+      const r = await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: x.set.reps });
+      s = r.session;
+      // Between two test sets, before the answer: not yet.
+      if (x.set.kind === 'calibration') expect(newJustDone(s, await setsOf(s.id))).toBeUndefined();
+      if (x.set.ask) s = (await answerReserve(s, r.row, 4)).session;
+      const item = newJustDone(s, await setsOf(s.id));
+      if (item) asked.push(item.exerciseId);
+    }
+    expect(asked.slice().sort()).toEqual(s.items.map((i) => i.exerciseId).sort());
+    // One more set of the last one, and it isn't over yet.
+    s = await addSet(s, s.items[s.items.length - 1].key);
+    expect(newJustDone(s, await setsOf(s.id))).toBeUndefined();
+    await finishSession(s);
+    // Without an answer it's Fine, and next time it isn't new any more.
+    vi.setSystemTime(new Date('2027-01-08T18:00:00'));
+    expect((await planSession(template('upper-a')!, 'full')).items.some((i) => i.askPref)).toBe(false);
     vi.useRealTimers();
   });
 

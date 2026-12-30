@@ -56,8 +56,12 @@ export const KJ_PER_KCAL = 4.184;
 /** §5.1: sessions a week the dots aim for. More dots appear if you do more. */
 export const SESSIONS_PER_WEEK = 4;
 
-/** §5.1: what each session size takes, in minutes (shown in the app as a rough length). */
-export const SIZE_MINUTES = { full: [50, 60], short: [25, 30], minimum: [10, 15] } as const;
+/**
+ * §5.1: what each session size takes, in minutes, where there's no plan to work it out from (quick
+ * start, settings, review). It said 50–60, 25–30 and 10–15 until 30 December 2026: that was more
+ * than the plans come to at the default pace (session.test.ts keeps the two together).
+ */
+export const SIZE_MINUTES = { full: [35, 50], short: [20, 35], minimum: [10, 15] } as const;
 
 /** §5.3: first guess for a set of 8, as a share of the old best estimated max, by time off. */
 export const FIRST_GUESS_SHARE = { under4w: 0.65, w4to8: 0.6, longer: 0.5 } as const;
@@ -189,8 +193,10 @@ export const OLD_RECORD_REPS = 5;
 
 export const REST_S = { heavy: 180, main: 150, accessory: 75, afterPair: 90, test: 60 } as const;
 
-/** §5.7: rough pace before there is any history, in seconds per set including rest. */
-export const DEFAULT_SET_PACE_S = { main: 210, accessory: 110 } as const;
+/** §5.7: rough pace before there is any history, in seconds per set including rest. Easy test sets rest a minute. */
+export const DEFAULT_SET_PACE_S = { main: 210, accessory: 110, test: 120 } as const;
+/** §5.7 (30 December 2026) test sets it usually takes to find a main lift's weight: with an old record or a search to go on from, and from the lightest weight up. */
+export const USUAL_TESTS = { known: 2, none: 5 } as const;
 
 /** §5.6 pain levels. */
 export const PAIN = { noteUpTo: 2, swapUpTo: 5, repeatTimes: 3, repeatDays: 21 } as const;

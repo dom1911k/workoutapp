@@ -24,7 +24,7 @@ import { decide, lastAte, mealsOver, PHOTO, REVIEW, TRAIN, WEIGH, YESTERDAY } fr
 import { PHASE_NAMES } from '../engine/phases';
 import { dayPicture } from '../engine/targets';
 import { topUpNow, topUpSentence } from '../engine/topUp';
-import { SIZE_MINUTES, TODAY_ROWS, VACATION_SESSION_MIN } from '../engine/tuning';
+import { TODAY_ROWS, VACATION_SESSION_MIN } from '../engine/tuning';
 import { activitiesBetween } from '../lib/activities';
 import { addDays, afterMidnight, dayKey } from '../lib/day';
 import { setMeta } from '../lib/db';
@@ -98,8 +98,8 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries) : undefined;
   const trained = o.done.filter((x) => x.day === today);
   const trend = w.collecting ?? (w.last ? `Trend ${fmtWeight(w.last.trend)} kg` : undefined);
-  const minutes = `${SIZE_MINUTES[o.settings.size ?? 'full'].join('–')} min`;
-  const facts = [...((o.settings.size ?? 'full') === 'full' ? [`${o.exercises} exercises`] : []), minutes];
+  const minutes = `about ${o.minutes} min`;
+  const facts = [...(o.size === 'full' ? [`${o.exercises} exercises`] : []), minutes];
 
   // ---- Moving things around: every one with Undo ----
   const nameOf = (id: string) => (id === WEIGH ? 'Weigh-in' : id === TRAIN ? o.next.name : id === REVIEW ? 'Weekly review' : (extras.find((x) => x.id === id)?.name ?? mealName(f.anchors, id)));

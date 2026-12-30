@@ -118,20 +118,21 @@ export async function oldGym() {
   await setMeta('gymChecked', false);
   await setMeta('defaultsSeen', false);
 }
-/** A workout with these numbers (weight, reps, how many more) for some exercises, up to its last set; that one is left for the screen. */
-export async function almost(templateId: string, lifts: Record<string, [number, number, number]>, all = false) {
+/** A workout with these numbers (weight, reps, how many more) for some exercises, up to its last set; that one is left for the screen (or none, or from the last set of this exercise). */
+export async function almost(templateId: string, lifts: Record<string, [number, number, number]>, all: boolean | string = false) {
   let s = await planSession(template(templateId)!, 'full');
   await startSession(s);
   for (let n = 0; n < 80; n++) {
     const sets = await setsOf(s.id);
     const open = order(s, sets).filter((x) => !isDone(sets, x));
-    if (open.length <= (all ? 0 : 1)) break;
+    if (open.length <= (all === true ? 0 : 1)) break;
+    if (open[0].item.exerciseId === all && open[0].set.kind !== 'calibration' && open.filter((x) => x.item === open[0].item).length === 1) break;
     const mine = lifts[open[0].item.exerciseId];
     const warm = open[0].set.kind === 'warmup';
     const r = await logSet(s, open[0], { weight: mine && !warm ? mine[0] : open[0].set.weight, band: open[0].set.band, reps: mine && !warm ? mine[1] : open[0].set.reps });
     s = open[0].set.ask ? (await answerReserve(r.session, r.row, mine?.[2] ?? 2)).session : r.session;
   }
-  if (all) await finishSession(s);
+  if (all === true) await finishSession(s);
   return s.id;
 }
 

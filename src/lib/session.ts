@@ -2,9 +2,9 @@ import { libraryExercise } from '../engine/library';
 import { adjustAfterSet, afterCalibration, barIsLight, calibrationNext, oneSetFewer, prescribe, warmups, type Mode, type Prescription } from '../engine/prescribe';
 import { fullBar, loadsFor, roundDown } from '../engine/plates';
 import { fill, harderOptions, sized, template, type FilledBlock } from '../engine/programme';
-import type { Readiness } from '../engine/queue';
+import { learnedPace, minutesLeft, type Pace, type Readiness } from '../engine/queue';
 import { gettingLight, isSmall, ladder } from '../engine/small';
-import { REST_S } from '../engine/tuning';
+import { REST_S, USUAL_TESTS } from '../engine/tuning';
 import type { BackTo, Exercise, ExerciseHistory, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot, TrainingPhase } from '../engine/types';
 import { dayKey } from './day';
 import { db, newId, setMeta } from './db';
@@ -104,6 +104,8 @@ export interface PlanItem {
   /** Never done and no old record, so its weight has to be found from nothing: "What would you manage for 8, easily?" (§5.3). */
   askFirst?: boolean;
   note?: string;
+  /** How many test sets finding this weight usually takes, for the time (§5.7). */
+  tests?: number;
   /** First time this exercise comes up: ask how I feel about it (§4). */
   askPref?: boolean;
   /** Bench and squat: the safety line on the first warm-up set (§5.6). */
@@ -208,6 +210,7 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
     reason: p.reason,
     last: p.last,
     askPref: !seen,
+    tests: p.mode === 'calibrate' ? USUAL_TESTS[history.length || records.length ? 'known' : 'none'] : undefined,
     slow: slow || undefined,
     askFirst: (p.mode === 'calibrate' && !history.length && !records.length && !(await noRecord())[e.id]) || undefined,
     safety: needsSafety(e),
@@ -295,6 +298,56 @@ export interface Slotted {
   item: PlanItem;
   idx: number;
   set: PlannedSet;
+}
+
+/** §4 the exercise whose last set I just did, if it's new and I haven't said how I feel about it. */
+export function newJustDone(s: SessionRow, sets: SetRow[]): PlanItem | undefined {
+  const last = sets[sets.length - 1];
+  const item = last && s.items.find((i) => i.key === last.itemKey);
+  if (!item?.askPref || item.skipped || item.ended || !item.sets.every((_, idx) => isDone(sets, { item, idx }))) return undefined;
+  // A test set that still needs its answer: there's more to come.
+  return last.kind === 'calibration' && last.reserve === undefined ? undefined : item;
+}
+
+/**
+ * §5.7 about how many minutes this workout still takes, in one of its sizes: the same calculation
+ * on Today, on Train, on the start screen and in the workout (30 December 2026; the first three
+ * used to show a fixed length). While a weight is being found only the next test set is planned,
+ * so the usual number of them and the work sets after them are added.
+ */
+export function minutesOf(s: SessionRow, sets: SetRow[], pace: Pace, size = s.size): number {
+  const n = { warmups: 0, main: 0, accessory: 0, test: 0 };
+  for (const item of visibleItems({ ...s, size }, sets)) {
+    if (item.skipped || item.ended) continue;
+    const mine = item.role === 'accessory' ? 'accessory' : 'main';
+    item.sets.forEach((x, idx) => {
+      if (!isDone(sets, { item, idx })) n[x.kind === 'warmup' ? 'warmups' : x.kind === 'calibration' ? 'test' : mine]++;
+    });
+    if (item.mode !== 'calibrate' || item.sets.some((x) => x.kind !== 'warmup' && x.kind !== 'calibration')) continue;
+    const did = sets.filter((x) => x.itemKey === item.key && x.kind === 'calibration');
+    const open = item.sets.filter((x) => x.kind === 'calibration').length - did.length;
+    // Found, and that was the only work set; with the last answer still missing it isn't found yet.
+    if (!open && did[did.length - 1]?.reserve !== undefined) continue;
+    n.test += Math.max(0, (item.tests ?? USUAL_TESTS.known) - did.length - open);
+    n[mine] += item.workSets - 1;
+  }
+  return minutesLeft(n, pace);
+}
+
+/** §5.7 my real pace: the gaps between logged sets in the last sessions. */
+export async function paceNow(): Promise<Pace> {
+  const recent = ((await db.sessions.where('status').equals('done').reverse().sortBy('startedAt')) as unknown as SessionRow[]).slice(0, 6);
+  const gaps: Record<keyof Pace, number[]> = { main: [], accessory: [], test: [] };
+  for (const s of recent) {
+    if (s.past) continue;
+    const rows = await setsOf(s.id);
+    for (let i = 1; i < rows.length; i++) {
+      const item = s.items.find((it) => it.key === rows[i].itemKey);
+      if (!item || rows[i].kind === 'warmup') continue;
+      gaps[rows[i].kind === 'calibration' ? 'test' : item.role === 'accessory' ? 'accessory' : 'main'].push((rows[i].at - rows[i - 1].at) / 1000);
+    }
+  }
+  return learnedPace(gaps);
 }
 
 /**

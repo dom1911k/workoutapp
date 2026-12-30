@@ -11,7 +11,6 @@ import { Button, Fit, Name, Skeleton } from '../components/ui';
 import { AddExerciseSheet, EasyRow, MenuSheet, NoteSheet, PainSheet, PrefRow, SwapSheet } from '../components/WorkoutSheets';
 import { bandsByLevel } from '../engine/gym';
 import { changeBetween, changeTo, loadsFor, nearest, stepDown, stepUp, type Sleeve as SleeveT } from '../engine/plates';
-import { learnedPace, minutesLeft } from '../engine/queue';
 import { SECONDS_STEP, SMALL } from '../engine/tuning';
 import type { Gym } from '../engine/types';
 import { db, getMeta, setMeta } from '../lib/db';
@@ -26,7 +25,10 @@ import {
   finishSession,
   isDone,
   logSet,
+  minutesOf,
+  newJustDone,
   order,
+  paceNow,
   restAfter,
   setsOf,
   undoLast,
@@ -78,12 +80,14 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const session = useLiveQuery(() => db.sessions.get(id), [id]) as SessionRow | undefined | null;
   const sets = useLiveQuery(() => setsOf(id), [id]);
   const gym = useLiveQuery(async () => ((session ? await db.equipmentProfiles.get(session.gymId) : undefined) as unknown as Gym | undefined) ?? activeGym(), [session?.gymId]);
-  const pace = useLiveQuery(paceFromHistory, []);
+  const pace = useLiveQuery(paceNow, []);
   const [rest, setRest] = useState<Rest | null>(null);
   const [now, setNow] = useState(Date.now());
   const [lastRow, setLastRow] = useState<SetRow | null>(null);
   // Whether that set had a rest after it, and whether I answered "how many more" here, not on the rest screen.
   const [rested, setRested] = useState(false);
+  /** The set I tapped an answer for: the next question moves up. */
+  const [said, setSaid] = useState('');
   const [answeredHere, setAnsweredHere] = useState(false);
   const [why, setWhy] = useState('');
   const [sheet, setSheet] = useState<null | 'pain' | 'swap' | 'note' | 'menu' | 'add'>(null);
@@ -158,15 +162,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
 
   const seq = order(session, sets);
   const visible = visibleItems(session, sets).filter((i) => !i.skipped);
-  const remaining = seq.filter((s) => !s.item.ended && !isDone(sets, s));
-  const minutes = minutesLeft(
-    {
-      warmups: remaining.filter((s) => s.set.kind === 'warmup').length,
-      main: remaining.filter((s) => s.set.kind !== 'warmup' && s.item.role !== 'accessory').length,
-      accessory: remaining.filter((s) => s.item.role === 'accessory').length,
-    },
-    pace ?? learnedPace({ main: [], accessory: [] }),
-  );
+  const minutes = pace && minutesOf(session, sets, pace);
 
   const done = async () => {
     if (!x || busy) return;
@@ -247,6 +243,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const lastAnswered = lastRow ? (sets.find((r) => r.id === lastRow.id)?.reserve ?? undefined) : undefined;
   const answer = async (n: number) => {
     if (!lastRow) return;
+    setSaid(lastRow.id);
     if (!resting) setAnsweredHere(true);
     const r = await answerReserve(session, sets.find((s) => s.id === lastRow.id) ?? lastRow, n);
     if (r.note) toast(r.note, 3500);
@@ -277,6 +274,11 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
     </section>
   );
 
+  const fresh = newJustDone(session, sets);
+  const feeling = fresh && <PrefRow item={fresh} session={session} />;
+  // During a rest there's room for one question: how many more comes first, and moves down once it's answered.
+  const upFirst = said === lastRow?.id;
+
   // ---- Header: back (the workout keeps going), where you are, Finish ----
   const header = (
     <>
@@ -284,7 +286,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
         onBack={() => nav.back()}
         backLabel="Back (the workout stays open)"
         title={session.name}
-        sub={past ? 'logged later' : x ? `about ${minutes} min left` : sets.length ? 'all done' : undefined}
+        sub={past ? 'logged later' : x ? minutes !== undefined && `about ${minutes} min left` : sets.length ? 'all done' : undefined}
         onTitle={() => setSheet('menu')}
         titleLabel={`${session.name}: size, order and more`}
         right={x && <GreenPill onClick={() => void finish()}>Finish</GreenPill>}
@@ -335,6 +337,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
         }
       >
         {reserveQuestion}
+        {feeling}
         <div className="space-y-2 pt-4">
           <h1 className="text-[38px] leading-[1.08] tracking-[-0.04em]">{sets.length ? 'That was the last set' : session.free ? 'Pick your first exercise' : 'Nothing left to do'}</h1>
           <p className="text-[17px] leading-snug text-soft">
@@ -417,7 +420,9 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
             Skip rest
           </Button>
         </div>
+        {upFirst && feeling}
         {reserveQuestion}
+        {!upFirst && feeling}
         {menu(item)}
       </GreenPage>
     );
@@ -433,7 +438,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const askNow = askAfterRest && reserveQuestion;
   // In a pair, or with a question on the screen, "Why this weight" waits behind the small i.
   // It's about the work sets, so it isn't there while I warm up.
-  const tight = !!partner || !!askNow || !!item.askPref;
+  const tight = !!partner || !!askNow || (!rested && !!feeling);
   const info = tight && !warming && (
     <button onClick={() => setWhy(why === item.key ? '' : item.key)} aria-expanded={why === item.key} aria-label="Why this weight" className="tap flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-fill active:brightness-90">
       <Info size={22} strokeWidth={2} />
@@ -465,6 +470,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       }
     >
       {askNow}
+      {!rested && feeling}
       {easy && <EasyRow item={item} session={session} />}
       {partner && (
         // The pair: which half is on now. It moves on by itself.
@@ -556,7 +562,6 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
           </span>
         </div>
       )}
-      {item.askPref && <PrefRow item={item} session={session} onSwap={() => setSheet('swap')} />}
       {!tight && !warming && <p className="text-[15px] leading-snug text-soft">{item.reason}</p>}
 
       {sheet === 'pain' && <PainSheet session={session} item={item} onClose={() => setSheet(null)} onSwap={() => setSheet('swap')} onFinish={() => void finish()} />}
@@ -631,21 +636,5 @@ function SessionList({ session, sets, now, bandName }: { session: SessionRow; se
       <SyncLine className="mt-auto px-1 pt-4" />
     </>
   );
-}
-
-/** §5.7 "learned from my real pace": gaps between logged sets in the last sessions. */
-async function paceFromHistory() {
-  const recent = (await db.sessions.where('status').equals('done').reverse().sortBy('startedAt')).slice(0, 6) as unknown as SessionRow[];
-  const gaps = { main: [] as number[], accessory: [] as number[] };
-  for (const s of recent) {
-    if (s.past) continue;
-    const rows = await setsOf(s.id);
-    for (let i = 1; i < rows.length; i++) {
-      const item = s.items.find((it) => it.key === rows[i].itemKey);
-      if (!item || rows[i].kind === 'warmup') continue;
-      (item.role === 'accessory' ? gaps.accessory : gaps.main).push((rows[i].at - rows[i - 1].at) / 1000);
-    }
-  }
-  return learnedPace(gaps);
 }
 

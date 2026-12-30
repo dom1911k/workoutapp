@@ -10,18 +10,17 @@ import { GymCards, OfferCards } from '../components/TrainCards';
 import { Box, Button, Skeleton } from '../components/ui';
 import { template } from '../engine/programme';
 import { lowDay, READY, type Level, type Readiness } from '../engine/queue';
-import { OLD_RECORD_REPS, SIZE_MINUTES } from '../engine/tuning';
+import { OLD_RECORD_REPS } from '../engine/tuning';
 import type { Size } from '../engine/types';
-import { getMeta, setMeta } from '../lib/db';
+import { setMeta } from '../lib/db';
 import { fmtKg } from '../lib/num';
 import { trainOverview } from '../lib/overview';
-import { exerciseOf, planSession, startSession, type PlanItem, type SessionRow } from '../lib/session';
+import { exerciseOf, minutesOf, paceNow, planSession, startSession, type PlanItem, type SessionRow } from '../lib/session';
 import { fillContext, injuries, noRecord, saveOldRecord, setNoRecord } from '../lib/training';
 
 const SIZES = (['full', 'short', 'minimum'] as Size[]).map((v) => ({
   value: v,
   label: v === 'full' ? 'Full' : v === 'short' ? 'Short' : 'Minimum',
-  sub: `${SIZE_MINUTES[v][0]}–${SIZE_MINUTES[v][1]} min`,
 }));
 
 /** The check-in in one line: what isn't "ok" is named. */
@@ -100,9 +99,8 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
   const [lifted, setLifted] = useState<Lifted>({});
   // Anything that changes the plan: an answer below, another gym, an exercise kept.
   const changed = useLiveQuery(async () => JSON.stringify([await noRecord(), (await fillContext()).chosen, (await fillContext()).gym]), []);
-  const shortNext = useLiveQuery(() => getMeta<boolean>('shortNext', false), []);
-  // §6.7 after being ill, the first session back is a Short one.
-  const chosen = size ?? (shortNext && o?.settings.size === 'full' ? 'short' : o?.settings.size) ?? 'full';
+  const pace = useLiveQuery(paceNow, []);
+  const chosen = size ?? o?.size ?? 'full';
 
   useEffect(() => {
     if (!t || hurts === undefined) return;
@@ -160,7 +158,7 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
       }
     >
       <h1 className="text-[38px] leading-[1.08] tracking-[-0.04em]">{t.name}</h1>
-      <Seg options={SIZES} value={chosen} onChange={setSize} />
+      <Seg options={SIZES.map((x) => ({ ...x, sub: plan && pace && `${minutesOf(plan, [], pace, x.value)} min` }))} value={chosen} onChange={setSize} />
       <OfferCards o={o} />
       <GymCards />
       {o.sameMuscles.length > 0 && t.id === o.next.id && (
@@ -226,7 +224,7 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
           </span>
         </button>
       </div>
-      <p className="px-[18px] text-[15px] leading-snug text-soft">First, 3–5 minutes of bands and easy movement.</p>
+      <p className="px-[18px] text-[15px] leading-snug text-soft">First, 3–5 minutes of bands and easy movement, on top of that time.</p>
       {sheet && <HurtsSheet onClose={() => setSheet(false)} />}
     </GreenPage>
   );

@@ -97,19 +97,20 @@ export function lighterWeekDue(o: {
 
 /**
  * Seconds per set, learned from my real pace: the median gap between logged sets in recent
- * sessions, by main lifts and accessories. Before there's enough, the defaults.
+ * sessions, by main lifts, their test sets, and accessories. Before there's enough, the defaults.
  */
-export function learnedPace(gaps: { main: number[]; accessory: number[] }): { main: number; accessory: number } {
+export type Pace = Record<'main' | 'accessory' | 'test', number>;
+export function learnedPace(gaps: Record<keyof Pace, number[]>): Pace {
   const median = (xs: number[], fallback: number) => {
     const ok = xs.filter((x) => x > 20 && x < 900).sort((a, b) => a - b);
     return ok.length >= 6 ? ok[Math.floor(ok.length / 2)] : fallback;
   };
-  return { main: median(gaps.main, DEFAULT_SET_PACE_S.main), accessory: median(gaps.accessory, DEFAULT_SET_PACE_S.accessory) };
+  return { main: median(gaps.main, DEFAULT_SET_PACE_S.main), accessory: median(gaps.accessory, DEFAULT_SET_PACE_S.accessory), test: median(gaps.test, DEFAULT_SET_PACE_S.test) };
 }
 
 /** Roughly how many minutes are left: remaining sets × pace, warm-ups at half. */
-export function minutesLeft(remaining: { main: number; warmups: number; accessory: number }, pace: { main: number; accessory: number }): number {
-  const s = remaining.main * pace.main + remaining.warmups * pace.main * 0.4 + remaining.accessory * pace.accessory;
+export function minutesLeft(remaining: Record<keyof Pace | 'warmups', number>, pace: Pace): number {
+  const s = remaining.main * pace.main + remaining.test * pace.test + remaining.warmups * pace.main * 0.4 + remaining.accessory * pace.accessory;
   return Math.max(0, Math.round(s / 60));
 }
 

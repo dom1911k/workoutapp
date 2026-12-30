@@ -93,7 +93,7 @@ First screen: *Start fresh* or *Restore from a backup*, and what happens to my d
 4. **Does anything hurt right now, or is there an old injury to respect?** Body area and what triggers it. "No" is one tap.
 
 **Asked later, when it's needed:**
-- **Exercise preferences:** show the exercises of my first week only, with *Like it*, *Fine*, *Don't want to*, *Can't right now*. Everything is "Fine" until I say otherwise. New exercises get the same question the first time they come up. Only "Like it" and "Fine" are ever suggested.
+- **Exercise preferences:** show the exercises of my first week only, with *Like it*, *Fine*, *Don't want to*, *Can't right now*. Everything is "Fine" until I say otherwise. New exercises get the same question the first time they come up: once, after their last set, and no answer means *Fine* (changed 30 December 2026, it was on the screen from the first set on). Only "Like it" and "Fine" are ever suggested.
 - **My usual breakfast:** the first time I open Eat, or the first morning.
 - **What I could lift before:** on "Get ready", for main lifts I haven't done yet (5.3, changed 30 December 2026). Only if I skip that, a card after the first workout asks for my old records.
 - **Permissions:** each at the moment it's needed, with one sentence why. Notifications are asked when I start my first rest timer, or when the first note after a long gap would be due (6.1).
@@ -111,7 +111,7 @@ A **second equipment profile** ("Travel: bands only") can be added any time.
 - **No preferred days and no training time** (changed 24 December 2026). My days aren't regular, so any day can be a training day. Rack says "Lower B is up next, on whatever day you like." Today offers the workout before the last main meal, on any day, until the week's sessions are done; how that works is in 10.1.
 - If I trained the same muscles yesterday, suggest a rest day or a Short session that avoids them. I can ignore it.
 - The week shows 4 dots that fill up, and more if I do more. They reset on Monday without comment.
-- **Every session comes in three sizes:** *Full* (50–60 min), *Short* (25–30 min: main lift plus one pair of exercises), *Minimum* (10–15 min: one main lift, or bands only). All three fill a dot. History shows honestly which size it was. I can switch size before or during a session, and the app keeps the most important work. The queue moves on after any size.
+- **Every session comes in three sizes:** *Full* (35–50 min), *Short* (20–35 min: main lift plus one pair of exercises), *Minimum* (10–15 min: one main lift, or bands only). (Lengths corrected 30 December 2026: they said 50–60 and 25–30, but the plans never came to that.) All three fill a dot. History shows honestly which size it was. I can switch size before or during a session, and the app keeps the most important work. The queue moves on after any size.
 - **Free session:** pick exercises myself. Also fills a dot.
 
 ### 5.2 Programme slots
@@ -270,7 +270,7 @@ The message is always neutral: "Last session was 16 days ago. Starting a bit lig
 - **Rest timer** starts by itself: 2–3 min for main lifts, 60–90 s for accessories, 60 s after an easy test set (5.3). While it runs I see the next set. It must work with the **screen off** and the app in the background: vibration and sound at the end, with +30 s and skip in the notification. The sound must not stop my music, only lower it for a moment.
 - Warm-up sets can be ticked off one by one or all at once.
 - Add a set, skip, swap, reorder and leave a note. Undo always works.
-- A progress line shows how far I am and roughly how many minutes are left, learned from my real pace.
+- A progress line shows how far I am and roughly how many minutes are left, learned from my real pace. **Today, Train, "Get ready" and the workout use the same calculation** (30 December 2026: Train said "50–60 min", and a minute later the workout said "about 25 min left"). While a weight is being found, the usual number of test sets counts too.
 - **"Finish here" is always possible.** What I did is saved and counts. No "Are you sure you want to give up?"
 - Every set is saved the moment it's tapped. If Android kills the app mid-session, I reopen exactly where I was. If a session was left open for 3 hours, ask next time: *Finish it* or *Discard*.
 - End screen: what went up, any records, what's next, and what's harder when a weight has run out (5.4). Calm, one screen, no confetti. A record from an easy set says "at least": its real max is higher.
@@ -334,7 +334,7 @@ This replaces MyFitnessPal for me, so the basics I know from there have to be he
 - "Eaten" is grouped by meal: one heading with the time and the sum ("Breakfast, 07:42, 337 kcal, 29 g"), the foods below it. A meal with one entry stays one line, and things between meals keep their own lines, because they aren't one meal.
 
 **Other ways to log, fastest first**
-1. **My meals:** saved meals, sorted by what I usually eat at this meal.
+1. **My meals:** saved meals, sorted by what I usually eat at this meal. (The page My meals starts with the saved ones, then the usual meals that exist, with one line "Set a usual meal" for the rest. Changed 30 December 2026.)
 2. **Same as yesterday / last Tuesday.**
 3. **Scan a pack** (main way for lunch): scan, then choose *whole pack*, *half*, or grams. It remembers my last amount for that product and offers it first. If the pack size is unknown, ask once and remember it.
 4. **Search** the food database, German and English, umlauts optional, typing errors tolerated.
@@ -593,7 +593,7 @@ Plain words in the app, gym terms only behind a small "?":
 - **One big green card shows the one next thing.** Everything else is a white list or tile with hairlines on a calm, light green page. The workout is dark green from start to end, in light mode too.
 - **Apricot is only for the one next action on a screen**, plus progress inside a workout and planned food on a bar. Every other button is a filled shape or plain text. Red stays for deleting and for pain rules, yellow for the safety bars. Never red for food or weight, and never a meaning by colour alone.
 - **Lettering:** Manrope (500 to 800), built in. Normal case everywhere: no capitals, no typewriter letters, no numbers in boxes. Figures that change keep their width.
-- **Shapes:** big card 34 px corners, lists 30 px, buttons and chips fully round. No outlines around controls. One soft shadow, under the tab bar and the undo note.
+- **Shapes:** big card 34 px corners, lists 30 px, buttons and chips fully round. No outlines around controls. One soft shadow, under the tab bar and the undo note. The note is at the bottom; over an open sheet it's at the top, and on a sheet that reaches up there it stays below the title and the X (30 December 2026).
 - **Sizes:** main button 60 px, Done in a workout 84 px, round buttons 48 px, in a workout 64 px. Text 15 to 17 px. Touch targets at least 56 dp in a workout, 48 dp elsewhere.
 - **Drawings:** one per kind of card (scale, breakfast bowl, dinner bowl, plate, rack, night), drawn for Rack. A usual meal that isn't oats gets the plate. Weight plates are drawn in the colours of my own: 15 kg yellow, 10 kg green, 5 kg red, 2.5 kg blue, 1.25 kg black (changeable in my gym).
 - **Motion:** a new card rises a little and fades in (320 ms). Nothing moves with "reduce motion".

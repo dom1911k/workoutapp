@@ -12,7 +12,7 @@ import { useAi } from '../lib/ai';
 import { NumberField, Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
-import { Button, Empty, RowButton, Screen, Section, Skeleton } from '../components/ui';
+import { Button, List, RowButton, Screen, Section, Skeleton } from '../components/ui';
 import { mealNow, mealNumbers, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
 import { portionOf, regram, scaleItems, shortName, type Per100 } from '../engine/foods';
 import { TEMPLATES } from '../engine/templates';
@@ -25,51 +25,56 @@ import { fmtNum } from '../lib/num';
 
 /** §6.2, §6.3 my meals: usual meals, saved meals, and dishes I cook to start from. */
 export function MealsScreen({ nav }: { nav: Nav }) {
+  const [pick, setPick] = useState(false);
   const data = useLiveQuery(async () => ({ usuals: await usualMeals(), saved: await savedMeals(), anchors: await getAnchors() }), []);
   if (!data) return <Screen title="My meals" onBack={nav.back}><Skeleton /></Screen>;
   const { usuals, saved, anchors } = data;
   const names = new Set(saved.map((m) => m.name.toLowerCase()));
   const templates = TEMPLATES.map((t, i) => ({ ...t, i })).filter((t) => !names.has(t.name.toLowerCase()));
+  const usual = (a: string, weekend: boolean) => usuals.find((x) => x.anchor === a && x.weekend === weekend);
+  const each = anchors.flatMap((a) => [false, true].map((weekend) => ({ a, weekend, u: usual(a.id, weekend) })));
+  const open = (x: (typeof each)[number]) => nav.open('meal', { id: x.u?.id ?? 'new', usual: `${x.a.id}${x.weekend ? ':weekend' : ''}` });
+  // The weekend one is a different one from the usual: only once that's set.
+  const unset = each.filter((x) => !x.u && (!x.weekend || usual(x.a.id, false)));
+  const build = (
+    <Button kind="fill" className="w-full" onClick={() => nav.open('meal', { id: 'new' })}>
+      Build a new meal
+    </Button>
+  );
   return (
     <Screen title="My meals" onBack={nav.back}>
+      {saved.length > 0 && (
+        <Section label="Saved meals">
+          <div className="rows">
+            {[...saved].sort((a, b) => a.name.localeCompare(b.name)).map((m) => (
+              <RowButton
+                key={m.id}
+                title={m.name}
+                detail={m.template ? 'Amounts still to fill in' : `${m.pot ? `pot${m.pot.servings ? ` for ${m.pot.servings}` : ''}, ` : ''}${numbers(mealNumbers(m.items))}`}
+                onClick={() => nav.open('meal', { id: m.id })}
+              />
+            ))}
+          </div>
+          {build}
+        </Section>
+      )}
       <Section label="Usual meals" right="one tap to log" className="!py-0">
         <div className="rows">
-          {anchors.map((a) =>
-            [false, true].map((weekend) => {
-              const u = usuals.find((x) => x.anchor === a.id && x.weekend === weekend);
-              if (!u && weekend && !usuals.some((x) => x.anchor === a.id)) return null;
-              return (
+          {each.map(
+            (x) =>
+              x.u && (
                 <RowButton
-                  key={`${a.id}${weekend}`}
-                  title={u ? u.name : `Usual ${a.name.toLowerCase()}${weekend ? ' at weekends' : ''}`}
-                  detail={u ? `${a.name}${weekend ? ', Sat and Sun' : u && usuals.some((x) => x.anchor === a.id && x.weekend) ? ', Mon to Fri' : ''}, ${numbers(mealNumbers(u.items))}` : weekend ? 'Add a different one for Saturday and Sunday' : 'Not set'}
-                  onClick={() => nav.open('meal', { id: u?.id ?? 'new', usual: `${a.id}${weekend ? ':weekend' : ''}` })}
+                  key={x.u.id}
+                  title={x.u.name}
+                  detail={`${x.a.name}${x.weekend ? ', Sat and Sun' : usual(x.a.id, true) ? ', Mon to Fri' : ''}, ${numbers(mealNumbers(x.u.items))}`}
+                  onClick={() => open(x)}
                 />
-              );
-            }),
+              ),
           )}
+          {unset.length > 0 && <RowButton title="Set a usual meal" onClick={() => setPick(true)} />}
         </div>
       </Section>
-      <Section label="Saved meals">
-        {!saved.length && (
-          <Empty label="None yet" title="Meals you eat often">
-            <p>Build one here while you cook, or save any logged entry with “Save as my meal”. Then it’s three taps.</p>
-          </Empty>
-        )}
-        <div className="rows">
-          {[...saved].sort((a, b) => a.name.localeCompare(b.name)).map((m) => (
-            <RowButton
-              key={m.id}
-              title={m.name}
-              detail={m.template ? 'Amounts still to fill in' : `${m.pot ? `pot${m.pot.servings ? ` for ${m.pot.servings}` : ''}, ` : ''}${numbers(mealNumbers(m.items))}`}
-              onClick={() => nav.open('meal', { id: m.id })}
-            />
-          ))}
-        </div>
-        <Button kind="fill" className="w-full" onClick={() => nav.open('meal', { id: 'new' })}>
-          Build a new meal
-        </Button>
-      </Section>
+      {!saved.length && build}
       {templates.length > 0 && (
         <Section label="Dishes you cook" right="fill in the amounts" className="!py-0">
           <div className="rows">
@@ -78,6 +83,20 @@ export function MealsScreen({ nav }: { nav: Nav }) {
             ))}
           </div>
         </Section>
+      )}
+      {pick && (
+        <Sheet title="Which meal?" onClose={() => setPick(false)}>
+          <List>
+            {unset.map((x) => (
+              <RowButton
+                key={`${x.a.id}${x.weekend}`}
+                title={`${x.a.name}${x.weekend ? ' at weekends' : ''}`}
+                detail={x.weekend ? 'A different one for Saturday and Sunday' : undefined}
+                onClick={() => open(x)}
+              />
+            ))}
+          </List>
+        </Sheet>
       )}
     </Screen>
   );
