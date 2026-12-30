@@ -60,6 +60,10 @@ Exactly one phase is active at a time. It sets the calorie and protein targets, 
 - **Changing phase** shows a before/after of what changes (calories, protein, sets, rep ranges) and asks once. Nothing is lost; old phases stay in a timeline.
 - **At the planned end** the app asks: extend, move on, or take 2 weeks at maintenance first. It suggests a maintenance break after 10 weeks of cutting. Once I've answered, the question is gone, and the answer says exactly what happens ("Cut starts tomorrow."), with Undo. If the next phase starts tomorrow, the line on Today says so: "Re-entry, last day. Cut from tomorrow." I can still change my mind on the Phase page: "Stay in Re-entry", or another phase (added 30 December 2026).
 - **A phase that hasn't had a single day is never lost** (added 30 December 2026): if I choose another one before it has started, it goes back to the front of the plan. Only a phase put in between (an easier Re-entry, a maintenance break) goes away, because it belongs to the phase it held.
+- **How it went** (added 30 December 2026): a phase that ends gets a page with that name, opened from the end card, and later from the phase timeline. It shows the phase with its dates, weeks and my "why", the weight trend at the start and end, the main lifts at the start and end (heavy set and estimated max), workouts per week, average calories and protein on complete days, my sentences from its weekly reviews, and one optional field: "What made it work, or what got in the way?" One tap saves it to My best times as one entry with a copy of the numbers.
+  - Facts only: no rating, no score, no comparison with other phases. Paused days don't count. A Re-entry shows its weight without judging it.
+  - "Not enough logged" stands where there are fewer than 5 complete days, a main lift was done in fewer than 2 workouts, or the weigh-ins span less than 7 days.
+  - Not saving has no consequences, and the page stays in the timeline.
 - **Suggested first plan:** Re-entry 3 weeks → Cut 8 weeks → Maintain 2 weeks → I choose. Show this as a proposal I can edit. The weeks of the first Re-entry count from the first workout (added 24 December 2026), so they can't run out between setting Rack up and training.
 
 ## 3. Goals
@@ -122,6 +126,11 @@ A programme is made of **slots by movement**, not fixed exercises. The app fills
 
 The bench pattern comes up twice a week because getting my bench back matters to me. Accessories are paired as supersets to save time. **Think like someone in a small home gym:** never pair two exercises that need the cage or the barbell set up differently, and order exercises so I change plates and set-up as little as possible.
 
+**Fresh accessories at the start of a phase** (added 30 December 2026): in the first 2 weeks of a Cut, Maintain, Build or Peak, Train shows one card: "Same accessories, or some new ones?" Nothing on Today. It opens a list of the accessories, each with one alternative for the same slot: one my gear allows, that I like or find fine, that isn't in the programme already, and that doesn't load an area with a current injury or with pain logged in the last 2 weeks. Everything stays unless I switch it.
+- Main lifts and their lighter versions are never in the list. Neither is an accessory that changed in the last 6 weeks (swapped for one workout only doesn't count).
+- It's asked once per phase. Not in Re-entry, on a pause, or in a maintenance break inside a Cut.
+- The old exercise keeps its history. If it comes back while I kept training, it starts at its old weight (5.4).
+
 **Exercise library:** ship 50–60 exercises that need only a barbell, dumbbells, bands, a bench, a pull-up bar or bodyweight. Each has: movement pattern, equipment, main and secondary muscles, default rep range, load type, smallest step, 2–3 short technique cues, swap group, and which joints it loads most. I can add my own. No images or videos needed; a "search for a video" link is enough.
 
 **My set-up note per exercise** ("pins at hole 7, bench on 3, narrow grip"), always visible when that exercise comes up.
@@ -171,6 +180,8 @@ Rules, checked per exercise after every session:
 | 7–13 days | Same weights as last time |
 | 14–27 days | −10% weight, one set fewer, for one week |
 | 28+ days | Offer Re-entry (1–3 weeks depending on the gap), start at −20% |
+
+An accessory that made room for another one while I kept training hasn't had a gap (added 30 December 2026): after 28 or more days it comes back at its old weight, not at −20%, unless it hurt last time. For main lifts and their lighter versions the table stays as it is.
 
 The message is always neutral: "Last session was 16 days ago. Starting a bit lighter this week."
 
@@ -314,6 +325,9 @@ I cook for two or three and eat a share, so this has to be good:
 - **Fat:** at least 0.7 g per kg. Carbs fill the rest. Only calories and protein are shown up front; the rest is one tap away.
 - **Hard floor:** never suggest less than my estimated resting need, or more than 20% below maintenance, whatever goal I set. If a goal needs that, make it take longer.
 - **Eating too little is a real alert:** 3 complete days in a row that are each more than 15% under my target, or under my resting need → a plain card: "You've been around 500 kcal under for 3 days. A snack of about 260 kcal would help." With a button that switches the snack on. (Don't use the floor itself as the trigger: in a Cut the target can sit right on it, and the alert would fire for someone eating exactly as planned.) **It's said once** (changed 30 December 2026): as a row on Today, which opens the card. Eat doesn't repeat it, on the phone or the laptop, and while the row is there, "That's it for today" leaves out its sentence about a low day. The weekly review keeps its rule 2.
+- **Protein top-up** (added 30 December 2026): when only the last main meal is still open, or none, and I'm 20 g or more short on protein, the sentence on Eat names one food I eat anyway: "200 g skyr, your usual amount, would add 21 g protein." If Today shows the snack button, it's that button's suggestion. One tap logs it, with Undo. Never an extra card.
+  - Only foods I logged at least twice in the last 30 days, on their own or in a meal, with at least 15 g protein in my usual amount (the one I log most often). Among those that fit into the calories left, the one with the most protein per calorie. If none fits, nothing is said.
+  - While the last main meal is open, a normal one of those is counted in first: before dinner some protein is always missing. Nothing raw, frozen or cooked for a meal is named. Once a day is enough, and nothing is said with Light tracking or with something unknown in the day.
 - **No false precision:** show calories rounded to 10, protein to 1 g, bodyweight to 0.1 kg.
 - Don't add "earned" calories for workouts; training is already in the estimate.
 
@@ -419,11 +433,12 @@ The suggestion comes from the **first rule that applies**:
 This is the part that connects me to what I've already achieved. Make it feel like opening an old training log, not a trophy cabinet.
 
 - **Earlier records:** lift, weight × reps, rough date ("summer 2023" is fine), bodyweight then, and *exact* or *from memory*.
-- **What worked then:** short notes I write about the times it went well: what my week looked like, when I trained, what and when I ate, what made it easy, what ended it. Optional photo.
+- **What worked then:** short notes I write about the times it went well: what my week looked like, when I trained, what and when I ate, what made it easy, what ended it. Optional photo. Phases I saved from "How it went" (section 2) are here too, so this app also records the good times it's part of (added 30 December 2026).
 - **The way back:** for each main lift, then, at my return, now. One quiet line chart with my old best as a dashed line. Also as "Bench: 82% of your best, from 71% in January".
 - **Two kinds of bests:** all-time and **since my return**, so progress shows from the first weeks.
 - **At the right moment:** after a week with under 2 sessions, or when I open the app after a longer gap, show **one** of my own notes from when it went well. Maximum once a week, dismissible, and no comment from the app.
   - Settled 21 December 2026: the week counts only if it was after my return and at most 3 of its days were paused. A longer gap is 7 days without opening the app. The note stays on Today for up to 7 days or until I close it, below the cards, and doesn't count towards the 3. The note shown least recently comes first; among equals, the oldest.
+  - It can also be a phase I saved: my sentence, with one line of numbers (added 30 December 2026).
 
 ---
 
@@ -456,7 +471,7 @@ Leftovers from a pot are in a main meal's card. The update notice and sync probl
 
 ### 10.2 The other tabs
 
-- **Train:** next session with a start button (the size is chosen on the next screen), the queue, a free session or a hike, and history, exercises, best times, programme.
+- **Train:** next session with a start button (the size is chosen on the next screen), in the first 2 weeks of a phase the card about fresh accessories (5.2), the queue, a free session or a hike, and history, exercises, best times, programme.
 - **Eat:** what there's still room for in one sentence and two bars, the next meal in a card like on Today, the other open meals, what I ate today (newest first), one big **+** (my usual, my meals, search, scan, rough guess), the meal builder, arrows for other days.
 - **Progress** (made short on 28 December 2026): the weight trend in one sentence with its chart, then the way back: one sentence and a bar per main lift, from nothing to my best. Tapping a lift opens its chart. Then Goals and Phases; the phase timeline is on the Phase page. Behind **More**: all weigh-ins, best times, measurements, what I burn, the summary for Claude. Charts show the current phase by default, with 3 months, 1 year and all as options at the top. Tapping a point shows its value.
 - **Settings:** a new version on top while there is one, then tiles in four groups: you and your plan (you, phase, goals, weekly review), training (programme, exercises, gyms, earlier records), food (Your day, targets, my meals, food data), app (updates, widget, AI helper, laptop, backup). The phone tests are at the bottom of App updates (moved 30 December 2026).
@@ -584,6 +599,24 @@ I train at home next to my work laptop and want the bigger screen there, for tra
 - What's in Drive counts as a copy outside the phone (section 11), so the reminder after 60 days stays quiet while sync works. It isn't a replacement for backups: something deleted by mistake is deleted there too.
 - Google could technically read the files. I know, and that's fine for me.
 
+### 11.2 Clean start (added 30 December 2026)
+
+One button at the very bottom of Settings → Backup, for the day the testing is over. It removes what I entered and keeps what I set up. It first shows what goes ("14 food entries, 3 workouts, 2 weigh-ins") and what stays, then asks once. **A backup is always written first**, read back and checked, and its name is shown. If that fails, nothing is deleted.
+
+| Goes | Stays |
+|---|---|
+| Workouts, sets, readiness, pain logs, activities | Gyms, exercises, preferences, set-up notes, programme |
+| Food diary, day status, cooked pots | My foods, saved meals, usual meals, order of the day, shopping list |
+| Weigh-ins, reviews, change log, pauses | Earlier records, injuries |
+| What Rack learned about what I burn, and calorie changes from reviews | My own notes on what worked |
+| Notes from the weekly review, and phases saved from "How it went" | Goals I made or changed myself |
+| Phases: starts again with Re-entry and the suggested plan, from today | AI key, model, limit, and this month's AI cost |
+
+- **Measurements and progress photos** stay unless I tick them, because photos usually aren't in the backup. Ticked photos are only cleared 30 days later, like after a restore.
+- The queue starts at the first session, and "since my return" counts from that day. Questions I've already answered come again only where that makes sense: the suggested plan, my old records after the first workout, why the weight can jump after a break.
+- **Only on the phone**, because a browser can't check that a backup was really saved. The laptop gets it through sync. Nothing old comes back from it, even if it was offline: from a device that didn't know, only what I logged on or after that day counts. `npm run synccheck` plays that through.
+- Not while a workout is open. Restoring the backup brings everything back exactly as it was.
+
 ---
 
 ## 12. Technical setup
@@ -656,11 +689,13 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 
 **Stage 8: one thing now.** The new look and a calmer Today, from `docs/REDESIGN_PROMPT.md`, asked for on 24 December 2026. In three steps, with a stop after each: A, the look and the workout screens (10.6). B, Today without a clock. C, the rest: the note, the widget, Progress, Settings, the laptop, the quick start. (B and C were done without the stop in between, because I asked on 28 December 2026 for a full app to come back to.) The 4 weeks without new features still start when I'm back in mid January.
 
-**Stage 9: fixes, a calmer end of the day, and the last features before the 4 weeks.** Asked for on 30 December 2026, after a review of version 0.12.0. In three parts, each with its own release: A, wrong behaviour (a chosen phase that got lost, AI foods with the wrong protein, "5 or more left" that didn't raise the weight). B, flow and polish. C, features.
+**Stage 9: fixes, a calmer end of the day, and the last features before the 4 weeks.** Asked for on 30 December 2026, after a review of version 0.12.0. In three parts, each with its own release: A, wrong behaviour (a chosen phase that got lost, AI foods with the wrong protein, "5 or more left" that didn't raise the weight). B, flow and polish. C, features: a clean start (11.2), "How it went" at the end of a phase (section 2), the protein top-up (6.5) and fresh accessories (5.2).
+
+**Then stop** (settled 30 December 2026): the 4 weeks with bug fixes only start when I'm back in mid January. New ideas go into `docs/IDEAS.md`.
 
 ## 14. Not in scope
 
-Cloud sync and a web version for anybody but me (for me: section 11.1), accounts, iOS, smartwatch, social features, AI coaching in the app, cardio plans, supplement tracking, micronutrient tracking, streaks, achievements, and anything that needs a subscription (the optional API key is the one exception).
+Cloud sync and a web version for anybody but me (for me: section 11.1), accounts, iOS, smartwatch, step counting, social features, AI coaching in the app, cardio plans, supplement tracking, micronutrient tracking, streaks, achievements, points or badges, and anything that needs a subscription (the optional API key is the one exception).
 
 ## 15. How to work with me
 
