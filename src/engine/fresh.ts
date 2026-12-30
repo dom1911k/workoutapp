@@ -1,5 +1,6 @@
 import { addDays } from '../lib/day';
 import type { PhaseNow } from './phases';
+import { tooLight } from './gym';
 import { barbellSetup, candidates, fill, type FillContext } from './programme';
 import type { Exercise, Joint, Programme } from './types';
 import { FRESH } from './tuning';
@@ -54,7 +55,7 @@ export function freshOptions(p: Programme, c: FillContext, o: { avoid: Joint[]; 
         const partner = block.filter((x) => x !== f).flatMap((x) => [x.exercise, ...options.filter((y) => y.slot === x.slot.key).map((y) => y.other)]);
         const other = o.changed(f.slot.key, f.exercise.id)
           ? undefined
-          : candidates(f.slot, c).find((e) => !taken.has(e.id) && !e.main && !e.joints.some((j) => avoid.has(j)) && !(barbellSetup(e) && partner.some(barbellSetup)));
+          : candidates(f.slot, c).find((e) => !taken.has(e.id) && !e.main && !tooLight(c.gym, e) && !e.joints.some((j) => avoid.has(j)) && !(barbellSetup(e) && partner.some(barbellSetup)));
         if (!other) {
           without++;
           continue;

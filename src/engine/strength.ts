@@ -1,4 +1,4 @@
-import { E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, FIRST_GUESS_SHARE, LEVEL_SESSIONS } from './tuning';
+import { CALIBRATION_REPS, CALIBRATION_STOP_RESERVE, E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, FIRST_GUESS_SHARE, LEVEL_SESSIONS } from './tuning';
 import type { ExerciseHistory, LoggedSet, PastRecord } from './types';
 
 /** How long ago I last trained regularly (§4 step 3). */
@@ -46,11 +46,23 @@ export function setMaxes(sets: LoggedSet[]): (number | undefined)[] {
 }
 
 /**
+ * §5.3 a session that only looked for the weight and didn't find it: every test set was easy, "5 or
+ * more left" (30 December 2026). Its estimate is a floor, not a level.
+ */
+export function notFound(h: ExerciseHistory): boolean {
+  const sets = h.sets.filter((s) => s.kind !== 'warmup');
+  const tests = sets.filter((s) => s.kind === 'calibration');
+  return tests.length > 0 && tests.every((s) => s.reps >= CALIBRATION_REPS) && !sets.some((s) => s.reserve !== undefined && s.reserve <= CALIBRATION_STOP_RESERVE);
+}
+/** Without the sessions that didn't find the weight, as soon as there's another one. */
+export const known = (history: ExerciseHistory[]) => (history.some((h) => !h.light && !notFound(h)) ? history.filter((h) => !notFound(h)) : history);
+
+/**
  * §5.3 current level: the average of the best set from the last 3 times I did the lift, any
  * role, only with real weights. Undefined when no session has a usable set.
  */
 export function currentLevel(history: ExerciseHistory[]): number | undefined {
-  const bests = [...history]
+  const bests = [...known(history)]
     .filter((h) => !h.light)
     .sort((a, b) => (a.day < b.day ? 1 : -1))
     .map((h) => bestOf(h.sets))

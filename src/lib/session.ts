@@ -1,5 +1,5 @@
 import { libraryExercise } from '../engine/library';
-import { adjustAfterSet, afterCalibration, calibrationNext, oneSetFewer, prescribe, type Mode, type Prescription } from '../engine/prescribe';
+import { adjustAfterSet, afterCalibration, calibrationNext, oneSetFewer, prescribe, warmups, type Mode, type Prescription } from '../engine/prescribe';
 import { fill, sized, template, type FilledBlock } from '../engine/programme';
 import type { Readiness } from '../engine/queue';
 import { REST_S } from '../engine/tuning';
@@ -16,9 +16,11 @@ import {
   fillContext,
   getSettings,
   historyFor,
+  noRecord,
   painLately,
   painSinceLast,
   pastRecords,
+  slowOn,
   type TrainingSettings,
 } from './training';
 
@@ -94,6 +96,10 @@ export interface PlanItem {
   pain?: boolean;
   /** Swapped in for this workout only. */
   once?: boolean;
+  /** "3 seconds down, 1 second pause" (§5.4). */
+  slow?: boolean;
+  /** A main lift, or another barbell lift, that has never been done and has no old record: "What would you manage for 8, easily?" (§5.3). */
+  askFirst?: boolean;
   note?: string;
   /** First time this exercise comes up: ask how I feel about it (§4). */
   askPref?: boolean;
@@ -158,10 +164,12 @@ const lastReal = (history: ExerciseHistory[], role: Role) => history.filter((h) 
 async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gym: Gym, s: TrainingSettings, today: string, c: TrainCtx, slot?: Slot): Promise<PlanItem> {
   const history = await historyFor(e.id);
   const records = await pastRecords(e.id);
+  const slow = (await slowOn())[e.id];
   const p: Prescription = prescribe({
     gym,
     exercise: e,
     role,
+    slow,
     phase: c.phase,
     today,
     history,
@@ -197,6 +205,8 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
     reason: p.reason,
     last: p.last,
     askPref: !seen,
+    slow: slow || undefined,
+    askFirst: (p.mode === 'calibrate' && e.load === 'barbell' && !history.length && !records.length && !(await noRecord())[e.id]) || undefined,
     safety: needsSafety(e),
   };
 }
@@ -315,7 +325,8 @@ export function restAfter(s: SessionRow, sets: SetRow[], done: Slotted): number 
   const at = seq.findIndex((x) => x.item.key === done.item.key && x.idx === done.idx);
   const next = seq.slice(at + 1).find((x) => !x.item.ended && !isDone(sets, x));
   if (done.set.kind === 'warmup') return 0;
-  if (done.set.kind === 'calibration') return REST_S.main;
+  // §5.3 after a test set that was easy, a short rest; the long one comes before the first real set.
+  if (done.set.kind === 'calibration') return (sets.find((r) => r.itemKey === done.item.key && r.idx === done.idx)?.reserve ?? 5) >= 5 ? REST_S.test : REST_S.main;
   const pair = s.items.filter((i) => i.block === done.item.block && !i.skipped && !i.ended && i.sizes.includes(s.size));
   if (pair.length < 2) return done.set.rest;
   // First half of the pair: straight on to the second. Second half: the pair's rest.
@@ -402,22 +413,34 @@ async function react(s: SessionRow, x: Slotted, row: SetRow, all: SetRow[]): Pro
   if (x.item.mode === 'calibrate' && row.kind === 'calibration') {
     const step = calibrationNext(gym, e, mine);
     const kept = x.item.sets.slice(0, x.idx + 1);
-    if ('needAnswer' in step) return { session: setItem({ ...x.item, sets: kept }) };
+    // The answer decides; until then the same set again stands in for the next one.
+    if ('needAnswer' in step) return { session: setItem({ ...x.item, sets: [...kept, { ...x.item.sets[x.idx], weight: row.weight, sleeve: undefined }] }) };
     if ('next' in step) {
-      const next: PlannedSet = { kind: 'calibration', weight: step.next, reps: 8, ask: true, rest: REST_S.main };
+      const next: PlannedSet = { kind: 'calibration', weight: step.next, reps: 8, ask: true, rest: REST_S.test };
       return { session: setItem({ ...x.item, sets: [...kept, next] }), note: `Next: ${step.next} kg × 8` };
     }
     const a = afterCalibration(gym, e, asPrescription(x.item), mine);
     return { session: setItem({ ...x.item, sets: [...kept, ...a.sets], reason: a.reason }), note: a.reason };
   }
   if (row.reserve === undefined) return { session: s };
-  const adj = adjustAfterSet(gym, e, asPrescription(x.item), phase, { kind: row.kind, weight: row.weight, band: row.band, reps: row.reps, reserve: row.reserve });
+  const more = x.item.sets.some((p, i) => i > x.idx && p.kind !== 'warmup' && !all.some((r) => r.itemKey === x.item.key && r.idx === i));
+  const adj = adjustAfterSet(gym, e, asPrescription(x.item), phase, { kind: row.kind, weight: row.weight, band: row.band, reps: row.reps, reserve: row.reserve }, more);
   if (!adj) return { session: s };
+  // After the last set nothing changes today: it's what happens next time.
+  if (!more) return { session: s, note: adj.reason };
   const sets = x.item.sets.map((p, i) => {
     if (i <= x.idx || p.kind === 'warmup' || all.some((r) => r.itemKey === x.item.key && r.idx === i)) return p;
-    return { ...p, weight: adj.weight ?? p.weight, band: adj.band ?? p.band, sleeve: undefined };
+    return { ...p, weight: adj.weight ?? p.weight, band: adj.band ?? p.band, reps: adj.reps ?? p.reps, sleeve: undefined };
   });
   return { session: setItem({ ...x.item, sets }), note: adj.reason };
+}
+
+/** §5.3 "What would you manage for 8, easily?": the test sets start there, after the empty bar and one or two on the way. */
+export async function startTestAt(s: SessionRow, item: PlanItem, w: number): Promise<SessionRow> {
+  const e = await exerciseById(item.exerciseId);
+  const test = item.sets.find((x) => x.kind === 'calibration');
+  if (!e || !test) return s;
+  return updateItem(s, item.key, { sets: [...warmups(await activeGym(), e, 'light', w), { ...test, weight: w }], askFirst: undefined });
 }
 
 /** Undo the last set: it's deleted, and whatever it changed in the plan goes back. */
@@ -540,6 +563,7 @@ export async function nextPrescription(exerciseId: string, role: Role, day = day
     gym,
     exercise: e,
     role,
+    slow: (await slowOn())[e.id],
     phase: c.phase,
     today: day,
     history,

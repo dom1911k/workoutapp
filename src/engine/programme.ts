@@ -1,4 +1,5 @@
-import { canDo } from './gym';
+import { canDo, heaviestDumbbell, tooLight } from './gym';
+import { HEAVY_DUMBBELL_FROM_KG } from './tuning';
 import type { Block, Exercise, Gym, Joint, Pattern, Pref, Programme, Role, SessionTemplate, Size, Slot } from './types';
 
 /**
@@ -6,7 +7,7 @@ import type { Block, Exercise, Gym, Joint, Pattern, Pref, Programme, Role, Sessi
  * exercise you can and want to do. Blocks with two slots are supersets.
  */
 
-const slot = (key: string, label: string, patterns: Pattern[], role: Role, prefer?: string[]): Slot => ({ key, label, patterns, role, prefer });
+const slot = (key: string, label: string, patterns: Pattern[], role: Role, prefer?: string[], light?: string[]): Slot => ({ key, label, patterns, role, prefer, light });
 const single = (s: Slot): Block => ({ slots: [s] });
 const pair = (a: Slot, b: Slot): Block => ({ slots: [a, b] });
 
@@ -15,7 +16,7 @@ const UPPER_A: SessionTemplate = {
   name: 'Upper A',
   blocks: [
     single(slot('upper-a/main', 'Horizontal push, heavy', ['hpush'], 'heavy')),
-    single(slot('upper-a/hpull', 'Horizontal pull', ['hpull'], 'accessory')),
+    single(slot('upper-a/hpull', 'Horizontal pull', ['hpull'], 'accessory', undefined, ['barbell-row'])),
     pair(slot('upper-a/vpush', 'Light vertical push', ['vpush'], 'light', ['seated-db-press', 'standing-db-press']), slot('upper-a/vpull', 'Vertical pull', ['vpull'], 'accessory')),
     pair(slot('upper-a/rear', 'Rear shoulder', ['rear-delt'], 'accessory'), slot('upper-a/triceps', 'Triceps', ['triceps'], 'accessory')),
   ],
@@ -37,7 +38,7 @@ const UPPER_B: SessionTemplate = {
   blocks: [
     single(slot('upper-b/main', 'Vertical push, heavy', ['vpush'], 'heavy')),
     single(slot('upper-b/vpull', 'Vertical pull', ['vpull'], 'accessory')),
-    pair(slot('upper-b/hpush', 'Lighter bench', ['hpush'], 'light', ['bench', 'paused-bench', 'close-grip-bench']), slot('upper-b/hpull', 'Row', ['hpull'], 'accessory')),
+    pair(slot('upper-b/hpush', 'Lighter bench', ['hpush'], 'light', ['bench', 'paused-bench', 'close-grip-bench']), slot('upper-b/hpull', 'Row', ['hpull'], 'accessory', undefined, ['band-row'])),
     pair(slot('upper-b/biceps', 'Biceps', ['biceps'], 'accessory'), slot('upper-b/rear', 'Rear shoulder', ['rear-delt'], 'accessory')),
   ],
 };
@@ -48,7 +49,7 @@ const LOWER_B: SessionTemplate = {
   blocks: [
     single(slot('lower-b/main', 'Hip hinge, heavy', ['hinge'], 'heavy')),
     single(slot('lower-b/squat', 'Light squat variation', ['squat'], 'light', ['front-squat', 'paused-squat', 'goblet-squat'])),
-    pair(slot('lower-b/single', 'Single leg or hip thrust', ['single-leg', 'hip-thrust'], 'accessory', ['bulgarian-split-squat', 'db-hip-thrust']), slot('lower-b/core', 'Core or carry', ['core', 'carry'], 'accessory', ['farmer-carry', 'suitcase-carry'])),
+    pair(slot('lower-b/single', 'Single leg or hip thrust', ['single-leg', 'hip-thrust'], 'accessory', ['bulgarian-split-squat', 'db-hip-thrust']), slot('lower-b/core', 'Core or carry', ['core', 'carry'], 'accessory', ['farmer-carry', 'suitcase-carry'], ['pallof-press'])),
   ],
 };
 
@@ -59,7 +60,7 @@ const FULL_A: SessionTemplate = {
   blocks: [
     single(slot('full-a/main', 'Squat, heavy', ['squat'], 'heavy')),
     single(slot('full-a/hpush', 'Lighter bench', ['hpush'], 'light', ['bench', 'paused-bench', 'db-bench'])),
-    pair(slot('full-a/hpull', 'Horizontal pull', ['hpull'], 'accessory'), slot('full-a/core', 'Core', ['core'], 'accessory')),
+    pair(slot('full-a/hpull', 'Horizontal pull', ['hpull'], 'accessory', undefined, ['barbell-row']), slot('full-a/core', 'Core', ['core'], 'accessory')),
   ],
 };
 const FULL_B: SessionTemplate = {
@@ -77,7 +78,7 @@ const FULL_C: SessionTemplate = {
   blocks: [
     single(slot('full-c/main', 'Hip hinge, heavy', ['hinge'], 'heavy')),
     single(slot('full-c/vpush', 'Vertical push', ['vpush'], 'light', ['ohp', 'seated-db-press'])),
-    pair(slot('full-c/row', 'Row', ['hpull'], 'accessory'), slot('full-c/carry', 'Core or carry', ['core', 'carry'], 'accessory', ['farmer-carry'])),
+    pair(slot('full-c/row', 'Row', ['hpull'], 'accessory', undefined, ['band-row']), slot('full-c/carry', 'Core or carry', ['core', 'carry'], 'accessory', ['farmer-carry'], ['pallof-press'])),
   ],
 };
 
@@ -104,6 +105,8 @@ export interface FillContext {
   stopped: string[];
   /** "Swap for good" choices, by slot key. */
   chosen: Record<string, string>;
+  /** Fill as if the dumbbells were heavy enough for everything: the defaults up to 0.15. */
+  asBefore?: boolean;
 }
 
 /** Can the exercise go into this slot at all? */
@@ -117,14 +120,19 @@ function fits(s: Slot, e: Exercise, c: FillContext): boolean {
 /**
  * Lower is better. A joint that hurts now outweighs everything: anything loading it goes to the
  * back. Then what the slot asks for, then liked exercises, then what suits the role (a heavy slot
- * wants a main lift with the barbell), then the library's order. An old injury only reorders
+ * wants a main lift with the barbell), then the library's order. With light dumbbells the slot asks
+ * for something else, and what needs heavy ones goes behind everything that doesn't hurt. An old injury only reorders
  * close choices. A "Like it" weighs less than the role, so liking dumbbell curls never puts them
  * in place of the bench press.
  */
 function score(s: Slot, e: Exercise, c: FillContext, order: number): number {
   let n = order;
+  const light = !c.asBefore && heaviestDumbbell(c.gym) < HEAVY_DUMBBELL_FROM_KG;
   const asked = s.prefer?.indexOf(e.id) ?? -1;
   if (asked >= 0) n -= 2000 - asked * 10;
+  // Less than a "Like it": it's a default, not what the slot is for.
+  if (light && s.light?.includes(e.id)) n -= 200;
+  if (light && e.heavyDumbbell && s.role !== 'heavy') n += 3500;
   if (c.prefs[e.id] === 'like') n -= 250;
   if (s.role === 'heavy' && !e.main) n += 500;
   if (s.role === 'heavy' && e.load !== 'barbell') n += 100;
@@ -195,9 +203,44 @@ export function sized(blocks: FilledBlock[], size: Size): FilledBlock[] {
 
 /**
  * §5.2 swap: only sensible alternatives for that slot, those that load the painful joint less
- * first when the swap comes from the pain button.
+ * first when the swap comes from the pain button. What my dumbbells are too light for comes last.
  */
 export function swapOptions(s: Slot, current: string, c: FillContext, avoid: Joint[] = []): Exercise[] {
   const ctx = { ...c, sore: [...new Set([...c.sore, ...avoid])] };
-  return candidates(s, ctx).filter((e) => e.id !== current && (!avoid.length || !e.joints.some((j) => avoid.includes(j))));
+  const list = candidates(s, ctx).filter((e) => e.id !== current && (!avoid.length || !e.joints.some((j) => avoid.includes(j))));
+  return [...list.filter((e) => !tooLight(c.gym, e)), ...list.filter((e) => tooLight(c.gym, e))];
+}
+
+/** One exercise of the programme that's another one now, because the dumbbells are light. */
+export interface ChangedDefault {
+  slot: string;
+  session: string;
+  was: Exercise;
+  now: Exercise;
+}
+/** §5.2 which defaults the light dumbbells change (30 December 2026). My own choices aren't defaults. */
+export function changedDefaults(p: Programme, c: FillContext): ChangedDefault[] {
+  if (heaviestDumbbell(c.gym) >= HEAVY_DUMBBELL_FROM_KG) return [];
+  return p.sessions.flatMap((t) => {
+    const before = fill(t, { ...c, asBefore: true }).flat();
+    return fill(t, c)
+      .flat()
+      .flatMap((f) => {
+        const was = before.find((x) => x.slot.key === f.slot.key)?.exercise;
+        return was && was.id !== f.exercise.id && was.heavyDumbbell ? [{ slot: f.slot.key, session: t.name, was, now: f.exercise }] : [];
+      });
+  });
+}
+
+/**
+ * §5.4 when the weight runs out (25 reps with the heaviest dumbbell, 12 with every plate on the
+ * bar): what's harder for the same slot. First a barbell exercise that doesn't clash with the one
+ * it's paired with, then the one-arm, one-leg or paused version. `inSession`: what's in it already.
+ */
+export function harderOptions(s: Slot, e: Exercise, c: FillContext, inSession: string[], partner?: Exercise): Exercise[] {
+  const all = candidates(s, c).filter((x) => x.id !== e.id && !inSession.includes(x.id) && !x.joints.some((j) => c.sore.includes(j)));
+  const clash = (x: Exercise) => barbellSetup(x) && !!partner && barbellSetup(partner);
+  const bar = e.load === 'barbell' ? undefined : all.find((x) => x.load === 'barbell' && !clash(x));
+  const own = (e.harder ?? []).map((id) => all.find((x) => x.id === id)).find((x) => x && !clash(x));
+  return [bar, own].filter((x): x is Exercise => !!x);
 }

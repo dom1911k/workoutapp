@@ -79,26 +79,59 @@ export const CALIBRATION_MAX_SETS = 7;
 /** Not in the spec: with an old record, calibration starts at this share of the first guess. */
 export const CALIBRATION_START_SHARE = 0.75;
 
-/** §5.4: what each phase prescribes. Re-entry has one row per week. */
+/**
+ * §5.4: what each phase prescribes. Re-entry has one row per week. `accessory` is for dumbbells,
+ * bands and what else is light (changed 30 December 2026: heavy barbell, many reps with light
+ * dumbbells); barbell accessories have their own range below.
+ */
 export const PRESCRIPTIONS = {
   reentry: [
     { main: { sets: 2, reps: [8, 10] }, accessory: { sets: 2, reps: [10, 15] }, reserve: [4, 4] },
     { main: { sets: 3, reps: [8, 10] }, accessory: { sets: 2, reps: [10, 15] }, reserve: [3, 3] },
-    { main: { sets: 3, reps: [6, 8] }, accessory: { sets: 3, reps: [8, 15] }, reserve: [2, 3] },
+    { main: { sets: 3, reps: [6, 8] }, accessory: { sets: 3, reps: [10, 15] }, reserve: [2, 3] },
   ],
   /** Cut and Maintain: one heavy set of 4–6, then 2 lighter sets of 6–8 at −10 %. */
-  maintain: { heavy: { reps: [4, 6] }, lighter: { sets: 2, reps: [6, 8], off: 0.1 }, accessory: { sets: [2, 3], reps: [8, 15] }, reserve: [1, 3] },
+  maintain: { heavy: { reps: [4, 6] }, lighter: { sets: 2, reps: [6, 8], off: 0.1 }, accessory: { sets: [2, 3], reps: [10, 20] }, reserve: [1, 3] },
   /**
-   * Build: one heavy set of 5–8, then 3 sets at −10 %; accessories 3 × 8–15; 1–2 in reserve.
+   * Build: one heavy set of 5–8, then 3 sets at −10 %; accessories 3 × 10–20; 1–2 in reserve.
    * Not in the spec, my choice: the lighter sets aim for 6–10 reps.
    */
-  build: { heavy: { reps: [5, 8] }, lighter: { sets: 3, reps: [6, 10], off: 0.1 }, accessory: { sets: [3, 3], reps: [8, 15] }, reserve: [1, 2] },
+  build: { heavy: { reps: [5, 8] }, lighter: { sets: 3, reps: [6, 10], off: 0.1 }, accessory: { sets: [3, 3], reps: [10, 20] }, reserve: [1, 2] },
   /**
    * Peak: one heavy set of 2–5, then 2–3 sets at −10 % (here 2, "fewer extras"); accessories
-   * 2 × 8–12; 1–2 in reserve. Not in the spec, my choice: the lighter sets aim for 4–6 reps.
+   * 2 × 10–15; 1–2 in reserve. Not in the spec, my choice: the lighter sets aim for 4–6 reps.
    */
-  peak: { heavy: { reps: [2, 5] }, lighter: { sets: 2, reps: [4, 6], off: 0.1 }, accessory: { sets: [2, 2], reps: [8, 12] }, reserve: [1, 2] },
+  peak: { heavy: { reps: [2, 5] }, lighter: { sets: 2, reps: [4, 6], off: 0.1 }, accessory: { sets: [2, 2], reps: [10, 15] }, reserve: [1, 2] },
 } as const;
+
+/** §5.4 a barbell accessory such as the barbell row outside a Re-entry: the second barbell lift of the day. */
+export const BARBELL_ACCESSORY_REPS = [8, 12] as const;
+
+/**
+ * §5.3, §5.4 dumbbells, bands and bodyweight, except as a heavy main lift (30 December 2026).
+ * `reserve`: what the last set aims for outside Re-entry and Peak. `maxReps`, `maxSeconds`: no
+ * set goes past this. `more`: reps added to every set next time, by the answer after the last set; `atHeaviest`
+ * instead of `more[5]` when there's nothing heavier to take. `next`: the next dumbbell comes when
+ * this many reps with this many left are still in it. `nextBandReserve`: the next band comes at the
+ * top of the range with this many left. `slowReps`: where the reps start again with "3 seconds down".
+ * `tryAgainAfter`: a next one up that was too much gets another try after this many sessions.
+ */
+export const SMALL = {
+  reserve: [1, 2],
+  maxReps: 25,
+  maxSeconds: 90,
+  more: { easy: 3, some: 1 },
+  atHeaviest: 5,
+  next: { reps: 10, reserve: 2.5 },
+  nextBandReserve: 2,
+  lightReserve: 2,
+  slowReps: 12,
+  tryAgainAfter: 4,
+} as const;
+/** §5.2 with a heaviest dumbbell under this many kg, rows, presses, squats and carries that need heavy ones aren't defaults. */
+export const HEAVY_DUMBBELL_FROM_KG = 16;
+/** The heaviest dumbbell of the preset up to 0.15: a saved gym with it is worth a look, once. */
+export const OLD_PRESET_MAX_KG = 24;
 
 /** §5.4 rule 1: lower-body barbell lifts may take two steps (here: with 3 or more in reserve). */
 export const TWO_STEPS_MIN_RESERVE = 3;
@@ -108,10 +141,12 @@ export const FAIL_TWICE_OFF = 0.1;
 export const BIG_JUMP = 0.1;
 /** §5.4 rule 4 (30 December 2026): not within this many days after pain in that movement. */
 export const BIG_JUMP_PAIN_DAYS = 14;
-/** §5.4 rule 5: a step bigger than this share of the weight widens the rep range first … */
+/** §5.4 rule 5, for a heavy lift with dumbbells: a step bigger than this share of the weight widens the rep range first … */
 export const STEP_TOO_BIG = 0.1;
 /** … by this many reps at the top. */
 export const WIDEN_REPS = 3;
+/** §5.4 every plate on the bar (30 December 2026): the reps go on up to here … */
+export const FULL_BAR = { maxReps: 12, slowReps: 6, tellSteps: 2 } as const;
 /** §5.4 rule 6: during Re-entry no set with fewer than this in reserve. */
 export const REENTRY_MIN_RESERVE = 2;
 /** §5.4 rule 9: lighter sets that fall below their range twice get this much lighter. */
@@ -148,8 +183,8 @@ export const LIGHTER_WEEK_OFF = 0.1;
 export const WARMUP_SHARES = [0.4, 0.6, 0.8] as const;
 export const WARMUP_REPS = [10, 5, 3, 2] as const; // empty bar, 40 %, 60 %, 80 %
 
-/** §5.7 rest, in seconds. Inside the spec's 2–3 min and 60–90 s. */
-export const REST_S = { heavy: 180, main: 150, accessory: 75, afterPair: 90 } as const;
+/** §5.7 rest, in seconds. Inside the spec's 2–3 min and 60–90 s. `test`: after a test set that was easy (§5.3). */
+export const REST_S = { heavy: 180, main: 150, accessory: 75, afterPair: 90, test: 60 } as const;
 
 /** §5.7: rough pace before there is any history, in seconds per set including rest. */
 export const DEFAULT_SET_PACE_S = { main: 210, accessory: 110 } as const;
@@ -220,7 +255,7 @@ export const LOW_END_KCAL = 400;
 /**
  * The quick start's preset: a 12.5 kg bar and one pair each of 15, 10, 5, 2.5 and 1.25 kg
  * plates, in the colours of my own plates. Not in the spec, my guesses, corrected in the quick
- * start: adjustable dumbbells 2–24 kg in 2 kg steps, and three bands (green light, red medium,
+ * start: adjustable dumbbells 2–12 kg in 2 kg steps (24 until 30 December 2026), and three bands (green light, red medium,
  * black heavy).
  */
 export const GYM_PRESET = {
@@ -232,7 +267,7 @@ export const GYM_PRESET = {
     { kg: 2.5, pairs: 1, color: '#2a62d4' },
     { kg: 1.25, pairs: 1, color: '#1d1d1c' },
   ],
-  dumbbells: { kind: 'adjustable', min: 2, max: 24, step: 2 },
+  dumbbells: { kind: 'adjustable', min: 2, max: 12, step: 2 },
   bands: [
     { id: 'green', name: 'Green', color: '#2b9a52', level: 'light' },
     { id: 'red', name: 'Red', color: '#d9312b', level: 'medium' },
@@ -242,8 +277,8 @@ export const GYM_PRESET = {
 
 // ---- Stage 1a choices the spec leaves open (each one is in the stage report) ----
 
-/** Light slots (Romanian deadlift, lighter bench, light squat or press) in Maintain: straight sets. */
-export const LIGHT_SLOT_MAINTAIN = { sets: 3, reps: [6, 10] } as const;
+/** The second barbell lift of the day (Romanian deadlift, lighter bench, front squat): straight sets. 8–12 since 30 December 2026. */
+export const LIGHT_SLOT_MAINTAIN = { sets: 3, reps: [8, 12] } as const;
 /** Stage 3, my choice: light slots in Build keep 3 sets (Build's extra set is on the heavy lift); in Peak 2 sets of 5–8. */
 export const LIGHT_SLOT_PEAK = { sets: 2, reps: [5, 8] } as const;
 /** Accessories in Maintain: 3 sets (the spec says 2–3). */
@@ -254,12 +289,6 @@ export const WARMUP_LIGHT_SHARES = [0.6] as const;
 export const WARMUP_DUMBBELL_SHARE = 0.5;
 /** Timed exercises (planks, carries) step by this many seconds. */
 export const SECONDS_STEP = 5;
-/**
- * "Finding the weight" the first time an exercise comes up without history: if a set was this
- * far under the target reserve (e.g. 0–1 when 3 was asked for), the next set goes one step down.
- */
-export const FIND_TOO_HEAVY_BY = 2;
-
 // =====================================================================================
 // Stage 2: eat (§6)
 // =====================================================================================

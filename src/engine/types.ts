@@ -91,6 +91,10 @@ export interface Exercise {
    * dumbbells). Barbell exercises start with the empty bar.
    */
   start?: number;
+  /** Needs heavy dumbbells: with light ones it's no default and comes last in a swap (§5.2). */
+  heavyDumbbell?: boolean;
+  /** Harder versions for when the weight runs out: one arm or one leg, or a pause (§5.4). */
+  harder?: string[];
   /** Added by you. */
   custom?: boolean;
 }
@@ -109,6 +113,8 @@ export interface Slot {
   role: Role;
   /** Exercises this slot asks for first, e.g. the Romanian deadlift for "light hip hinge". */
   prefer?: string[];
+  /** The same when the dumbbells are light (§5.2, 30 December 2026). */
+  light?: string[];
 }
 export interface Block {
   slots: Slot[];
@@ -168,6 +174,8 @@ export interface ExerciseHistory {
   reentry?: boolean;
   /** Band or bodyweight session on a pause: doesn't count as real weights (§5.4). */
   light?: boolean;
+  /** Done with "3 seconds down, 1 second pause" (§5.4). */
+  slow?: boolean;
   /** Part of a lighter week: progress is decided from the session before it. */
   lighterWeek?: boolean;
   /** The way back after a break (§5.4): set while the lift is below its weight from before it. */

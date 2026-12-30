@@ -1,7 +1,7 @@
 import { addDays, daysBetween } from '../lib/day';
 import { PHASE_NAMES, type Pause, type Phase } from './phases';
 import type { ReviewWeek } from './review';
-import { bestOf, bestRecord, currentLevel } from './strength';
+import { bestOf, bestRecord, currentLevel, known } from './strength';
 import { activityLine, type Activity } from './activities';
 import { MEASURE, NOTE_MOMENT, SUMMARY } from './tuning';
 import type { ExerciseHistory, PastRecord } from './types';
@@ -26,7 +26,7 @@ export interface WayBack {
 }
 
 export function wayBack(history: ExerciseHistory[], old: PastRecord[]): WayBack {
-  const h = history.filter((x) => !x.light).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const h = known(history).filter((x) => !x.light).sort((a, b) => (a.day < b.day ? -1 : 1));
   const points = h.map((x) => ({ day: x.day, max: bestOf(x.sets) })).filter((p): p is { day: string; max: number } => p.max !== undefined);
   return { then: bestRecord(old), atReturn: points[0], now: currentLevel(h), points };
 }

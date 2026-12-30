@@ -1,4 +1,4 @@
-import { GYM_PRESET } from './tuning';
+import { GYM_PRESET, HEAVY_DUMBBELL_FROM_KG } from './tuning';
 import type { Exercise, Gym, Need } from './types';
 
 /** The gym the quick start begins with (§4 step 2). */
@@ -60,3 +60,10 @@ export function bandsByLevel(gym: Gym) {
   const rank = { light: 0, medium: 1, heavy: 2 } as const;
   return [...gym.bands].map((b, i) => ({ b, i })).sort((x, y) => rank[x.b.level] - rank[y.b.level] || x.i - y.i).map((x) => x.b);
 }
+
+/** The heaviest dumbbell per hand, 0 without any. */
+export const heaviestDumbbell = (gym: Gym): number =>
+  gym.dumbbells.kind === 'adjustable' ? gym.dumbbells.max : gym.dumbbells.kind === 'none' ? 0 : Math.max(0, ...gym.dumbbells.weights);
+
+/** §5.2 too light for a normal set of this with my dumbbells: "light with 12 kg". */
+export const tooLight = (gym: Gym, e: Exercise) => !!e.heavyDumbbell && heaviestDumbbell(gym) < HEAVY_DUMBBELL_FROM_KG;

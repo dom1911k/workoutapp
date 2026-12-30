@@ -1,10 +1,10 @@
 import { presetGym } from '../engine/gym';
 import { LIBRARY } from '../engine/library';
 import { AREA_JOINTS, type Area } from '../engine/pain';
-import { programme, type FillContext } from '../engine/programme';
+import { changedDefaults, programme, type ChangedDefault, type FillContext } from '../engine/programme';
 import type { DoneSession } from '../engine/queue';
 import type { Layoff } from '../engine/strength';
-import { BIG_JUMP_PAIN_DAYS, REENTRY_WEEKS_BY_GAP_DAYS, REENTRY_WEEKS_BY_LAYOFF } from '../engine/tuning';
+import { BIG_JUMP_PAIN_DAYS, OLD_PRESET_MAX_KG, REENTRY_WEEKS_BY_GAP_DAYS, REENTRY_WEEKS_BY_LAYOFF } from '../engine/tuning';
 import type { Exercise, ExerciseHistory, Gym, Joint, LoggedSet, PastRecord, Pref, Role, Size } from '../engine/types';
 import { addDays, dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
@@ -176,6 +176,34 @@ export async function chooseForGood(choice: Record<string, string>, today = dayK
   };
 }
 
+/** §5.4 exercises done with "3 seconds down, 1 second pause". */
+export const slowOn = () => getMeta<Record<string, boolean>>('slowOn', {});
+export const setSlow = async (exerciseId: string, on: boolean) => setMeta('slowOn', { ...(await slowOn()), [exerciseId]: on });
+
+/** §5.3 lifts I have no old record for: "I don't know" is asked once. */
+export const noRecord = () => getMeta<Record<string, boolean>>('noRecord', {});
+export const setNoRecord = async (exerciseId: string) => setMeta('noRecord', { ...(await noRecord()), [exerciseId]: true });
+
+/** §5.4 exercises I was asked about because the weight runs out, once each. */
+export const outgrownAsked = () => getMeta<Record<string, boolean>>('outgrownAsked', {});
+export const answerOutgrown = async (exerciseId: string) => setMeta('outgrownAsked', { ...(await outgrownAsked()), [exerciseId]: true });
+
+/** §5.2 the dumbbells in a gym saved before 0.16 may still be the old preset: asked once, never changed by itself. */
+export async function gymToCheck(): Promise<Gym | undefined> {
+  if (await getMeta('gymChecked', false)) return undefined;
+  const g = await activeGym();
+  return (await db.equipmentProfiles.count()) > 0 && g.dumbbells.kind === 'adjustable' && g.dumbbells.max === OLD_PRESET_MAX_KG ? g : undefined;
+}
+export const gymIsRight = () => setMeta('gymChecked', true);
+
+/** §5.2 "If a default changes, tell me once": what the light dumbbells changed, until I've seen it. */
+export async function changedNow(): Promise<ChangedDefault[]> {
+  const settings = await getSettings();
+  if (!settings || (await getMeta('defaultsSeen', false))) return [];
+  return changedDefaults(programme(settings.programmeId), await fillContext());
+}
+export const defaultsSeen = () => setMeta('defaultsSeen', true);
+
 // ---- History ----
 
 export async function doneSessions(): Promise<SessionRow[]> {
@@ -214,6 +242,7 @@ export function toHistory(sessions: SessionRow[], sets: SetRow[]): ExerciseHisto
         back: item.back,
         sets: mine.map((r): LoggedSet => ({ kind: r.kind, weight: r.weight, band: r.band, reps: r.reps, reserve: r.reserve })),
         pain: item.pain,
+        slow: item.slow,
         reentry: s.phase.startsWith('Re-entry'),
         light: s.lightOnly,
         lighterWeek: s.lighterWeek,

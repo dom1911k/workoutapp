@@ -5,7 +5,6 @@ import { BigButton, GreenPage } from '../components/Green';
 import { Button, Skeleton } from '../components/ui';
 import { bandsByLevel } from '../engine/gym';
 import { upNext } from '../engine/queue';
-import { estimatedMax } from '../engine/strength';
 import { recordsIn } from '../engine/records';
 import type { Gym, PlannedSet } from '../engine/types';
 import { db, setMeta } from '../lib/db';
@@ -83,7 +82,7 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
                 </p>
               </div>
               <p className={small}>
-                Best {record!.kind === 'all-time' ? 'ever' : 'since your return'}. Estimated max {fmtKg(Math.round(estimatedMax(record!.set.weight, record!.set.reps, record!.set.reserve) ?? 0))} kg
+                Best {record!.kind === 'all-time' ? 'ever' : 'since your return'}. Estimated max {record!.atLeast ? 'at least ' : ''}{fmtKg(Math.round(record!.max))} kg
                 {record!.previous ? `, before ${fmtKg(Math.round(record!.previous.max))} kg` : ''}.
               </p>
             </div>

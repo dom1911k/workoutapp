@@ -1,4 +1,5 @@
 import { estimatedMax, setMaxes } from './strength';
+import { E1RM_MAX_REPS_PLUS_RESERVE } from './tuning';
 import type { ExerciseHistory, LoggedSet, PastRecord } from './types';
 
 /**
@@ -48,6 +49,9 @@ export function bests(history: ExerciseHistory[], old: PastRecord[]): { allTime?
 export interface NewRecord {
   set: LoggedSet;
   kind: 'all-time' | 'since-return';
+  /** Its estimated max. `atLeast`: the set was so easy that the real one is higher (30 December 2026). */
+  max: number;
+  atLeast: boolean;
   /** The best it beat, if there was one. */
   previous?: Best;
 }
@@ -62,11 +66,12 @@ export function recordsIn(today: LoggedSet[], before: ExerciseHistory[], old: Pa
     if (max !== undefined && s.weight !== undefined && (!top || max > top.max)) top = { set: s, max };
   });
   if (!top) return undefined;
+  const it = { set: top.set, max: top.max, atLeast: top.set.reps + (top.set.reserve ?? 0) > E1RM_MAX_REPS_PLUS_RESERVE };
   // The very first time a lift is done there's nothing to beat: that's not a record yet.
   if (!sinceReturn && !allTime) return undefined;
   // "All-time" only once old records are in: without them the app can't know about the stronger years.
-  if (old.length && allTime && top.max > allTime.max + 0.01) return { set: top.set, kind: 'all-time', previous: allTime };
-  if (sinceReturn && top.max > sinceReturn.max + 0.01) return { set: top.set, kind: 'since-return', previous: sinceReturn };
+  if (old.length && allTime && top.max > allTime.max + 0.01) return { ...it, kind: 'all-time', previous: allTime };
+  if (sinceReturn && top.max > sinceReturn.max + 0.01) return { ...it, kind: 'since-return', previous: sinceReturn };
   return undefined;
 }
 

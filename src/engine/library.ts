@@ -15,11 +15,11 @@ const L: E[] = [
   // ---- Horizontal push ----
   {
     id: 'bench', name: 'Bench press', pattern: 'hpush', needs: ['barbell', 'rack', 'bench'], load: 'barbell', main: true,
-    muscles: ['chest'], secondary: ['triceps', 'front shoulders'], reps: [6, 10], joints: ['shoulder', 'elbow', 'wrist'],
+    muscles: ['chest'], secondary: ['triceps', 'front shoulders'], reps: [6, 10], joints: ['shoulder', 'elbow', 'wrist'], harder: ['paused-bench'],
     cues: ['Shoulder blades back and down', 'Bar to the lower chest, elbows a little tucked', 'Feet planted, push the floor away'],
   },
   {
-    id: 'db-bench', name: 'Dumbbell bench press', pattern: 'hpush', needs: ['dumbbells', 'bench'], load: 'dumbbell', start: 8,
+    id: 'db-bench', name: 'Dumbbell bench press', pattern: 'hpush', needs: ['dumbbells', 'bench'], load: 'dumbbell', heavyDumbbell: true, start: 8,
     muscles: ['chest'], secondary: ['triceps', 'front shoulders'], reps: [8, 12], joints: ['shoulder', 'elbow'],
     cues: ['Dumbbells over the lower chest', 'Lower slowly to a stretch', 'Press up and slightly in'],
   },
@@ -39,7 +39,7 @@ const L: E[] = [
     cues: ['Bench at a low incline', 'Lower to the upper chest', 'Wrists stacked over elbows'],
   },
   {
-    id: 'db-floor-press', name: 'Dumbbell floor press', pattern: 'hpush', needs: ['dumbbells'], load: 'dumbbell', start: 8,
+    id: 'db-floor-press', name: 'Dumbbell floor press', pattern: 'hpush', needs: ['dumbbells'], load: 'dumbbell', heavyDumbbell: true, start: 8,
     muscles: ['chest', 'triceps'], secondary: ['front shoulders'], reps: [8, 12], joints: ['elbow'],
     cues: ['Lie on the floor, knees bent', 'Upper arms touch the floor softly', 'Easy on the shoulders'],
   },
@@ -56,7 +56,7 @@ const L: E[] = [
 
   // ---- Horizontal pull ----
   {
-    id: 'db-row', name: 'One-arm dumbbell row', pattern: 'hpull', needs: ['dumbbells', 'bench'], load: 'dumbbell', perSide: true, start: 10,
+    id: 'db-row', name: 'One-arm dumbbell row', pattern: 'hpull', needs: ['dumbbells', 'bench'], load: 'dumbbell', heavyDumbbell: true, perSide: true, start: 10,
     muscles: ['upper back', 'lats'], secondary: ['biceps', 'rear shoulders'], reps: [8, 12], joints: ['elbow', 'shoulder'],
     cues: ['Hand and knee on the bench, back flat', 'Pull the elbow to the hip', 'Lower until the arm is long'],
   },
@@ -66,7 +66,7 @@ const L: E[] = [
     cues: ['Hinge until the chest leans well forward', 'Pull to the belly button', 'Back stays flat'],
   },
   {
-    id: 'chest-supported-row', name: 'Chest-supported dumbbell row', pattern: 'hpull', needs: ['dumbbells', 'incline'], load: 'dumbbell', start: 8,
+    id: 'chest-supported-row', name: 'Chest-supported dumbbell row', pattern: 'hpull', needs: ['dumbbells', 'incline'], load: 'dumbbell', heavyDumbbell: true, start: 8,
     muscles: ['upper back'], secondary: ['rear shoulders', 'biceps'], reps: [8, 12], joints: ['elbow', 'shoulder'],
     cues: ['Chest on the inclined bench', 'Squeeze the shoulder blades together', 'No swinging'],
   },
@@ -138,7 +138,7 @@ const L: E[] = [
   // ---- Squat ----
   {
     id: 'squat', name: 'Back squat', pattern: 'squat', needs: ['barbell', 'rack'], load: 'barbell', main: true, lower: true,
-    muscles: ['thighs', 'glutes'], secondary: ['lower back', 'core'], reps: [5, 8], joints: ['knee', 'hip', 'lower-back'],
+    muscles: ['thighs', 'glutes'], secondary: ['lower back', 'core'], reps: [5, 8], joints: ['knee', 'hip', 'lower-back'], harder: ['paused-squat', 'front-squat'],
     cues: ['Big breath, brace, then sit down between the heels', 'Knees follow the toes', 'Stand up with the chest first'],
   },
   {
@@ -152,7 +152,7 @@ const L: E[] = [
     cues: ['Two seconds still at the bottom', 'Stay braced while you wait', 'Drive up smoothly'],
   },
   {
-    id: 'goblet-squat', name: 'Goblet squat', pattern: 'squat', needs: ['dumbbells'], load: 'dumbbell', start: 12,
+    id: 'goblet-squat', name: 'Goblet squat', pattern: 'squat', needs: ['dumbbells'], load: 'dumbbell', heavyDumbbell: true, start: 12,
     muscles: ['thighs', 'glutes'], secondary: ['core'], reps: [8, 15], joints: ['knee', 'hip'],
     cues: ['One dumbbell held at the chest', 'Elbows inside the knees at the bottom', 'Upright the whole way'],
   },
@@ -174,8 +174,8 @@ const L: E[] = [
     cues: ['Soft knees, push the hips back', 'Bar slides down the thighs', 'Stop when the hips stop moving back'],
   },
   {
-    id: 'db-rdl', name: 'Dumbbell Romanian deadlift', pattern: 'hinge', needs: ['dumbbells'], load: 'dumbbell', start: 12,
-    muscles: ['hamstrings', 'glutes'], secondary: ['grip'], reps: [8, 12], joints: ['lower-back', 'hip'],
+    id: 'db-rdl', name: 'Dumbbell Romanian deadlift', pattern: 'hinge', needs: ['dumbbells'], load: 'dumbbell', heavyDumbbell: true, start: 12,
+    muscles: ['hamstrings', 'glutes'], secondary: ['grip'], reps: [8, 12], joints: ['lower-back', 'hip'], harder: ['single-leg-rdl'],
     cues: ['Dumbbells in front of the thighs', 'Hips back, back flat', 'Feel the stretch, then stand up'],
   },
   {
@@ -197,7 +197,7 @@ const L: E[] = [
   // ---- Single leg ----
   {
     id: 'split-squat', name: 'Dumbbell split squat', pattern: 'single-leg', needs: ['dumbbells'], load: 'dumbbell', perSide: true, start: 6,
-    muscles: ['thighs', 'glutes'], secondary: ['balance'], reps: [8, 12], joints: ['knee', 'hip'],
+    muscles: ['thighs', 'glutes'], secondary: ['balance'], reps: [8, 12], joints: ['knee', 'hip'], harder: ['bulgarian-split-squat'],
     cues: ['Long stance, back heel up', 'Straight down, not forward', 'Front foot flat'],
   },
   {
@@ -207,12 +207,12 @@ const L: E[] = [
   },
   {
     id: 'reverse-lunge', name: 'Dumbbell reverse lunge', pattern: 'single-leg', needs: ['dumbbells'], load: 'dumbbell', perSide: true, start: 6,
-    muscles: ['thighs', 'glutes'], secondary: ['balance'], reps: [8, 12], joints: ['knee', 'hip'],
+    muscles: ['thighs', 'glutes'], secondary: ['balance'], reps: [8, 12], joints: ['knee', 'hip'], harder: ['bulgarian-split-squat'],
     cues: ['Step back, not forward', 'Back knee to just above the floor', 'Push up through the front heel'],
   },
   {
     id: 'step-up', name: 'Dumbbell step-up', pattern: 'single-leg', needs: ['dumbbells', 'bench'], load: 'dumbbell', perSide: true, start: 6,
-    muscles: ['thighs', 'glutes'], secondary: ['balance'], reps: [8, 12], joints: ['knee'],
+    muscles: ['thighs', 'glutes'], secondary: ['balance'], reps: [8, 12], joints: ['knee'], harder: ['bulgarian-split-squat'],
     cues: ['Whole foot on the bench', 'Stand up with the top leg only', 'Step down slowly'],
   },
   {
@@ -228,7 +228,7 @@ const L: E[] = [
     cues: ['Upper back on the bench edge, bar on the hips (with a pad)', 'Chin tucked, ribs down', 'Squeeze at the top for a second'],
   },
   {
-    id: 'db-hip-thrust', name: 'Dumbbell hip thrust', pattern: 'hip-thrust', needs: ['dumbbells', 'bench'], load: 'dumbbell', start: 16,
+    id: 'db-hip-thrust', name: 'Dumbbell hip thrust', pattern: 'hip-thrust', needs: ['dumbbells', 'bench'], load: 'dumbbell', heavyDumbbell: true, start: 16,
     muscles: ['glutes'], secondary: ['hamstrings'], reps: [10, 15], joints: ['hip'],
     cues: ['One dumbbell on the hips', 'Shins upright at the top', 'Squeeze at the top for a second'],
   },
@@ -267,12 +267,12 @@ const L: E[] = [
 
   // ---- Carry ----
   {
-    id: 'farmer-carry', name: "Farmer's carry", pattern: 'carry', needs: ['dumbbells'], load: 'dumbbell', seconds: true, start: 16,
+    id: 'farmer-carry', name: "Farmer's carry", pattern: 'carry', needs: ['dumbbells'], load: 'dumbbell', heavyDumbbell: true, seconds: true, start: 16,
     muscles: ['grip', 'core'], secondary: ['upper back'], reps: [30, 60], joints: [],
     cues: ['Heavy dumbbell in each hand', 'Tall, shoulders down', 'Short, quick steps'],
   },
   {
-    id: 'suitcase-carry', name: 'Suitcase carry', pattern: 'carry', needs: ['dumbbells'], load: 'dumbbell', perSide: true, seconds: true, start: 12,
+    id: 'suitcase-carry', name: 'Suitcase carry', pattern: 'carry', needs: ['dumbbells'], load: 'dumbbell', heavyDumbbell: true, perSide: true, seconds: true, start: 12,
     muscles: ['obliques', 'grip'], secondary: [], reps: [20, 45], joints: [],
     cues: ['One dumbbell, one side', 'Don’t lean towards it', 'Walk slowly and tall'],
   },
@@ -302,8 +302,13 @@ const L: E[] = [
   // ---- Triceps ----
   {
     id: 'overhead-extension', name: 'Overhead dumbbell extension', pattern: 'triceps', needs: ['dumbbells'], load: 'dumbbell', start: 8,
-    muscles: ['triceps'], secondary: [], reps: [10, 15], joints: ['elbow', 'shoulder'],
+    muscles: ['triceps'], secondary: [], reps: [10, 15], joints: ['elbow', 'shoulder'], harder: ['one-arm-extension'],
     cues: ['One dumbbell in both hands overhead', 'Elbows point forward', 'Lower behind the head, then straighten'],
+  },
+  {
+    id: 'one-arm-extension', name: 'One-arm overhead extension', pattern: 'triceps', needs: ['dumbbells'], load: 'dumbbell', perSide: true, start: 4,
+    muscles: ['triceps'], secondary: [], reps: [10, 15], joints: ['elbow', 'shoulder'],
+    cues: ['Upper arm next to the ear', 'Lower behind the head slowly', 'The other hand can steady the elbow'],
   },
   {
     id: 'skull-crusher', name: 'Dumbbell skull crusher', pattern: 'triceps', needs: ['dumbbells', 'bench'], load: 'dumbbell', start: 6,

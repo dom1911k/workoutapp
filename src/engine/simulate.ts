@@ -23,7 +23,7 @@ export const SIM_WEEKS = 16;
 
 // ---- Random numbers that repeat for the same seed ----
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   const next = () => {
     a = (a + 0x6d2b79f5) >>> 0;

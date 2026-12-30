@@ -1,4 +1,4 @@
-import { PLATE_CHANGE_WITHIN_KG } from './tuning';
+import { FULL_BAR, PLATE_CHANGE_WITHIN_KG } from './tuning';
 import type { Dumbbells, Gym } from './types';
 
 /**
@@ -84,9 +84,9 @@ export function stepUp(loads: number[], w: number, n = 1): number {
 }
 
 /** One step down from w. Stays at the bottom. */
-export function stepDown(loads: number[], w: number): number {
+export function stepDown(loads: number[], w: number, n = 1): number {
   const below = loads.filter((l) => l < w - EPS);
-  return below.length ? below[below.length - 1] : (loads[0] ?? w);
+  return below.length ? below[Math.max(0, below.length - n)] : (loads[0] ?? w);
 }
 
 /** The smallest step up from w (rule 1), or 0 when nothing heavier can be loaded. */
@@ -222,4 +222,19 @@ export function describeChange(c: PlateChange, wasEmpty: boolean): string {
   if (!c.off.length) return `${wasEmpty ? 'Load' : 'Add'} ${list(c.on)} kg on each side`;
   if (!c.on.length) return `Take off ${list(c.off)} kg on each side`;
   return `Take off ${list(c.off)}, put on ${list(c.on)} kg, each side`;
+}
+
+/** §5.4 the most the bar takes, and with one more pair of my heaviest plates. */
+export function fullBar(gym: Gym): { kg: number; plate: number; withPair: number } | undefined {
+  const top = loadsFor(gym, 'barbell').at(-1);
+  if (top === undefined || !gym.plates.length) return undefined;
+  const plate = Math.max(...gym.plates.map((p) => p.kg));
+  return { kg: kg(top), plate, withPair: kg(top + 2 * plate) };
+}
+
+/** §5.4 "80 kg is all your plates allow …", about 2 steps before it happens (30 December 2026). */
+export function plateNews(gym: Gym, name: string, w: number): string | undefined {
+  const full = fullBar(gym);
+  if (!full || w < stepDown(loadsFor(gym, 'barbell'), full.kg, FULL_BAR.tellSteps) - EPS) return undefined;
+  return `${name}: ${full.kg} kg is all your plates allow. A second pair of ${full.plate}s makes it ${full.withPair} kg.`;
 }

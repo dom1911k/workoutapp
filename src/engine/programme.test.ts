@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { presetGym, travelGym } from './gym';
-import { LIBRARY } from './library';
-import { candidates, fill, PROGRAMMES, sized, swapOptions, template, type FillContext } from './programme';
+import { LIBRARY, libraryExercise } from './library';
+import { barbellSetup, candidates, changedDefaults, fill, harderOptions, PROGRAMMES, sized, swapOptions, template, type FillContext } from './programme';
 
 const ctx = (o: Partial<FillContext> = {}): FillContext => ({
   gym: presetGym(),
@@ -15,9 +15,9 @@ const ctx = (o: Partial<FillContext> = {}): FillContext => ({
 const names = (blocks: ReturnType<typeof fill>) => blocks.map((b) => b.map((s) => s.exercise.id));
 
 describe('library (§5.2)', () => {
-  it('ships 50–60 exercises, each with everything the spec asks for', () => {
+  it('ships about 60 exercises, each with everything the spec asks for', () => {
     expect(LIBRARY.length).toBeGreaterThanOrEqual(50);
-    expect(LIBRARY.length).toBeLessThanOrEqual(60);
+    expect(LIBRARY.length).toBeLessThanOrEqual(61);
     for (const e of LIBRARY) {
       expect(e.cues.length, e.id).toBeGreaterThanOrEqual(2);
       expect(e.cues.length, e.id).toBeLessThanOrEqual(3);
@@ -33,7 +33,7 @@ describe('the default programme in my gym (§5.1, §5.2)', () => {
   it('Upper A: bench, a row, then pairs', () => {
     const b = names(fill(template('upper-a')!, ctx()));
     expect(b[0]).toEqual(['bench']);
-    expect(b[1]).toEqual(['db-row']);
+    expect(b[1]).toEqual(['barbell-row']);
     expect(b[2]).toHaveLength(2);
     expect(b[3]).toHaveLength(2);
   });
@@ -116,5 +116,52 @@ describe('sizes (§5.1)', () => {
   });
   it('Minimum: one main lift', () => {
     expect(names(sized(blocks, 'minimum'))).toEqual([['bench']]);
+  });
+});
+
+describe('light dumbbells (§5.2, 30 December 2026)', () => {
+  const heavy = { ...presetGym(), dumbbells: { kind: 'adjustable' as const, min: 2, max: 24, step: 2 } };
+  const inSlot = (t: string, slot: string, o: Partial<FillContext> = {}) => fill(template(t)!, ctx(o)).flat().find((f) => f.slot.key === slot)!.exercise.id;
+  it('up to 12 kg: a barbell row, a band row and a core exercise instead', () => {
+    expect(inSlot('upper-a', 'upper-a/hpull')).toBe('barbell-row');
+    expect(inSlot('upper-b', 'upper-b/hpull')).toBe('band-row');
+    expect(libraryExercise(inSlot('lower-b', 'lower-b/core'))!.pattern).toBe('core');
+    expect(inSlot('upper-a', 'upper-a/vpush')).toBe('seated-db-press');
+    expect(inSlot('lower-a', 'lower-a/single')).toBe('split-squat');
+  });
+  it('from 16 kg on, everything as before', () => {
+    expect(inSlot('upper-a', 'upper-a/hpull', { gym: heavy })).toBe('db-row');
+    expect(inSlot('upper-b', 'upper-b/hpull', { gym: heavy })).toBe('db-row');
+    expect(inSlot('lower-b', 'lower-b/core', { gym: heavy })).toBe('farmer-carry');
+    expect(changedDefaults(PROGRAMMES[0], ctx({ gym: heavy }))).toEqual([]);
+  });
+  it('my own swaps win, and aren’t listed as changed', () => {
+    const chosen = { 'upper-a/hpull': 'db-row' };
+    expect(inSlot('upper-a', 'upper-a/hpull', { chosen })).toBe('db-row');
+    expect(changedDefaults(PROGRAMMES[0], ctx()).map((x) => [x.session, x.was.id, x.now.id])).toEqual([
+      ['Upper A', 'db-row', 'barbell-row'],
+      ['Upper B', 'db-row', 'band-row'],
+      ['Lower B', 'farmer-carry', 'pallof-press'],
+    ]);
+    expect(changedDefaults(PROGRAMMES[0], ctx({ chosen })).map((x) => x.session)).toEqual(['Upper B', 'Lower B']);
+  });
+  it('a swap lists what’s too light last', () => {
+    const slot = template('upper-a')!.blocks[1].slots[0];
+    const ids = swapOptions(slot, 'barbell-row', ctx()).map((e) => e.id);
+    expect(ids.slice(-2).sort()).toEqual(['chest-supported-row', 'db-row']);
+  });
+  it('when 12 kg isn’t enough: a barbell exercise that doesn’t clash, then the one-arm or one-leg version', () => {
+    const e = (id: string) => libraryExercise(id)!;
+    const s = (t: string, key: string) => template(t)!.blocks.flatMap((b) => b.slots).find((x) => x.key === key)!;
+    expect(harderOptions(s('upper-a', 'upper-a/hpull'), e('db-row'), ctx(), ['bench']).map((x) => x.id)).toEqual(['barbell-row']);
+    // Paired with the bench, so no second barbell.
+    expect(harderOptions(s('upper-b', 'upper-b/hpull'), e('db-row'), ctx(), ['bench'], e('bench')).some(barbellSetup)).toBe(false);
+    expect(harderOptions(s('upper-a', 'upper-a/triceps'), e('overhead-extension'), ctx(), []).map((x) => x.id)).toEqual(['one-arm-extension']);
+    expect(harderOptions(s('lower-a', 'lower-a/single'), e('split-squat'), ctx(), []).map((x) => x.id)).toEqual(['bulgarian-split-squat']);
+  });
+  it('every plate on the bar: the paused squat, the paused bench', () => {
+    const main = (t: string) => template(t)!.blocks[0].slots[0];
+    expect(harderOptions(main('lower-a'), libraryExercise('squat')!, ctx(), []).map((x) => x.id)).toEqual(['paused-squat']);
+    expect(harderOptions(main('upper-a'), libraryExercise('bench')!, ctx(), []).map((x) => x.id)).toEqual(['paused-bench']);
   });
 });

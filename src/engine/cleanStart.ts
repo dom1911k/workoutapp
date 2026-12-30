@@ -63,6 +63,10 @@ export const META_GOES = [
   'freshAsked',
   'slotChosenOn',
   'recordsCardDone',
+  'noRecord',
+  'slowOn',
+  'outgrownAsked',
+  'platesTold',
   'waterNoteShown',
 ];
 
