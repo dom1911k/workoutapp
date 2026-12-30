@@ -144,7 +144,7 @@ export function candidates(s: Slot, c: FillContext): Exercise[] {
 }
 
 /** Both need the barbell, so a superset would mean re-building the cage between sets. */
-const barbellSetup = (e: Exercise) => e.needs.includes('barbell');
+export const barbellSetup = (e: Exercise) => e.needs.includes('barbell');
 
 export interface FilledSlot {
   slot: Slot;

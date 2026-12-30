@@ -134,8 +134,8 @@ export function SwapSheet({ session, item, avoid = [], onClose }: { session: Ses
     return swapOptions(slotOf(item, e), item.exerciseId, ctx, avoid).filter((x) => !used.has(x.id)).slice(0, 8);
   }, [item.key]);
   const swap = async (id: string, forGood: boolean) => {
-    if (forGood && item.slot) await chooseForGood(item.slot.key, id);
-    await swapItem(session, item.key, id);
+    if (forGood && item.slot) await chooseForGood({ [item.slot.key]: id });
+    await swapItem(session, item.key, id, !forGood);
     toast(forGood ? 'Swapped, also for next time.' : 'Swapped for today.');
     onClose();
   };

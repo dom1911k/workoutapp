@@ -605,3 +605,9 @@ export const PHASE_STORY = { completeDays: 5, liftSessions: 2, weighSpanDays: 7 
  * usual amount.
  */
 export const TOP_UP = { shortG: 20, minG: 15, times: 2, days: 30 } as const;
+/**
+ * §5.2 fresh accessories: offered on the Train tab in the first `cardDays` days of a Cut, Maintain,
+ * Build or Peak, not for one that changed in the last `sameDays` days, nor with pain logged in that
+ * area in the last `painDays` days (my number, the same as for the bigger jump in §5.4).
+ */
+export const FRESH = { cardDays: 14, sameDays: 42, painDays: BIG_JUMP_PAIN_DAYS } as const;

@@ -164,9 +164,16 @@ export async function fillContext(gym?: Gym): Promise<FillContext> {
   };
 }
 
-export async function chooseForGood(slotKey: string, exerciseId: string) {
-  const c = await getMeta<Record<string, string>>('slotChoices', {});
-  await setMeta('slotChoices', { ...c, [slotKey]: exerciseId });
+/** For good, until I choose again. The answer is the undo. */
+export async function chooseForGood(choice: Record<string, string>, today = dayKey()): Promise<() => Promise<void>> {
+  const before = await getMeta<Record<string, string>>('slotChoices', {});
+  const days = await getMeta<Record<string, string>>('slotChosenOn', {});
+  await setMeta('slotChoices', { ...before, ...choice });
+  await setMeta('slotChosenOn', { ...days, ...Object.fromEntries(Object.keys(choice).map((k) => [k, today])) });
+  return async () => {
+    await setMeta('slotChoices', before);
+    await setMeta('slotChosenOn', days);
+  };
 }
 
 // ---- History ----

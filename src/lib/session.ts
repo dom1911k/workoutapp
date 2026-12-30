@@ -92,6 +92,8 @@ export interface PlanItem {
   ended?: boolean;
   /** Pain of 3+ logged on it today. */
   pain?: boolean;
+  /** Swapped in for this workout only. */
+  once?: boolean;
   note?: string;
   /** First time this exercise comes up: ask how I feel about it (§4). */
   askPref?: boolean;
@@ -467,12 +469,12 @@ export async function doNext(s: SessionRow, key: string): Promise<SessionRow> {
  * Swap for today (§5.2): the new exercise takes the old one's place, worked out from its own
  * history. Sets already done stay with the old one.
  */
-export async function swapItem(s: SessionRow, key: string, exerciseId: string): Promise<SessionRow> {
+export async function swapItem(s: SessionRow, key: string, exerciseId: string, once = false): Promise<SessionRow> {
   const old = s.items.find((i) => i.key === key)!;
   const e = (await exerciseById(exerciseId))!;
   const settings = (await getSettings())!;
   const gym = await activeGym();
-  const fresh = await itemFor(e, old.role, old.block, old.sizes, gym, settings, s.day, await trainCtx(s.day), old.slot);
+  const fresh = { ...(await itemFor(e, old.role, old.block, old.sizes, gym, settings, s.day, await trainCtx(s.day), old.slot)), ...(once ? { once } : {}) };
   const started = (await setsOf(s.id)).some((x) => x.itemKey === key);
   const items = s.items.flatMap((i) => (i.key !== key ? [i] : started ? [{ ...i, ended: true }, fresh] : [fresh]));
   const session = { ...s, items };

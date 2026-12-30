@@ -544,7 +544,10 @@ export function prescribe(i: PrescribeInput): Prescription {
     const brk = off !== undefined && off >= GAP.sameFrom;
     // The weight from before the break; a second break on the way back keeps the first one's.
     const before = (): Omit<BackTo, 'kind'> => (prevBack && prevBack.kg > lastW ? prevBack : { kg: lastW, base: last.base ?? last.reps, level });
-    if (gap !== undefined && gap >= GAP.reentryFrom) {
+    // §5.2 an accessory that made room for another one while I kept training: that's no break, so
+    // it comes back at its old weight.
+    const rested = role === 'accessory' && !last.pain && gap !== undefined && gap >= GAP.reentryFrom && i.breakDays !== undefined && i.breakDays < GAP.lighterFrom;
+    if (gap !== undefined && gap >= GAP.reentryFrom && !rested) {
       w = Math.min(w, pickWorkedOut(gym, load, lastW * (1 - GAP.reentryOff), { from: [], max: lastW }));
       reps = base;
       prefill = undefined;
@@ -558,13 +561,13 @@ export function prescribe(i: PrescribeInput): Prescription {
       fewer = 1;
       reason = `After ${off} days off, starting a bit lighter: ${fmt(w)} kg, one set fewer.`;
       back = { ...before(), kind: 'short', first: true };
-    } else if (brk && off! <= GAP.sameUntil && w > lastW) {
+    } else if ((brk && off! <= GAP.sameUntil && w > lastW) || (rested && w >= lastW)) {
       w = lastW;
       if (same(last.base ?? last.reps, base)) {
         reps = last.reps;
         prefill = deciding(last).map((s) => s.reps);
       } else prefill = undefined;
-      reason = `After ${off} days off: same weights as last time.`;
+      reason = rested ? `Back in the programme after ${Math.round(gap! / 7)} weeks: your weight from then, ${fmt(w)} kg.` : `After ${off} days off: same weights as last time.`;
     }
   }
 

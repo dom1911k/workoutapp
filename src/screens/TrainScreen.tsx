@@ -4,12 +4,14 @@ import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { RackArt } from '../components/Drawings';
+import { toast } from '../components/Toast';
 import { ActiveCard, OfferCards } from '../components/TrainCards';
 import { Button, Heading, Hero, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { WeekDots } from '../components/Week';
 import { fill } from '../engine/programme';
 import { SIZE_MINUTES } from '../engine/tuning';
 import { setMeta } from '../lib/db';
+import { answerFresh, freshNow } from '../lib/fresh';
 import { trainOverview } from '../lib/overview';
 import { planFree, startSession } from '../lib/session';
 import { fillContext } from '../lib/training';
@@ -23,6 +25,7 @@ export function TrainScreen({ nav }: { nav: Nav }) {
     const blocks = fill(o.next, await fillContext());
     return blocks.map((b) => b.map((f) => f.exercise.name).join(' with ').toLowerCase());
   }, [o?.next.id]);
+  const fresh = useLiveQuery(() => freshNow(), []);
   if (!o) return <Screen title="Train" ><Skeleton /></Screen>;
 
   return (
@@ -39,6 +42,20 @@ export function TrainScreen({ nav }: { nav: Nav }) {
             Get ready
           </Button>
         </Hero>
+      )}
+
+      {fresh && (
+        <Section label="A new phase">
+          <p className="text-[16px] leading-snug">Same accessories, or some new ones?</p>
+          <div className="flex gap-2">
+            <Button kind="fill" className="flex-1" onClick={() => void answerFresh(fresh.phaseId).then((undo) => toast('Everything stays.', { undo }))}>
+              Keep them all
+            </Button>
+            <Button kind="fill" className="flex-1" onClick={() => nav.open('fresh')}>
+              Show me
+            </Button>
+          </div>
+        </Section>
       )}
 
       {o.prefsCard && (

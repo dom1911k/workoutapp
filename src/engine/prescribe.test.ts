@@ -340,6 +340,17 @@ describe('gaps (§5.4)', () => {
     expect(work(p)[0].weight).toBeGreaterThanOrEqual(45.5);
     expect(work(p)[0].weight).toBeLessThanOrEqual(50.5);
   });
+  it('an accessory that made room for another one comes back at its old weight', () => {
+    const was = (o: Partial<ExerciseHistory> = {}) => ({ ...session('2027-01-01', { role: 'accessory', reps: [8, 15], sets: [[10, 15, 3], [10, 15, 3], [10, 15, 3]] }), ...o });
+    const back = (o: object, h = was()) => prescribe(input({ exercise: ex('db-row'), role: 'accessory', history: [h], today: '2027-03-12', ...o }));
+    expect(work(back({ breakDays: 4 }))[0].weight).toBe(10);
+    expect(back({ breakDays: 4 }).reason).toBe('Back in the programme after 10 weeks: your weight from then, 10 kg.');
+    // Not after a real break from training, nor when it hurt last time.
+    expect(work(back({ breakDays: 70 }))[0].weight).toBeLessThan(10);
+    expect(work(back({ breakDays: 4 }, was({ pain: true })))[0].weight).toBeLessThan(10);
+    // A main lift keeps the rule per lift.
+    expect(work(prescribe(input({ exercise: ex('bench'), history: [h], today: '2027-03-12', breakDays: 4 })))[0].weight).toBeLessThan(51);
+  });
   it('a lift that comes once a week, with other sessions in between, still goes up', () => {
     const p = prescribe(input({ exercise: ex('bench'), history: [h], today: '2027-01-08', breakDays: 2 }));
     expect(work(p)[0].weight).toBeGreaterThan(60);

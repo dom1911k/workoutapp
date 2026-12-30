@@ -60,6 +60,8 @@ export const META_GOES = [
   // Asked again, because it makes sense again: the suggested plan, my old records after the first
   // workout, and why the weight can jump after a break.
   'proposalSeen',
+  'freshAsked',
+  'slotChosenOn',
   'recordsCardDone',
   'waterNoteShown',
 ];
