@@ -114,7 +114,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   }, [rest]);
 
   // The laptop's tab shows the seconds left, for when something else is in front.
-  const secondsLeft = laptop && rest && rest.until > now ? Math.ceil((rest.until - now) / 1000) : 0;
+  const secondsLeft = laptop && rest && rest.until > now ? Math.min(rest.total, Math.ceil((rest.until - now) / 1000)) : 0;
   useEffect(() => {
     document.title = secondsLeft ? `${clock(secondsLeft)} rest` : 'Rack';
     return () => void (document.title = 'Rack');
@@ -387,7 +387,8 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
 
   // ---- Rest view (§5.7): the timer, the question about the set just done, and the next set ----
   if (resting) {
-    const left = Math.ceil((rest.until - now) / 1000);
+    // The clock here only ticks during a rest: until its first tick it still stands at the end of the last one.
+    const left = Math.min(rest.total, Math.ceil((rest.until - now) / 1000));
     return (
       <GreenPage
         side={side}

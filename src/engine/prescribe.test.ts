@@ -99,8 +99,8 @@ describe('calibration (§5.3)', () => {
     expect(q.reason).toBe('Not found yet: 67.5 kg was still easy last time. Going on from there with 80 kg.');
   });
 
-  /** Someone with this real max, once with an old record and once without, for 2 or 3 workouts. */
-  const person = (max: number, record: boolean, sessions = 2) => {
+  /** Someone with this real max, once with an old record and once without, for 2 or 3 workouts. `of`: how much of the old strength is left. */
+  const person = (max: number, record: boolean, sessions = 2, of = 1) => {
     const can = (w: number) => Math.floor(30 * (max / w - 1));
     const does = (s: { kind: LoggedSet['kind']; weight?: number; reps: number; ask: boolean }): LoggedSet => {
       const n = can(s.weight!);
@@ -110,7 +110,7 @@ describe('calibration (§5.3)', () => {
     const history: ExerciseHistory[] = [];
     const said: string[] = [];
     for (let k = 0; k < sessions; k++) {
-      const p = prescribe(input({ exercise: ex('bench'), phase: RE(1), today: `2027-01-${12 + 4 * k}`, history, records: record ? [{ exerciseId: 'bench', weight: Math.round(max * 0.86), reps: 5, when: '2023', exact: false }] : [] }));
+      const p = prescribe(input({ exercise: ex('bench'), phase: RE(1), today: `2027-01-${12 + 4 * k}`, history, records: record ? [{ exerciseId: 'bench', weight: Math.round((max / of) * 0.86), reps: 5, when: '2023', exact: false }] : [] }));
       const done: LoggedSet[] = [];
       let plan = p.sets;
       if (p.mode === 'calibrate') {
@@ -135,6 +135,14 @@ describe('calibration (§5.3)', () => {
         for (const n of [1, 2]) expect(person(max, record, n).level).toBeLessThanOrEqual(max * 1.05);
         expect(person(max, record).level).toBeGreaterThanOrEqual(max * 0.9);
       });
+  it('with 60 or 70 % of the old strength left: 2 or 3 test sets, and hardly ever one near the limit', () => {
+    for (const of of [0.6, 0.7]) {
+      const people = Array.from({ length: 66 }, (_, k) => person(45 + k, true, 1, of));
+      const tests = people.map((p) => p.history[0].sets.filter((s) => s.kind === 'calibration'));
+      expect(Math.max(...tests.map((t) => t.length))).toBeLessThanOrEqual(3);
+      expect(tests.filter((t) => t.some((s) => s.reps < 5)).length / people.length).toBeLessThan(0.05);
+    }
+  });
   it('a real max of 140 kg: gets to 80 kg, says that’s all, and claims no max', () => {
     for (const record of [true, false]) {
       const x = person(140, record);
@@ -283,15 +291,15 @@ describe('progression rules (§5.4)', () => {
     });
   });
 
-  it('rule 5: a heavy main lift with dumbbells: the next one is a big jump → more reps first, then up', () => {
-    const h1 = session('2027-01-17', { exerciseId: 'db-bench', reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[8, 6, 2], [6, 8, 2]] });
-    const p1 = prescribe(input({ exercise: ex('db-bench'), history: [h1] }));
-    expect(p1.reps).toEqual([4, 9]);
-    expect(work(p1)[0].weight).toBe(8);
-    const h2 = session('2027-01-20', { exerciseId: 'db-bench', reps: [4, 9], base: M, kind: 'heavy', lighterOff: 0.1, sets: [[8, 9, 2], [6, 8, 2]] });
-    const p2 = prescribe(input({ exercise: ex('db-bench'), history: [h1, h2], today: '2027-01-23' }));
-    expect(work(p2)[0].weight).toBe(10);
-    expect(p2.reps).toEqual(M);
+  it('a dumbbell exercise in a heavy slot (a swap because of pain) follows the rules for dumbbells, not 4–6 reps', () => {
+    const first = prescribe(input({ exercise: ex('db-bench'), history: [] }));
+    expect(first).toMatchObject({ mode: 'find', base: [10, 20], workSets: 3 });
+    // "5 or more left" adds reps in every set; before, it was one rep in one set.
+    const h = session('2027-01-17', { exerciseId: 'db-bench', reps: [10, 20], base: [10, 20], sets: [[12, 15, 3], [12, 15, 3], [12, 15, 3]] });
+    const p = prescribe(input({ exercise: ex('db-bench'), history: [h] }));
+    expect(work(p).map((s) => [s.weight, s.reps])).toEqual([[12, 16], [12, 16], [12, 16]]);
+    // And back on the barbell it's the heavy set again.
+    expect(prescribe(input({ exercise: ex('bench'), history: [session('2027-01-17', { reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[60, 5, 2], [55, 8, 2]] })] })).base).toEqual(M);
   });
 
   it('rule 6: during Re-entry, less than 2 left holds the weight, and the next set goes lighter', () => {

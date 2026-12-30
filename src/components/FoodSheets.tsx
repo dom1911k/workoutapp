@@ -48,6 +48,13 @@ export function plusMeal(f: FoodDay, day: string): string {
   return (free.pop() ?? mains.pop() ?? f.anchors[0]).id;
 }
 
+/** The meals of my day side by side, one chosen. */
+export const WhichMeal = ({ anchors, value, onChange }: { anchors: Anchor[]; value: string; onChange: (meal: string) => void }) => (
+  <div className="no-bar -mx-5 overflow-x-auto px-5">
+    <Seg fit options={[...anchors.map((a) => ({ value: a.id, label: a.name })), { value: BETWEEN, label: 'Between' }]} value={value} onChange={onChange} />
+  </div>
+);
+
 /** When it was eaten, "14:35". Nothing when it was filed on another day: then nobody knows. */
 export const eatenAt = (e: Entry) => (e.kind === 'food' && !e.planned && dayKey(e.at) === e.day ? hhmm(e.at) : undefined);
 export const hhmm = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -245,9 +252,7 @@ export function AddSheet({ day, meal: start, onClose, how, planned: asPlan, eate
     >
       {!today && <p className="text-[16px] font-semibold text-soft">{LONG.format(new Date(`${day}T12:00`))}</p>}
       {choose && (
-        <div className="no-bar -mx-5 overflow-x-auto px-5">
-          <Seg fit options={[...f.anchors.map((a) => ({ value: a.id, label: a.name })), { value: BETWEEN, label: 'Between' }]} value={meal} onChange={setMeal} />
-        </div>
+        <WhichMeal anchors={f.anchors} value={meal} onChange={setMeal} />
       )}
       {/* A meal further down my day starts as a plan; any other one can become one behind the title. */}
       {today && meal !== BETWEEN && (later || planned !== null || choose) && (

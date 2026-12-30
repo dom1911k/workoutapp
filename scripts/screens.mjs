@@ -1262,7 +1262,29 @@ try {
         await shots(page, 'pot-logged', scheme, 1);
         await page.context().close();
       };
-      await Promise.all([several(), pot()]);
+      // Stage 10 D: a pot I've just built, with lunch still open. The sheet asks which meal it was for.
+      const built = async () => {
+        const page = await fresh('2027-01-12', '19:20');
+        await tap(page, /^Eat$/);
+        await tap(page, /^My meals/);
+        await tap(page, 'Build a new meal');
+        await page.getByLabel('Name').fill('Spaghetti bolognese');
+        for (const [word, grams] of [['rinderhack', 500], ['spaghetti', 250], ['passierte tomaten', 500]]) {
+          await tap(page, 'Search');
+          await page.getByLabel('Search foods').fill(word);
+          await page.locator('[role=dialog] button').filter({ hasText: 'per 100 g' }).first().click();
+          await page.getByLabel('Amount').fill(String(grams));
+          await page.locator('[role=dialog]').getByRole('button', { name: /^(Log|Add), / }).click();
+          await page.waitForTimeout(300);
+        }
+        await tap(page, 'A pot I share', 'radio');
+        await tap(page, 'Save');
+        await page.waitForTimeout(300);
+        await inSheet(page, 'Dinner', 'radio');
+        await shots(page, 'pot-built', scheme, 1);
+        await page.context().close();
+      };
+      await Promise.all([several(), pot(), built()]);
     }),
   );
 

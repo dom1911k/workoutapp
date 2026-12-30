@@ -90,7 +90,7 @@ export async function session(templateId: string, size: 'full' | 'short' = 'full
     // Finding the weight: plenty left until about 60% of the old best, then 3.
     const easy = calib && (x.set.weight ?? 0) < ({ bench: 40, squat: 50, ohp: 27.5, deadlift: 60 } as Record<string, number>)[x.item.exerciseId];
     // Dumbbells and bands as planned; the barbell to the top of its range.
-    const small = isSmall((await exerciseById(x.item.exerciseId))!, x.item.role);
+    const small = isSmall((await exerciseById(x.item.exerciseId))!);
     const top = x.set.kind === 'warmup' || calib || small ? x.set.reps : x.item.reps[1];
     const r = await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: top, reserve: x.set.ask || calib ? (calib ? (easy ? 5 : 3) : left(x.item.exerciseId, x.set.weight, top, x.item.reserve[1])) : undefined });
     s = r.session;
@@ -100,6 +100,32 @@ export async function session(templateId: string, size: 'full' | 'short' = 'full
   const n = (await setsOf(id)).length;
   await db.sessions.update(id, { endedAt: done.startedAt + Math.round(n * 2.1) * 60000 });
   return id;
+}
+
+type Me = (x: { name: string; kind: string; reps: number; weight?: number; band?: string; day: string; before: number }) => { reps: number; room: number; left: number; max?: number };
+/**
+ * One finished workout by someone with a strength of their own (scripts/lived.mjs puts them in the
+ * page as `rackMe`): they do what Rack asks as far as they can, and answer from what was really
+ * left. Gives back every set as it was done.
+ */
+export async function train(templateId: string) {
+  const me = (window as unknown as { rackMe: Me }).rackMe;
+  const id = await startSession(await planSession(template(templateId)!, 'full'));
+  let s = (await db.sessions.get(id)) as unknown as SessionRow;
+  const did: (Parameters<Me>[0] & ReturnType<Me> & { planned: number; aim: [number, number] })[] = [];
+  for (let n = 0; n < 80; n++) {
+    const x = current(s, await setsOf(id));
+    if (!x) break;
+    const q = { name: x.item.name, kind: x.set.kind, reps: x.set.reps, weight: x.set.weight, band: x.set.band, day: s.day, before: did.filter((d) => d.name === x.item.name && d.kind !== 'warmup').length };
+    const m = me(q);
+    const r = await logSet(s, x, { weight: q.weight, band: q.band, reps: m.reps });
+    const asked = !!x.set.ask || x.set.kind === 'calibration';
+    s = asked ? (await answerReserve(r.session, r.row, m.left)).session : r.session;
+    did.push({ ...q, ...m, planned: q.reps, aim: x.item.reps });
+  }
+  const done = await finishSession(s);
+  await db.sessions.update(id, { endedAt: done.startedAt + Math.round(did.length * 2.1) * 60000 });
+  return did;
 }
 
 /** Stage 10: never lifted before and no old records, as on the first day. */

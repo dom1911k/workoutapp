@@ -5,7 +5,7 @@ import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ask } from '../components/Confirm';
 import { FoodFlow, per100Line, PrepTag, type FoodTarget } from '../components/FoodFlow';
-import { numbers } from '../components/FoodSheets';
+import { numbers, WhichMeal } from '../components/FoodSheets';
 import { PotSheet } from '../components/PotSheet';
 import { DescribeSheet, SmallName } from '../components/AiSheets';
 import { useAi } from '../lib/ai';
@@ -172,7 +172,8 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
   const ai = useAi();
   const [editing, setEditing] = useState<number | null>(null);
   const [scale, setScale] = useState(false);
-  const [potLog, setPotLog] = useState<SavedMeal | null>(null);
+  /** A new pot, and the meal it's for: the next open one until I say otherwise. */
+  const [potLog, setPotLog] = useState<{ m: SavedMeal; meal: string } | null>(null);
   const [scaleTotal, setScaleTotal] = useState<number | undefined>(undefined);
   if (stored === undefined || !anchorsList || fresh === undefined) return <Screen title="Meal" onBack={nav.back}><Skeleton /></Screen>;
   const a = anchorsList.find((x) => x.id === anchor);
@@ -355,7 +356,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
             const m = await save();
             setDraft(null);
             toast(unfinished ? 'Saved. Fill in the rest when you know the amounts.' : stored ? 'Saved. Already logged meals keep their numbers.' : 'Saved to your meals.', 2500);
-            if (m?.pot && !unfinished && !stored) setPotLog(m);
+            if (m?.pot && !unfinished && !stored) setPotLog({ m, meal: mealNow(anchorsList, await entriesOn(dayKey()), Date.now()) });
             else nav.back();
           }}
         >
@@ -410,11 +411,11 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
       )}
       {potLog && (
         <PotSheet
-          m={potLog}
+          m={potLog.m}
+          top={<WhichMeal anchors={anchorsList} value={potLog.meal} onChange={(meal) => setPotLog({ ...potLog, meal })} />}
           onClose={() => nav.back()}
           onLog={async ({ share, keep }) => {
-            const meal = mealNow(anchorsList, await entriesOn(dayKey()), Date.now());
-            const e = await logSaved(potLog, meal, dayKey(), { share, keep });
+            const e = await logSaved(potLog.m, potLog.meal, dayKey(), { share, keep });
             lightTap();
             toast(`${e.name} logged.`, { undo: () => undoLog(e) });
             nav.back();

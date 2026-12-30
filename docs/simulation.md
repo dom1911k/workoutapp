@@ -47,6 +47,62 @@ The heavy set in kg, averaged over 60 runs, and in how many workouts it was too 
 | 2-week vacation in a Cut | 65 | 74.7 | 79.7 | 2.0% | 0.0% |
 | Eats exactly on target in a Cut | 72.9 | 77.7 | 79.8 | 8.3% | 0.6% |
 
+## Dumbbells, bands and bodyweight, with 12 kg as the heaviest dumbbell
+
+16 weeks, once a week, 60 runs each, for a lighter, an average and a stronger person. They do what the app asks as far as they can, and answer “how many more?” about right, sometimes one off.
+
+- Nobody ended more than 6 sessions in a row with 5 or more left without being offered something harder, or trying it and finding it too much (stronger person, bent-over dumbbell reverse fly; at most 6 allowed).
+- Fewer reps than the range in at most 11.7% of anyone’s sessions (lighter person, band row; at most 12.0% allowed).
+- Where it says “offered”, all sets reached 25 reps with the heaviest dumbbell or band, and the app offered something harder. The person here keeps it as it is.
+
+| Exercise | Role | Person | Hard by session 4 | 0 left | Below the range | Easy in a row, at most | Week 16 (middle run) |
+|---|---|---|---|---|---|---|---|
+| Dumbbell bench press | heavy slot | Lighter | 100% | 18.1% | 0.1% | 3 | 12 kg × 24 |
+| Dumbbell bench press | heavy slot | Average | 20% | 0.2% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Dumbbell bench press | heavy slot | Stronger | 0% | 0.0% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Seated dumbbell shoulder press | heavy slot | Lighter | 100% | 17.0% | 3.3% | 3 | 12 kg × 11 |
+| Seated dumbbell shoulder press | heavy slot | Average | 93% | 19.0% | 0.0% | 3 | 12 kg × 24 |
+| Seated dumbbell shoulder press | heavy slot | Stronger | 18% | 0.4% | 0.0% | 3 | 12 kg × 25, offered in week 4 |
+| Goblet squat | heavy slot | Lighter | 0% | 0.0% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Goblet squat | heavy slot | Average | 0% | 0.0% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Goblet squat | heavy slot | Stronger | 0% | 0.0% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Seated dumbbell shoulder press | second lift | Lighter | 100% | 17.0% | 3.3% | 3 | 12 kg × 11 |
+| Seated dumbbell shoulder press | second lift | Average | 93% | 19.0% | 0.0% | 3 | 12 kg × 24 |
+| Seated dumbbell shoulder press | second lift | Stronger | 18% | 0.4% | 0.0% | 3 | 12 kg × 25, offered in week 4 |
+| Dumbbell bench press | second lift | Lighter | 100% | 18.1% | 0.1% | 3 | 12 kg × 24 |
+| Dumbbell bench press | second lift | Average | 20% | 0.2% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Dumbbell bench press | second lift | Stronger | 0% | 0.0% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Dumbbell curl | accessory | Lighter | 100% | 20.7% | 3.1% | 2 | 8 kg × 15 |
+| Dumbbell curl | accessory | Average | 100% | 21.3% | 3.5% | 2 | 10 kg × 18 |
+| Dumbbell curl | accessory | Stronger | 100% | 20.7% | 0.1% | 3 | 12 kg × 21 |
+| Overhead dumbbell extension | accessory | Lighter | 100% | 19.5% | 3.6% | 2 | 8 kg × 19 |
+| Overhead dumbbell extension | accessory | Average | 100% | 21.7% | 1.4% | 2 | 12 kg × 15 |
+| Overhead dumbbell extension | accessory | Stronger | 87% | 13.0% | 0.0% | 3 | 12 kg × 25, offered in week 10 |
+| Bent-over dumbbell reverse fly | accessory | Lighter | 100% | 21.8% | 9.4% | 5 | 4 kg × 12 |
+| Bent-over dumbbell reverse fly | accessory | Average | 100% | 18.9% | 6.8% | 5 | 4 kg × 25 |
+| Bent-over dumbbell reverse fly | accessory | Stronger | 100% | 20.4% | 3.6% | 6 | 6 kg × 18 |
+| Dumbbell lateral raise | accessory | Lighter | 98% | 22.6% | 6.7% | 4 | 4 kg × 24 |
+| Dumbbell lateral raise | accessory | Average | 100% | 18.3% | 4.0% | 5 | 6 kg × 19 |
+| Dumbbell lateral raise | accessory | Stronger | 100% | 20.3% | 3.4% | 2 | 8 kg × 17 |
+| Dumbbell split squat | accessory | Lighter | 98% | 21.9% | 1.0% | 3 | 12 kg × 18 |
+| Dumbbell split squat | accessory | Average | 73% | 3.9% | 0.0% | 4 | 12 kg × 25, offered in week 4 |
+| Dumbbell split squat | accessory | Stronger | 0% | 0.0% | 0.0% | 3 | 12 kg × 25, offered in week 4 |
+| One-arm dumbbell row | accessory | Lighter | 33% | 1.4% | 0.0% | 3 | 12 kg × 25, offered in week 3 |
+| One-arm dumbbell row | accessory | Average | 0% | 0.0% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| One-arm dumbbell row | accessory | Stronger | 0% | 0.0% | 0.0% | 2 | 12 kg × 25, offered in week 3 |
+| Band pull-apart | accessory | Lighter | 100% | 21.9% | 9.0% | 5 | green × 25 |
+| Band pull-apart | accessory | Average | 100% | 17.2% | 4.7% | 4 | red × 19 |
+| Band pull-apart | accessory | Stronger | 87% | 16.8% | 1.9% | 5 | black × 15 |
+| Band row | accessory | Lighter | 100% | 22.7% | 11.7% | 5 | red × 11 |
+| Band row | accessory | Average | 85% | 18.4% | 8.1% | 4 | red × 24 |
+| Band row | accessory | Stronger | 92% | 21.0% | 0.9% | 5 | black × 16 |
+| Dead bug | accessory | Lighter | 100% | 10.0% | 0.0% | 1 | 9 |
+| Dead bug | accessory | Average | 100% | 13.0% | 0.0% | 1 | 12 |
+| Dead bug | accessory | Stronger | 100% | 10.0% | 0.0% | 2 | 16 |
+| Push-up | heavy slot | Lighter | 100% | 11.8% | 0.1% | 1 | 12 |
+| Push-up | heavy slot | Average | 100% | 12.2% | 0.0% | 1 | 16 |
+| Push-up | heavy slot | Stronger | 100% | 8.9% | 0.0% | 3 | 22 |
+
 ## Consistent
 
 Trains 4 times a week, logs nearly every day, weighs in most mornings, eats the target. The formula is 300 kcal off what this person really burns. First of 10 runs shown.
@@ -55,7 +111,7 @@ Trains 4 times a week, logs nearly every day, weighs in most mornings, eats the 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 7 | 7 | 2,840 | 2,780 | 85.5 | 2,480 / – / 2,780 | 42.5×9 | 50×9 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 7 | 6 | 2,810 | 2,780 | 85.5 | 2,480 / – / 2,780 | 42.5×10 | 50×10 | 5: first 2 weeks, nothing |  |
-| 3 | Re-entry 3/3 | 4 | 7 | 6 | 2,810 | 2,790 | 85.7 | 2,490 / – / 2,790 | 42.5×6 | 52.5×6 | nothing to change |  |
+| 3 | Re-entry 3/3 | 4 | 7 | 6 | 2,810 | 2,790 | 85.7 | 2,490 / – / 2,790 | 42.5×6 | 52.5×6 | 10: on track, nothing |  |
 | 4 | Cut 1/8 | 4 | 7 | 7 | 2,340 | 2,310 | 85.1 | 2,490 / – / 2,780 | 42.5×4 | 55×4 | 5: first 2 weeks, nothing | Cut starts |
 | 5 | Cut 2/8 | 4 | 7 | 7 | 2,320 | 2,310 | 85.0 | 2,480 / – / 2,780 | 45×4 | 60×4 | 5: first 2 weeks, nothing |  |
 | 6 | Cut 3/8 | 4 | 7 | 7 | 2,250 | 2,300 | 84.7 | 2,480 / – / 2,770 | 47.5×4 | 65×4 | 10: on track, nothing |  |
@@ -124,7 +180,7 @@ Logs well but eats about 500 kcal under the target every day. (Really burns abou
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 7 | 7 | 2,230 | 2,780 | 84.9 | 2,860 / – / 2,770 | 42.5×9 | 50×9 | 2: add a snack |  |
 | 2 | Re-entry 2/3 | 4 | 6 | 6 | 2,550 | 2,770 | 84.6 | 2,850 / – / 2,770 | 42.5×10 | 50×10 | 5: first 2 weeks, nothing |  |
-| 3 | Re-entry 3/3 | 4 | 6 | 6 | 2,520 | 2,770 | 84.2 | 2,850 / – / 2,760 | 42.5×6 | 52.5×6 | nothing to change |  |
+| 3 | Re-entry 3/3 | 4 | 6 | 6 | 2,520 | 2,770 | 84.2 | 2,850 / – / 2,760 | 42.5×6 | 52.5×6 | 10: on track, nothing |  |
 | 4 | Cut 1/8 | 4 | 7 | 7 | 2,020 | 2,290 | 83.4 | 2,840 / – / 2,750 | 42.5×4 | 55×4 | 5: first 2 weeks, nothing | Cut starts |
 | 5 | Cut 2/8 | 4 | 6 | 5 | 2,020 | 2,290 | 82.9 | 2,830 / – / 2,740 | 45×4 | 60×4 | 5: first 2 weeks, nothing |  |
 | 6 | Cut 3/8 | 4 | 7 | 5 | 2,040 | 2,280 | 82.0 | 2,810 / – / 2,730 | 47.5×4 | 65×4 | nothing to change |  |
@@ -147,7 +203,7 @@ From week 5 the bench press hurts on about half the sessions. (Really burns abou
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 7 | 7 | 2,710 | 2,770 | 85.0 | 2,510 / – / 2,770 | 42.5×9 | 50×9 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 6 | 5 | 2,830 | 2,780 | 85.1 | 2,520 / – / 2,780 | 42.5×10 | 50×10 | 5: first 2 weeks, nothing |  |
-| 3 | Re-entry 3/3 | 4 | 7 | 3 | 2,750 | 2,780 | 85.2 | 2,520 / – / 2,780 | 42.5×6 | 52.5×6 | nothing to change |  |
+| 3 | Re-entry 3/3 | 4 | 7 | 3 | 2,750 | 2,780 | 85.2 | 2,520 / – / 2,780 | 42.5×6 | 52.5×6 | 10: on track, nothing |  |
 | 4 | Cut 1/8 | 4 | 7 | 6 | 2,300 | 2,310 | 84.9 | 2,520 / – / 2,770 | 42.5×4 | 55×4 | 5: first 2 weeks, nothing | Cut starts |
 | 5 | Cut 2/8 | 4 | 7 | 6 | 2,300 | 2,310 | 84.7 | 2,510 / – / 2,770 | 45×4 | 60×4 | 5: first 2 weeks, nothing |  |
 | 6 | Cut 3/8 | 4 | 7 | 6 | 2,280 | 2,300 | 84.5 | 2,510 / – / 2,770 | 45×5 | 65×4 | 10: on track, nothing |  |
@@ -170,7 +226,7 @@ Stops everything in weeks 6 to 10 (no entries at all), then comes back and answe
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 6 | 6 | 2,800 | 2,780 | 85.3 | 2,770 / – / 2,780 | 42.5×9 | 50×9 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 7 | 4 | 2,770 | 2,780 | 85.3 | 2,770 / – / 2,780 | 42.5×10 | 50×10 | 5: first 2 weeks, nothing |  |
-| 3 | Re-entry 3/3 | 4 | 5 | 5 | 2,770 | 2,780 | 85.2 | 2,770 / – / 2,780 | 42.5×6 | 52.5×6 | nothing to change |  |
+| 3 | Re-entry 3/3 | 4 | 5 | 5 | 2,770 | 2,780 | 85.2 | 2,770 / – / 2,780 | 42.5×6 | 52.5×6 | 10: on track, nothing |  |
 | 4 | Cut 1/8 | 4 | 6 | 5 | 2,290 | 2,300 | 84.6 | 2,760 / – / 2,770 | 42.5×4 | 55×4 | 5: first 2 weeks, nothing | Cut starts |
 | 5 | Cut 2/8 | 4 | 6 | 6 | 2,310 | 2,300 | 84.0 | 2,760 / – / 2,760 | 45×4 | 60×4 | 5: first 2 weeks, nothing |  |
 | 6 | Cut 3/8 | 0 | 0 | 0 | – | 2,300 | 84.0 | 2,760 / – / 2,760 | – | – | – | Stops: nothing logged from here |
@@ -193,7 +249,7 @@ Switches on a 2-week vacation pause in weeks 7 and 8, in the middle of the Cut. 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 6 | 7 | 2,650 | 2,770 | 84.9 | 2,770 / – / 2,770 | 42.5×9 | 50×9 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 5 | 5 | 2,690 | 2,770 | 84.8 | 2,770 / – / 2,770 | 42.5×10 | 50×10 | 5: first 2 weeks, nothing |  |
-| 3 | Re-entry 3/3 | 4 | 7 | 5 | 2,810 | 2,770 | 85.1 | 2,770 / – / 2,780 | 42.5×6 | 52.5×6 | nothing to change |  |
+| 3 | Re-entry 3/3 | 4 | 7 | 5 | 2,810 | 2,770 | 85.1 | 2,770 / – / 2,780 | 42.5×6 | 52.5×6 | 10: on track, nothing |  |
 | 4 | Cut 1/8 | 4 | 7 | 6 | 2,290 | 2,300 | 84.4 | 2,760 / – / 2,760 | 42.5×4 | 55×4 | 5: first 2 weeks, nothing | Cut starts |
 | 5 | Cut 2/8 | 4 | 4 | 5 | 2,240 | 2,290 | 83.6 | 2,750 / – / 2,750 | 45×4 | 60×4 | 5: first 2 weeks, nothing |  |
 | 6 | Cut 3/8 | 4 | 7 | 6 | 2,310 | 2,290 | 83.3 | 2,750 / – / 2,750 | 47.5×4 | 65×4 | 10: on track, nothing |  |
@@ -216,7 +272,7 @@ Eats exactly the target every day, also in the Cut. (Really burns about -30 kcal
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 6 | 7 | 2,780 | 2,780 | 85.3 | 2,800 / – / 2,780 | 42.5×9 | 50×9 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 7 | 6 | 2,780 | 2,780 | 85.2 | 2,800 / – / 2,780 | 42.5×10 | 50×10 | 5: first 2 weeks, nothing |  |
-| 3 | Re-entry 3/3 | 4 | 6 | 6 | 2,780 | 2,780 | 85.1 | 2,800 / – / 2,780 | 42.5×6 | 52.5×6 | nothing to change |  |
+| 3 | Re-entry 3/3 | 4 | 6 | 6 | 2,780 | 2,780 | 85.1 | 2,800 / – / 2,780 | 42.5×6 | 52.5×6 | 10: on track, nothing |  |
 | 4 | Cut 1/8 | 4 | 7 | 7 | 2,310 | 2,300 | 84.3 | 2,790 / – / 2,760 | 42.5×4 | 55×4 | 5: first 2 weeks, nothing | Cut starts |
 | 5 | Cut 2/8 | 4 | 6 | 7 | 2,300 | 2,300 | 83.8 | 2,780 / – / 2,760 | 45×4 | 60×4 | 5: first 2 weeks, nothing |  |
 | 6 | Cut 3/8 | 4 | 7 | 7 | 2,290 | 2,290 | 83.3 | 2,780 / – / 2,750 | 47.5×4 | 65×4 | 10: on track, nothing |  |

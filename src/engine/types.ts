@@ -161,7 +161,7 @@ export interface ExerciseHistory {
   sessionId?: string;
   exerciseId: string;
   role: Role;
-  /** The range that was asked for (wider than the phase's when rule 5 widened it). */
+  /** The range that was asked for (wider than the phase's when every plate is on the bar). */
   reps: [number, number];
   /** The phase's range at the time. A different one today is a new rep range (rule 11). */
   base?: [number, number];

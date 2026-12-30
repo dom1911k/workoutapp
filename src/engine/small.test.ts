@@ -46,9 +46,9 @@ describe('the last answer decides (§5.4)', () => {
     expect(sets(next('seated-db-press', h, role))).toEqual([[8, 12], [8, 12], [8, 12]]);
     expect(next('seated-db-press', h, { ...role, phase: RE(1) }).base).toEqual([10, 15]);
   });
-  it('dumbbells and bands aim for 1–2 left; a heavy dumbbell lift keeps the range of the main lift', () => {
+  it('dumbbells and bands aim for 1–2 left, in a heavy slot too', () => {
     expect(next('db-curl', []).reserve).toEqual([1, 2]);
-    expect(next('db-bench', [], { role: 'heavy' }).base).toEqual([4, 6]);
+    expect(next('db-bench', [], { role: 'heavy' }).base).toEqual([10, 20]);
   });
 });
 

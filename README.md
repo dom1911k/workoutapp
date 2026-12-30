@@ -6,8 +6,8 @@ works offline. If you switch it on, a laptop shares the data through your own Go
 
 The full description is in [`docs/SPEC.md`](docs/SPEC.md). The drawings of the look are in
 [`docs/redesign.html`](docs/redesign.html) (download it and open it in a browser). How the weekly
-review steers 8 made-up people over 16 weeks: [`docs/simulation.md`](docs/simulation.md). Ideas for
-later: [`docs/IDEAS.md`](docs/IDEAS.md).
+review steers 8 made-up people over 16 weeks, and how the weights grow with light dumbbells:
+[`docs/simulation.md`](docs/simulation.md). Ideas for later: [`docs/IDEAS.md`](docs/IDEAS.md).
 
 | Stage | What | State |
 |---|---|---|
@@ -22,6 +22,7 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 7 | The laptop: Rack as a website, synced through Google Drive | done |
 | 8 | One thing now: a new look and a calmer Today ([`docs/REDESIGN_PROMPT.md`](docs/REDESIGN_PROMPT.md)) | done |
 | 9 | Fixes, a calmer end of the day, and the last features before the 4 weeks | done |
+| 10 | The first weeks: light dumbbells, logging food, and checks that live through them | done |
 
 ## Install on the phone
 

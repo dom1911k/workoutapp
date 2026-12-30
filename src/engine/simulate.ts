@@ -5,7 +5,7 @@ import { learnMaintenance, type LearnDay } from './maintenance';
 import { endQuestion, gapQuestion, lastSwitch, notJudged, pauseOn, phaseNow, planned, PHASE_NAMES, trainingPhaseOf, type Pause, type Phase } from './phases';
 import { prescribe } from './prescribe';
 import { suggest, weekTrendPct, type ReviewWeek, type Suggestion } from './review';
-import { bestOf } from './strength';
+import { weekBest } from './strength';
 import { burnOf, dayTargets, tooLittle, type Body, type DayIntake, type Targets } from './targets';
 import { AFTER_PAUSE_NOT_JUDGED_DAYS, BIG_JUMP_PAIN_DAYS, GAP, LEARN, REENTRY_WEEKS_BY_GAP_DAYS, REVIEW, SNACK_SHARE } from './tuning';
 import type { ExerciseHistory, LoggedSet } from './types';
@@ -445,7 +445,10 @@ export function simulate(user: SimUser, seed: number): SimRun {
     const s = suggest({
       phase: { type: now.phase.type, day: now.day, tracking: t.tracking ?? 'full' },
       weeks: weeksIn,
-      lifts: lifts.map((l) => ({ name: l.id === 'bench' ? 'Bench press' : 'Back squat', weeks: [3, 2, 1, 0].map((k) => weekBest(l, addDays(monday, -7 * k))) })),
+      lifts: lifts.map((l) => {
+        const w = [3, 2, 1, 0].map((k) => weekBest(l.history.filter((h) => h.day >= addDays(monday, -7 * k) && h.day <= addDays(monday, 6 - 7 * k)).map((h) => h.sets)));
+        return { name: l.id === 'bench' ? 'Bench press' : 'Back squat', weeks: w.map((x) => x.best), open: w.map((x) => x.open) };
+      }),
       pain: lifts.map((l) => ({ exerciseId: l.id, name: l.id === 'bench' ? 'Bench press' : 'Back squat', days: pain.filter((p) => p.lift === l.id && daysBetween(p.day, today) < REVIEW.painWithinDays).length })),
       lightening: lighten && addDays(today, 1) < lighten.until ? ['bench'] : [],
       tooLittle: tl ? { ...tl, snackKcal: Math.round((t.kcal * SNACK_SHARE) / 10) * 10, snackOn: false } : undefined,
@@ -488,11 +491,6 @@ export function simulate(user: SimUser, seed: number): SimRun {
     else if (s.kind === 'snack') snack = true;
   }
 
-  function weekBest(l: Lift, monday: string) {
-    const sunday = addDays(monday, 6);
-    const best = l.history.filter((h) => h.day >= monday && h.day <= sunday).map((h) => bestOf(h.sets) ?? 0);
-    return best.length ? Math.max(...best) : undefined;
-  }
 }
 function short(s: Suggestion): string {
   switch (s.kind) {
@@ -527,8 +525,11 @@ export function simulateAll(runs = 10, users = USERS): SimRun[][] {
 
 const n0 = (x?: number) => (x === undefined ? '–' : x.toLocaleString('en-GB'));
 
-/** `many`: more runs of the same people, for how heavy the lifts get (10 runs are too few to judge that). */
-export function simulationMarkdown(all: SimRun[][], many = all): string {
+/**
+ * `many`: more runs of the same people, for how heavy the lifts get (10 runs are too few to judge
+ * that). `light`: the part about dumbbells, bands and bodyweight (simulateLight.ts).
+ */
+export function simulationMarkdown(all: SimRun[][], many = all, light = ''): string {
   const out: string[] = [];
   out.push('# Simulation: 16 weeks, 8 made-up people');
   out.push('');
@@ -556,6 +557,7 @@ export function simulationMarkdown(all: SimRun[][], many = all): string {
       out.push(`| ${runs[0].user.name} | ${kg(h.week8)} | ${kg(h.week12)} | ${kg(h.week16)} | ${pct(h.empty)} | ${pct(h.below)} |`);
     }
   }
+  if (light) out.push('', light.trimEnd());
   for (const runs of all) {
     const run = runs[0];
     out.push('');

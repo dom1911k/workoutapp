@@ -78,7 +78,7 @@ export const LEVEL_SESSIONS = 3;
  */
 export const CALIBRATION_REPS = 8;
 export const CALIBRATION_STOP_RESERVE = 4; // stop once the reserve is this or less
-export const CALIBRATION_JUMP = 0.3;
+export const CALIBRATION_JUMP = 0.25; // was 0.3: too often a set near the limit (30 December 2026)
 export const CALIBRATION_MAX_SETS = 7;
 /** Not in the spec: with an old record, calibration starts at this share of the first guess. */
 export const CALIBRATION_START_SHARE = 0.75;
@@ -145,10 +145,6 @@ export const FAIL_TWICE_OFF = 0.1;
 export const BIG_JUMP = 0.1;
 /** §5.4 rule 4 (30 December 2026): not within this many days after pain in that movement. */
 export const BIG_JUMP_PAIN_DAYS = 14;
-/** §5.4 rule 5, for a heavy lift with dumbbells: a step bigger than this share of the weight widens the rep range first … */
-export const STEP_TOO_BIG = 0.1;
-/** … by this many reps at the top. */
-export const WIDEN_REPS = 3;
 /** §5.4 every plate on the bar (30 December 2026): the reps go on up to here … */
 export const FULL_BAR = { maxReps: 12, slowReps: 6, tellSteps: 2 } as const;
 /** §5.4 rule 6: during Re-entry no set with fewer than this in reserve. */
@@ -296,8 +292,6 @@ export const LIGHT_SLOT_PEAK = { sets: 2, reps: [5, 8] } as const;
 export const ACCESSORY_SETS_MAINTAIN = 3;
 /** Warm-ups for a light barbell lift: the empty bar, then about 60 %. */
 export const WARMUP_LIGHT_SHARES = [0.6] as const;
-/** A heavy lift with dumbbells gets one warm-up set at about half the weight. */
-export const WARMUP_DUMBBELL_SHARE = 0.5;
 /** Timed exercises (planks, carries) step by this many seconds. */
 export const SECONDS_STEP = 5;
 // =====================================================================================

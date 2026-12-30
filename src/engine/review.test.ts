@@ -87,6 +87,9 @@ describe('§8 weekly review suggestion: the first rule that applies', () => {
     expect(suggest(base({ lifts, weeks: [wk(), wk({ trendPct: -0.9 })] }))).toMatchObject({ rule: 7, kcal: 100 });
     expect(falling({ name: 'x', weeks: [84, 85, 82] })).toBe(false);
     expect(falling({ name: 'x', weeks: [84, undefined, 82] })).toBe(false);
+    // An easy week (5 or more left) only says "at least this much", so it's no loss.
+    expect(falling({ name: 'x', weeks: [84, 83, 82], open: [false, false, true] })).toBe(false);
+    expect(falling({ name: 'x', weeks: [84, 83, 82], open: [true, false, false] })).toBe(true);
   });
 
   it('8: Light tracking and the trend outside the band 3 weeks → 2 weeks of Full tracking', () => {
@@ -131,6 +134,9 @@ describe('§8 the cards', () => {
   it('training, food and weight in plain words', () => {
     const c = reviewCards(base());
     expect(c.training).toBe('4 sessions this week. Bench press and Squat up.');
+    // Lower than last week, but with 5 or more left: that isn't "down".
+    const easy = base({ lifts: [{ name: 'Bench press', weeks: [63, 59.5], open: [false, true] }, { name: 'Squat', weeks: [90, 84], open: [true, false] }] });
+    expect(reviewCards(easy).training).toBe('4 sessions this week. Squat down.');
     expect(c.food).toBe('About 2,200 kcal and 165 g protein on 6 complete days. No long gaps between meals.');
     expect(c.weight).toBe('Trend −0.50 % this week (−0.4 kg). Inside the expected band.');
   });

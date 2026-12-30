@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestOf, bestRecord, currentLevel, estimatedMax, firstGuess, weightFor } from './strength';
+import { bestOf, bestRecord, currentLevel, estimatedMax, firstGuess, weekBest, weightFor } from './strength';
 import type { ExerciseHistory } from './types';
 
 const h = (day: string, sets: [number, number, number?][], light = false): ExerciseHistory => ({
@@ -50,6 +50,14 @@ describe('estimated max (§5.3)', () => {
   it('"5+" past the limit of 12 counts as exactly 12, and more than 12 reps gives nothing', () => {
     expect(bestOf([{ kind: 'work', weight: 30, reps: 10, reserve: 5 }])).toBeCloseTo(42);
     expect(bestOf([{ kind: 'work', weight: 30, reps: 15 }])).toBeUndefined();
+  });
+  it('a week whose best had 5 or more left is only "at least this much"', () => {
+    const found = [{ kind: 'work' as const, weight: 52.5, reps: 6, reserve: 0 }];
+    const easy = [{ kind: 'work' as const, weight: 42.5, reps: 9 }, { kind: 'work' as const, weight: 42.5, reps: 9, reserve: 5 }];
+    expect(weekBest([found])).toEqual({ best: 63, open: false });
+    expect(weekBest([easy])).toEqual({ best: expect.closeTo(59.5), open: true });
+    expect(weekBest([easy, found])).toEqual({ best: 63, open: false });
+    expect(weekBest([])).toEqual({ best: undefined, open: false });
   });
 });
 

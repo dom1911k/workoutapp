@@ -42,18 +42,18 @@ describe('a whole first session (Upper A, Re-entry week 1)', () => {
     s = await doAll(s, (kind, w) => (kind === 'calibration' ? ((w ?? 0) >= 32.5 ? 4 : 5) : 4));
     const sets = await setsOf(s.id);
     const benchSets = sets.filter((x) => x.exerciseId === 'bench');
-    expect(benchSets.filter((x) => x.kind === 'calibration').map((x) => x.weight)).toEqual([12.5, 17.5, 22.5, 27.5, 35]);
+    expect(benchSets.filter((x) => x.kind === 'calibration').map((x) => x.weight)).toEqual([12.5, 17.5, 22.5, 27.5, 32.5]);
     expect(benchSets.filter((x) => x.kind === 'work')).toHaveLength(1); // the last calibration set counted as work set 1
     const done = await finishSession(s);
     expect(done.status).toBe('done');
 
-    // Next Upper A, three days later (still week 1): same range, reached 8 with 4 left → +2.5.
+    // Next Upper A, three days later (still week 1): 8 of 8–10 reps, inside the range, so the same weight.
     vi.setSystemTime(new Date('2027-01-08T18:00:00'));
     const h = await historyFor('bench');
     expect(h).toHaveLength(1);
     const next = await planSession(template('upper-a')!, 'full');
     expect(next.items[0].mode).toBe('normal');
-    expect(next.items[0].sets.filter((x) => x.kind === 'work')[0].weight).toBe(35);
+    expect(next.items[0].sets.filter((x) => x.kind === 'work')[0].weight).toBe(32.5);
     vi.useRealTimers();
   });
 

@@ -672,7 +672,7 @@ export async function outgrown(s: SessionRow, item: PlanItem): Promise<Outgrown 
   const h = (await historyFor(item.exerciseId)).find((x) => x.sessionId === s.id && x.role === item.role);
   if (!e || !h || item.pain || (await outgrownAsked())[e.id]) return undefined;
   const gym = await activeGym();
-  const small = isSmall(e, item.role);
+  const small = isSmall(e);
   if (!(small ? gettingLight(gym, e, h) : barIsLight(gym, e, h))) return undefined;
   const mate = s.items.find((i) => i.block === item.block && i.key !== item.key && !i.skipped && !i.ended);
   const options = item.slot ? harderOptions(item.slot, e, await fillContext(gym), s.items.map((i) => i.exerciseId), mate && (await exerciseById(mate.exerciseId))) : [];

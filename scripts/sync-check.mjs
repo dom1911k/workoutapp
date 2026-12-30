@@ -228,7 +228,6 @@ const TABLES = ['sessions', 'sets', 'foodLog', 'meals', 'usualMeals', 'weighIns'
 async function everyday() {
   // Food logged on the laptop.
   const before = (await table(phone, 'foodLog')).length;
-  const notes = await phone.evaluate(() => window.native.filter(([m]) => m === 'setNote').length);
   await click(lap, 'Eat');
   await addFood(lap);
   await click(lap, /^(Log|Plan) Korean beef and rice/);
@@ -243,7 +242,12 @@ async function everyday() {
   // The search stays for the next food of the same meal.
   await click(lap, 'Done');
   await until('Phone: food logged on the laptop arrives by itself', async () => (await table(phone, 'foodLog')).length === before + 2, { ms: 26_000 });
-  await until('Phone: the note after a long gap hears about it', () => phone.evaluate((n) => window.native.filter(([m]) => m === 'setNote').length > n, notes));
+  // Not "it was told again": in the morning the made-up lunch at 13:10 is still the last meal, so nothing changes for it.
+  await until('Phone: the note after a long gap knows the last meal and which ones are logged', async () => {
+    const eaten = (await table(phone, 'foodLog')).filter((e) => e.kind === 'food' && !e.planned);
+    const told = await phone.evaluate(() => window.native.filter(([m]) => m === 'setNote').at(-1)?.[1]);
+    return told?.ate === Math.max(...eaten.map((e) => e.at)) && eaten.every((e) => told.logged.includes(e.meal));
+  });
   await addFood(lap);
   await click(lap, 'Search');
   await lap.getByPlaceholder('Reis, Skyr').fill('pretend');

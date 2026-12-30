@@ -4,7 +4,7 @@ import { learnMaintenance, type LearnResult } from '../engine/maintenance';
 import { lastSwitch, notJudged, pauseOn, type Pause } from '../engine/phases';
 import { plateNews } from '../engine/plates';
 import { reviewCards, suggest, weekTrendPct, type ReviewCards, type ReviewInput, type ReviewWeek, type Suggestion } from '../engine/review';
-import { bestOf } from '../engine/strength';
+import { weekBest } from '../engine/strength';
 import { burnOf, round10, snackKcal } from '../engine/targets';
 import { AFTER_PAUSE_NOT_JUDGED_DAYS, LEARN, REVIEW, REVIEW_DAY, REVIEW_OFFER_DAYS } from '../engine/tuning';
 import { trend } from '../engine/weight';
@@ -218,13 +218,10 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
   const history = toHistory(d.sessions, (await db.sets.toArray()) as never);
   const heavyIds = [...new Set(history.filter((h) => h.role === 'heavy' && !h.light).map((h) => h.exerciseId))];
   const lifts = await Promise.all(
-    heavyIds.map(async (id) => ({
-      name: (await exerciseById(id))?.name ?? id,
-      weeks: firsts.map((f) => {
-        const xs = history.filter((h) => h.exerciseId === id && h.role === 'heavy' && h.day >= f && h.day <= addDays(f, 6)).map((h) => bestOf(h.sets) ?? 0);
-        return xs.length ? Math.max(...xs) : undefined;
-      }),
-    })),
+    heavyIds.map(async (id) => {
+      const w = firsts.map((f) => weekBest(history.filter((h) => h.exerciseId === id && h.role === 'heavy' && h.day >= f && h.day <= addDays(f, 6)).map((h) => h.sets)));
+      return { name: (await exerciseById(id))?.name ?? id, weeks: w.map((x) => x.best), open: w.map((x) => x.open) };
+    }),
   );
 
   // §5.4 lifts that are about to need more plates than I have, told once each.

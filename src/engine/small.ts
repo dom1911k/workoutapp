@@ -1,7 +1,7 @@
 import { bandsByLevel } from './gym';
 import { kg, loadsFor } from './plates';
 import { SECONDS_STEP, SMALL } from './tuning';
-import type { Exercise, ExerciseHistory, Gym, LoggedSet, Role } from './types';
+import type { Exercise, ExerciseHistory, Gym, LoggedSet } from './types';
 
 /**
  * §5.3, §5.4 dumbbells, bands and bodyweight (30 December 2026): light weights and many reps. The
@@ -17,8 +17,12 @@ export interface Rung {
   words: string;
 }
 
-/** Every exercise except barbell lifts, and except a heavy main lift done with dumbbells. */
-export const isSmall = (e: Exercise, role: Role) => e.load !== 'barbell' && !(e.load === 'dumbbell' && role === 'heavy');
+/**
+ * Every exercise except barbell lifts, whatever its role that day. Dumbbells in a heavy slot (say,
+ * because the bench press hurts) were an exception until 30 December 2026: they got 4–6 reps and
+ * never became hard, the simulation showed.
+ */
+export const isSmall = (e: Exercise) => e.load !== 'barbell';
 
 /** What can be taken for this exercise, from the easiest to the hardest. Less help is harder. */
 export function ladder(gym: Gym, e: Exercise): Rung[] {
@@ -164,9 +168,10 @@ export function nextSmall(i: SmallInput): SmallPlan {
   // The table: the last answer decides.
   const add = (k: number) => reps.map((r) => clamp(r + k * step, Math.min(bottom, r + left), most));
   if (left >= 5) {
-    const k = up ? SMALL.more.easy : SMALL.atHeaviest;
-    const next = add(i.seconds ? SMALL.more.easy : k);
-    return full ? plan({ reason: reached }) : plan({ reps: next, reason: `5 or more left, so ${more(i.seconds ? SMALL.more.easy * step : k, unit)} in every set.` });
+    // The next one up was just too much: until it gets another try, this is the heaviest I can use.
+    const k = i.seconds || (up && !wait) ? SMALL.more.easy : SMALL.atHeaviest;
+    const why = up && wait && !i.seconds ? `5 or more left, and ${up.words} was too much` : '5 or more left';
+    return full ? plan({ reason: reached }) : plan({ reps: add(k), reason: `${why}, so ${more(k * step, unit)} in every set.` });
   }
   if (left >= 3) return full ? plan({ reason: reached }) : plan({ reps: add(SMALL.more.some), reason: `${left} left, so ${more(step, unit)} in every set.` });
   if (left === 2) {

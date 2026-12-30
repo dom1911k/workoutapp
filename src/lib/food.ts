@@ -30,11 +30,17 @@ export async function entriesOn(day: string): Promise<Entry[]> {
   return ((await db.foodLog.where('day').equals(day).toArray()) as unknown as Entry[]).sort((a, b) => a.at - b.at);
 }
 
+/** Foods logged with one tap land in the same millisecond: each comes just after the one before, so a meal keeps its order. */
+let last = 0;
+const rightNow = () => {
+  const now = Date.now();
+  return (last = last >= now && last - now < 1000 ? last + 1 : now);
+};
 export async function addEntry(e: Omit<Entry, 'id' | 'at'> & { at?: number }): Promise<Entry> {
   // A meal logged or marked replaces an earlier "skipped" or "don't know" for it.
   const marks = ((await db.foodLog.where('day').equals(e.day).toArray()) as unknown as Entry[]).filter((x) => x.meal === e.meal && x.kind !== 'food');
   if (marks.length) await db.foodLog.bulkDelete(marks.map((m) => m.id));
-  const row: Entry = { ...e, id: newId(), at: e.at ?? Date.now() };
+  const row: Entry = { ...e, id: newId(), at: e.at ?? rightNow() };
   await db.foodLog.put(row as never);
   // The day keeps a copy of its targets from its first entry on (§11).
   await ensureDayTargets(e.day).catch(() => undefined);

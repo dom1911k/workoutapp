@@ -37,12 +37,32 @@ export function bestOf(sets: LoggedSet[]): number | undefined {
 export function setMaxes(sets: LoggedSet[]): (number | undefined)[] {
   return sets.map((s, i) => {
     if (s.kind === 'warmup' || s.reps > E1RM_MAX_REPS_PLUS_RESERVE) return undefined;
-    let left = s.reserve;
-    if (left === undefined)
-      for (const l of sets.slice(i + 1))
-        if (l.kind !== 'warmup' && l.reserve !== undefined && (l.weight ?? 0) >= (s.weight ?? 0) && l.reps >= s.reps) left = Math.min(left ?? Infinity, l.reserve);
-    return estimatedMax(s.weight, s.reps, Math.min(left ?? 0, E1RM_MAX_REPS_PLUS_RESERVE - s.reps));
+    return estimatedMax(s.weight, s.reps, Math.min(leftAfter(sets, i) ?? 0, E1RM_MAX_REPS_PLUS_RESERVE - s.reps));
   });
+}
+/** How many more after this set: my answer, or what a later one says about it. */
+function leftAfter(sets: LoggedSet[], i: number): number | undefined {
+  const s = sets[i];
+  let left = s.reserve;
+  if (left === undefined)
+    for (const l of sets.slice(i + 1))
+      if (l.kind !== 'warmup' && l.reserve !== undefined && (l.weight ?? 0) >= (s.weight ?? 0) && l.reps >= s.reps) left = Math.min(left ?? Infinity, l.reserve);
+  return left;
+}
+/**
+ * §8 a lift's best estimated max over a week's sessions. `open`: it's only "at least this much",
+ * because 5 or more were still left (30 December 2026).
+ */
+export function weekBest(sessions: LoggedSet[][]): { best?: number; open: boolean } {
+  let best: number | undefined;
+  let open = false;
+  for (const sets of sessions)
+    setMaxes(sets).forEach((m, i) => {
+      if (m === undefined || m < (best ?? 0)) return;
+      best = m;
+      open = (leftAfter(sets, i) ?? 0) >= 5;
+    });
+  return { best, open };
 }
 
 /**

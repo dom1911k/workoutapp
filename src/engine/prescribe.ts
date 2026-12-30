@@ -38,13 +38,10 @@ import {
   REENTRY_MIN_RESERVE,
   REST_S,
   SMALL,
-  STEP_TOO_BIG,
   TWO_STEPS_MIN_RESERVE,
-  WARMUP_DUMBBELL_SHARE,
   WARMUP_LIGHT_SHARES,
   WARMUP_REPS,
   WARMUP_SHARES,
-  WIDEN_REPS,
 } from './tuning';
 import type { BackTo, Exercise, ExerciseHistory, Gym, LoggedSet, PastRecord, PlannedSet, Role, TrainingPhase } from './types';
 
@@ -60,7 +57,7 @@ export interface Prescription {
   role: Role;
   mode: Mode;
   sets: PlannedSet[];
-  /** The rep range asked for today (maybe widened by rule 5). */
+  /** The rep range asked for today (wider when every plate is on the bar). */
   reps: [number, number];
   /** The phase's range for this role. */
   base: [number, number];
@@ -131,19 +128,18 @@ export function lighterFor(heavy?: [number, number]): Lighter {
 
 /**
  * §5.4 table, for a role. Timed, bodyweight and assisted exercises keep their own rep range.
- * Dumbbells and bands have the range for light weights whatever their role that day, unless they
- * are the heavy main lift.
+ * Dumbbells and bands have the range for light weights whatever their role that day.
  */
 export function phaseRow(phase: TrainingPhase, role: Role, e: Exercise): Row {
   const own = !!e.seconds || (!weighted(e) && e.load !== 'band');
-  const small = isSmall(e, role);
+  const small = isSmall(e);
   if (phase.type === 'reentry') {
     const r = PRESCRIPTIONS.reentry[Math.min(phase.week, PRESCRIPTIONS.reentry.length) - 1];
     const part = role === 'accessory' ? r.accessory : r.main;
     return { sets: part.sets, reps: own ? [...e.reps] : small ? [...r.accessory.reps] : [...part.reps], reserve: [...r.reserve] };
   }
   const m = tableFor(phase);
-  if (role === 'heavy' && weighted(e)) {
+  if (role === 'heavy' && !small) {
     return { sets: 1, reps: [...m.heavy.reps], reserve: [...m.reserve], lighter: { sets: m.lighter.sets, reps: [...m.lighter.reps], off: m.lighter.off } };
   }
   const light = phase.type === 'peak' ? LIGHT_SLOT_PEAK : LIGHT_SLOT_MAINTAIN;
@@ -174,12 +170,7 @@ export function warmups(gym: Gym, e: Exercise, role: Role, work: number): Planne
  * down to the lighter sets count too, so the heavy set's plates suit both sides.
  */
 function warmupPlan(gym: Gym, e: Exercise, role: Role, work: number, lighterOff?: number): { sets: PlannedSet[]; work?: Sleeve } {
-  if (role === 'accessory' || !weighted(e)) return { sets: [] };
-  if (e.load === 'dumbbell') {
-    if (role !== 'heavy') return { sets: [] };
-    const w = pickWorkedOut(gym, 'dumbbell', work * WARMUP_DUMBBELL_SHARE, { max: work - 0.01 });
-    return { sets: w < work ? [{ kind: 'warmup', weight: w, reps: WARMUP_REPS[1], ask: false, rest: 0 }] : [] };
-  }
+  if (role === 'accessory' || e.load !== 'barbell') return { sets: [] };
   const loads = loadsFor(gym, 'barbell');
   if (work <= gym.bar) return { sets: [], work: [] };
   const shares = role === 'heavy' ? WARMUP_SHARES : WARMUP_LIGHT_SHARES;
@@ -240,15 +231,17 @@ export type CalibrationStep =
   /** `open`: 5 or more were still left, so it isn't found: after the last test set, or with everything loaded (`all`). */
   | { done: true; level?: number; top: number; open?: boolean; all?: boolean };
 
-/** After a test set of 8 with 5+ left: about 30 % more, at least one step, two on a barbell. */
+/** After a test set of 8 with 5+ left: up to 25 % more, at least one step, two on a barbell. */
 function nextTest(gym: Gym, load: 'barbell' | 'dumbbell', w: number, from?: Sleeve): number {
   // At least two steps on a barbell (5 kg with my plates), so the empty bar doesn't creep up 2.5 at a time.
   const min = stepUp(loadsFor(gym, load), w, load === 'barbell' ? 2 : 1);
-  return pickWorkedOut(gym, load, Math.max(w * (1 + CALIBRATION_JUMP), min), { from, min });
+  const next = Math.max(w * (1 + CALIBRATION_JUMP), min);
+  // Fewer plate changes, but never for a bigger jump: 60 → 77.5 kg can be a set at the limit.
+  return pickWorkedOut(gym, load, next, { from, min, max: next });
 }
 
 /**
- * After each calibration set of 8: with 5+ left, the next set is about 30 % heavier (at least
+ * After each calibration set of 8: with 5+ left, the next set is about 25 % heavier (at least
  * one step, two on a barbell); with 4 or fewer left, or fewer than 8 reps, the weight is found.
  * After 7 sets it stops for today, and goes on next time if it was still easy (30 December 2026).
  */
@@ -429,7 +422,7 @@ export function prescribe(i: PrescribeInput): Prescription {
     ...o,
   });
 
-  if (isSmall(e, role)) return smallPrescription(i, row, { all: history, mine, sameRole, slowStart }, out);
+  if (isSmall(e)) return smallPrescription(i, row, { all: history, mine, sameRole, slowStart }, out);
 
   const load = e.load === 'barbell' ? 'barbell' : 'dumbbell';
   const loads = loadsFor(gym, load);
@@ -541,11 +534,6 @@ export function prescribe(i: PrescribeInput): Prescription {
           reps = [last.reps[0], Math.max(last.reps[1], FULL_BAR.maxReps)];
           prefill = lastSets.map((s) => Math.min(reps[1], s.reps + 1));
           reason = lastSets.every((s) => s.reps >= reps[1]) ? `${reps[1]} reps with ${fmt(w)} kg, everything you can load. The same again.` : `${fmt(w)} kg is everything you can load. Same weight, one more rep.`;
-        } else if (load === 'dumbbell' && step / lastW > STEP_TOO_BIG && last.reps[1] < base[1] + WIDEN_REPS) {
-          // Rule 5: the next dumbbell is a big jump. More reps first.
-          reps = [last.reps[0], base[1] + WIDEN_REPS];
-          reason = `The next dumbbell is a big jump, so first more reps: up to ${reps[1]} with ${fmt(w)} kg.`;
-          prefill = lastSets.map((s) => Math.min(s.reps + 1, reps[1]));
         } else if ((lastReserve ?? 0) >= 5 && !(load === 'barbell' && i.painLately)) {
           // Rule 4: 5+ left → up to 10 %.
           w = bigJump(loads, lastW, e.lower && load === 'barbell' ? 2 : 1);

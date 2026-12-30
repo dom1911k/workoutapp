@@ -1,13 +1,17 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { heavyStats, reversals, simulateAll, simulationMarkdown } from './simulate';
+import { heaviestDumbbell, presetGym } from './gym';
+import { libraryExercise } from './library';
+import { LIGHT_EXERCISES, LIGHT_LIMITS, lightMarkdown, lightResult, PEOPLE } from './simulateLight';
 
 describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
   const all = simulateAll(10);
+  const light = LIGHT_EXERCISES.flatMap((x) => PEOPLE.map((p) => lightResult(p, x)));
   const byId = (id: string) => all.find((runs) => runs[0].user.id === id)!;
 
   it('writes the readable table when asked (npm run simulation)', () => {
-    if (process.env.SIMULATION_TABLE) writeFileSync(process.env.SIMULATION_TABLE, simulationMarkdown(all, simulateAll(60)));
+    if (process.env.SIMULATION_TABLE) writeFileSync(process.env.SIMULATION_TABLE, simulationMarkdown(all, simulateAll(60), lightMarkdown(light)));
     expect(all).toHaveLength(8);
   }, 60_000);
 
@@ -55,5 +59,20 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
   it('consistent person: a start 300 kcal off ends within 150 kcal of the truth by week 12 in at least 9 of 10 runs', () => {
     const ok = byId('consistent').filter((r) => r.week12?.learned !== undefined && Math.abs(r.week12.learned - r.week12.real) <= 150);
     expect(ok.length).toBeGreaterThanOrEqual(9);
+  });
+
+  // Stage 10, D1: dumbbells up to 12 kg in every role, bands and bodyweight, 60 runs each.
+  const who = (r: (typeof light)[number]) => `${r.person.name}, ${r.name}, ${r.exercise.role}`;
+  it('nobody stays at “5 or more left” for more than 6 sessions without being offered something harder', () => {
+    expect(light.filter((r) => r.easyInARow > LIGHT_LIMITS.easyInARow).map((r) => `${who(r)}: ${r.easyInARow} in a row`)).toEqual([]);
+  });
+  it('and nobody falls below the range in more than 12 % of the sessions', () => {
+    expect(light.filter((r) => r.below > LIGHT_LIMITS.below).map((r) => `${who(r)}: ${(r.below * 100).toFixed(1)} %`)).toEqual([]);
+  });
+  it('the heaviest dumbbell is 12 kg, and every role is in it', () => {
+    const roles = (load: string) => new Set(LIGHT_EXERCISES.filter((x) => libraryExercise(x.id)!.load === load).map((x) => x.role));
+    expect(heaviestDumbbell(presetGym())).toBe(12);
+    expect([...roles('dumbbell')].sort()).toEqual(['accessory', 'heavy', 'light']);
+    expect(roles('band').size && roles('bodyweight').size).toBeTruthy();
   });
 });

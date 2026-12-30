@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { mealNumbers, type Entry, type SavedMeal } from '../engine/food';
 import { fmtServings, portionOf, portionShare, servingsIn, shareWords } from '../engine/foods';
 import { cookedWhen, type CookedPot, type Keep } from '../engine/pots';
@@ -51,7 +51,7 @@ export type PotChoice = { share: number; from?: CookedPot; keep?: Keep };
  * §6.3 my portion of a pot: the usual one first (one tap), or the servings I ate, a share, or pot
  * and plate weight. A new pot asks what's kept for later; a pot that's already open offers the rest.
  */
-export function PotSheet({ m, open = [], day = dayKey(), plan, onClose, onLog }: {
+export function PotSheet({ m, open = [], day = dayKey(), plan, top, onClose, onLog }: {
   /** The dish, for a new pot. */
   m?: SavedMeal;
   /** Pots of it (or the one tapped) with something left. */
@@ -59,6 +59,8 @@ export function PotSheet({ m, open = [], day = dayKey(), plan, onClose, onLog }:
   day?: string;
   /** §6.2 filled in ahead. */
   plan?: boolean;
+  /** Under the title: which meal it's for, when nothing before this sheet said so. */
+  top?: ReactNode;
   onClose: () => void;
   onLog: (c: PotChoice) => void;
 }) {
@@ -66,6 +68,7 @@ export function PotSheet({ m, open = [], day = dayKey(), plan, onClose, onLog }:
   const title = from?.pot.name ?? m?.name ?? '';
   return (
     <Sheet title={title} onClose={onClose}>
+      {top}
       {m && open.length > 0 && (
         <Seg
           options={[...open.slice(0, 2).map((o) => ({ value: o.pot.id, label: when(o, day).replace(/^(cooked|to cook) (on )?/, 'From ') })), { value: 'new', label: 'A new pot' }]}

@@ -14,6 +14,7 @@
     "taps": "ONLY=taps SCALE=1 node scripts/screens.mjs",
     "synccheck": "node scripts/sync-check.mjs",
     "fourweeks": "node scripts/four-weeks.mjs",
+    "firstday": "ONLY=first-day node scripts/four-weeks.mjs",
     "donecheck": "node scripts/done-check.mjs",
     "simulation": "SIMULATION_TABLE=docs/simulation.md vitest run src/engine/simulate.test.ts"
   },
