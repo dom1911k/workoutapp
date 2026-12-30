@@ -15,7 +15,7 @@ import { closeTopSheet } from './components/Sheet';
 import { Fit } from './components/ui';
 import { useLiveQuery } from './lib/live';
 import { startAutoBackup } from './lib/autoBackup';
-import { clearOldImport } from './lib/catalog';
+import { clearOldImport, englishNames } from './lib/catalog';
 import { getMeta } from './lib/db';
 import { tidyPots } from './lib/pots';
 import { activeSession } from './lib/session';
@@ -207,6 +207,7 @@ export function App() {
     if (!laptop) void tidyPhotos().catch(() => undefined);
     void tidyPots().catch(() => undefined);
     void clearOldImport().catch(() => undefined);
+    void englishNames().catch(() => undefined);
     // Brought back from the background on another day: the note check runs then too.
     const resumed = CapApp.addListener('appStateChange', ({ isActive }) => void (isActive && noteMoment().catch(() => undefined)));
     const stops = [startAutoBackup(), startNote(), startWidget(), startSync(), () => void resumed.then((h) => h.remove())];

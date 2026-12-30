@@ -7,7 +7,7 @@ import { ask } from '../components/Confirm';
 import { FoodFlow, per100Line, PrepTag, type FoodTarget } from '../components/FoodFlow';
 import { numbers } from '../components/FoodSheets';
 import { PotSheet } from '../components/PotSheet';
-import { DescribeSheet, NumbersFrom } from '../components/AiSheets';
+import { DescribeSheet, SmallName } from '../components/AiSheets';
 import { useAi } from '../lib/ai';
 import { NumberField, Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
@@ -115,7 +115,7 @@ async function fromTemplate(i: number): Promise<Draft> {
   const items: MealItem[] = [];
   for (const x of t.items) {
     const food = x.code ? await blsByCode(x.code) : undefined;
-    items.push({ name: x.name, ...(food ? { foodId: food.id, per100: { kcal: food.per100.kcal, protein: food.per100.protein, carbs: food.per100.carbs, fat: food.per100.fat } } : {}), ...(x.prep ? { prep: x.prep } : {}) });
+    items.push({ name: x.name, ...(food ? { de: food.name, foodId: food.id, per100: { kcal: food.per100.kcal, protein: food.per100.protein, carbs: food.per100.carbs, fat: food.per100.fat } } : {}), ...(x.prep ? { prep: x.prep } : {}) });
   }
   return { name: t.name, items, pot: { servings: 2 } };
 }
@@ -207,6 +207,7 @@ export function MealScreen({ nav, id, usual, template }: { nav: Nav; id: string;
                 {it.name || 'Item'}
                 <PrepTag prep={it.prep} />
               </span>
+              <SmallName item={it} />
               <span className={`block text-[15px] ${it.kcal === undefined && it.protein === undefined ? 'font-semibold text-ink' : 'text-soft'}`}>
                 {it.grams !== undefined ? `${fmtNum(it.grams)} g, ` : ''}
                 {itemLine(it)}
@@ -408,10 +409,13 @@ function ItemSheet({ item, onChange, onRemove, onSwap, onClose }: { item: MealIt
     <Sheet title={item.name || 'Item'} onClose={onClose}>
       {fromFood ? (
         <>
-          <p className="text-[15px] text-soft">
-            {item.prep && <PrepTag prep={item.prep} />} {per100Line(item.per100 as Per100)}
-            <NumbersFrom item={item} />
-          </p>
+          <div className="text-[15px] leading-snug text-soft">
+            <SmallName item={item} />
+            <p>
+              {per100Line(item.per100 as Per100)}
+              <PrepTag prep={item.prep} />
+            </p>
+          </div>
           <NumberField label="Amount" unit="g" decimal={false} autoFocus={item.grams === undefined} value={item.grams} onChange={(g) => onChange(g ? regram(item, g) : { ...item, grams: undefined, kcal: undefined, protein: undefined, carbs: undefined, fat: undefined })} />
           <p className="text-[15px]">{item.grams ? numbers(item) : 'Type the grams.'}</p>
         </>

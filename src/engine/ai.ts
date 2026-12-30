@@ -230,9 +230,9 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function itemFrom(item: AiItem, found?: Candidate): MealItem {
   if (found) {
     const per100: Macros = { kcal: found.food.per100.kcal, protein: found.food.per100.protein, carbs: found.food.per100.carbs, fat: found.food.per100.fat };
-    return { name: cap(item.name), grams: item.grams, foodId: found.food.id, per100, ...forAmount(per100, item.grams), ...(found.prep ? { prep: found.prep } : {}), from: titleOf(found.food) };
+    return { name: cap(item.name), ...(item.de ? { de: cap(item.de) } : {}), grams: item.grams, foodId: found.food.id, per100, ...forAmount(per100, item.grams), ...(found.prep ? { prep: found.prep } : {}), from: titleOf(found.food) };
   }
-  return { name: cap(item.name), grams: item.grams, per100: item.per100, ...forAmount(item.per100, item.grams), ...(item.prep ? { prep: item.prep } : {}), guess: true };
+  return { name: cap(item.name), ...(item.de ? { de: cap(item.de) } : {}), grams: item.grams, per100: item.per100, ...forAmount(item.per100, item.grams), ...(item.prep ? { prep: item.prep } : {}), guess: true };
 }
 
 /** My saved meal with the name the AI gave, if there is one ("This looks like your Korean beef"). */

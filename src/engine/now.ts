@@ -1,5 +1,5 @@
 import { isSnack, loggedMeals, openMeals, openSnack, type Anchor, type Entry } from './food';
-import { EAT_GAP, WEIGH_IN_UNTIL_HOUR } from './tuning';
+import { ASK_YESTERDAY_MEALS, EAT_GAP, WEIGH_IN_UNTIL_HOUR } from './tuning';
 
 /**
  * §10.1 what Today shows: one thing, and the rest of the day quietly below it. It goes by what
@@ -11,6 +11,10 @@ import { EAT_GAP, WEIGH_IN_UNTIL_HOUR } from './tuning';
 export const WEIGH = 'weigh';
 export const TRAIN = 'train';
 export const REVIEW = 'review';
+/** Yesterday's missing meal (§6.2). */
+export const YESTERDAY = 'missing';
+/** A photo to fill in: this and the entry's id. */
+export const PHOTO = 'fill-';
 
 /** What I tapped on Today. Kept for the day, on this device. */
 export interface Taps {
@@ -58,7 +62,9 @@ export interface Doing {
   review: boolean;
   /** The open meals would have to be bigger than normal, or something is left after the last one. */
   room: boolean;
-  /** Not part of the day itself: a photo to fill in, yesterday's missing meal, and so on. */
+  /** Yesterday has a main meal without an answer (§6.2). */
+  yesterday?: boolean;
+  /** Not part of the day itself: a photo to fill in, the end of a phase, and so on. */
   extras: string[];
   /** Hours without food until food leads. */
   gapH: number;
@@ -79,6 +85,10 @@ export interface Now {
   line: string[];
   /** "Later" would bring something else up, or let a long gap rest. */
   later: boolean;
+  /** Only with nothing left to lead: there's room for this snack, offered in the card itself. */
+  snack?: string;
+  /** Only with nothing left to lead: these fold into one line, "2 small things for later". */
+  small: string[];
 }
 
 /** The last food of the day so far. A photo not filled in yet was eaten too. */
@@ -106,8 +116,19 @@ export function mealLine(anchors: Anchor[], entries: Entry[], taps: Taps): Ancho
   return open.sort((a, b) => rank(a) - rank(b));
 }
 
+/**
+ * My last meal is behind me: the last main one is eaten, or every main one is logged or skipped.
+ * By what I've logged, not by the clock. Skipping dinner in the morning isn't the end of the day.
+ */
+export function mealsOver(anchors: Anchor[], entries: Entry[]): boolean {
+  const main = anchors.filter((a) => a.main);
+  const last = main[main.length - 1];
+  const logged = loggedMeals(entries);
+  return !!last && (entries.some((e) => e.meal === last.id && e.kind === 'food' && !e.planned) || main.every((a) => logged.has(a.id)));
+}
+
 export function decide(d: Doing): Now {
-  if (d.takeover) return { one: d.takeover, why: 'takeover', rows: [], line: [d.takeover], later: false };
+  if (d.takeover) return { one: d.takeover, why: 'takeover', rows: [], line: [d.takeover], later: false, small: [] };
   const { taps } = d;
   const logged = loggedMeals(d.entries);
   const ate = lastAte(d.entries);
@@ -119,16 +140,22 @@ export function decide(d: Doing): Now {
   const weigh = !d.weighed && !ate && !taps.away.includes(WEIGH) && (d.minute < WEIGH_IN_UNTIL_HOUR * 60 || taps.first === WEIGH);
   // Without meals there's nothing for the review to wait for.
   const review = d.review && (d.tracking === 'off' || d.entries.some((e) => !e.planned));
-  const open = [...(review ? [REVIEW] : []), ...dayOrder(d.anchors, d.weighAfter).filter((id) => (id === WEIGH ? weigh : id === TRAIN ? d.workout === 'open' : isMeal(id)))];
+  // After my last meal the workout stays in the list, but doesn't lead by itself any more.
+  const late = d.workout === 'open' && d.tracking !== 'off' && mealsOver(d.anchors, d.entries);
+  const open = [...(review ? [REVIEW] : []), ...dayOrder(d.anchors, d.weighAfter).filter((id) => (id === WEIGH ? weigh : id === TRAIN ? d.workout === 'open' && !late : isMeal(id)))];
   const line = [...open.filter((id) => !taps.later.includes(id)), ...taps.later.filter((id) => open.includes(id))];
 
   if (d.afterGap) {
     const one = line.find((id) => id === TRAIN && !taps.later.includes(id)) ?? line.find(isMeal) ?? line.find((id) => id === TRAIN);
-    return { one, why: one ? 'order' : 'done', rows: [], line: one ? [one] : [], later: one === TRAIN && meals.length > 0 };
+    return { one, why: one ? 'order' : 'done', rows: late ? [TRAIN] : [], line: one ? [one] : [], later: one === TRAIN && meals.length > 0, small: [] };
   }
 
-  const snackRow = snack && (d.room || d.entries.some((e) => e.planned && e.meal === snack.id)) ? [snack.id] : [];
-  const all = [...line, ...snackRow, ...d.extras, ...(d.workout === 'rest' ? [TRAIN] : [])];
+  // §6.2 asked while there's still a morning to remember it in: after two main meals it lets go.
+  const mains = d.anchors.filter((a) => a.main);
+  const ask = !!d.yesterday && mains.filter((a) => logged.has(a.id)).length < Math.min(ASK_YESTERDAY_MEALS, mains.length);
+  const snackPlanned = !!snack && d.entries.some((e) => e.planned && e.meal === snack.id);
+  const snackRow = snack && (d.room || snackPlanned) ? [snack.id] : [];
+  const all = [...(ask ? [YESTERDAY] : []), ...line, ...(late ? [TRAIN] : []), ...snackRow, ...d.extras, ...(d.workout === 'rest' ? [TRAIN] : [])];
 
   const nextMeal = line.find(isMeal);
   const gap = !!ate && !!nextMeal && meals.some((a) => a.main) && d.now - ate.at >= d.gapH * 3_600_000 && d.now >= (taps.gapRest ?? 0);
@@ -142,11 +169,17 @@ export function decide(d: Doing): Now {
           : line.length
             ? [line[0], 'order']
             : [undefined, 'done'];
+  // "That's it for today" has to be true: only what's still open stays a row of its own.
+  if (!one) {
+    const own = (id: string) => (id === TRAIN && late) || id.startsWith(PHOTO) || (id === snack?.id && snackPlanned);
+    return { why, rows: all.filter(own), line, later: false, ...(snack && snackRow.length && !snackPlanned ? { snack: snack.id } : {}), small: all.filter((id) => !own(id) && id !== snack?.id) };
+  }
   return {
     one,
     why,
+    small: [],
     rows: all.filter((id) => id !== one),
-    line: one && line.includes(one) ? [one, ...line.filter((id) => id !== one)] : line,
-    later: !!one && (!line.includes(one) || line.length > 1 || why === 'gap'),
+    line: line.includes(one) ? [one, ...line.filter((id) => id !== one)] : line,
+    later: (!line.includes(one) || line.length > 1 || why === 'gap'),
   };
 }

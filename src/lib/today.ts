@@ -39,7 +39,7 @@ export const later = (id: string, meal: boolean, now = Date.now()) => change((t)
 export const notToday = (id: string) => change((t) => putAway(t, id));
 
 /** The day so far, for the rules in engine/now.ts. Today and the widget both ask here. */
-export function doingNow(p: { now: number; o: Overview; s: TodaySteer; anchors: Anchor[]; entries: Entry[]; weighed: boolean; targets?: Targets; day: YourDay; taps: Taps; extras?: string[] }): Doing {
+export function doingNow(p: { now: number; o: Overview; s: TodaySteer; anchors: Anchor[]; entries: Entry[]; weighed: boolean; targets?: Targets; day: YourDay; taps: Taps; yesterday?: boolean; extras?: string[] }): Doing {
   const { o, s, now } = p;
   const d = new Date(now);
   return {
@@ -54,6 +54,7 @@ export function doingNow(p: { now: number; o: Overview; s: TodaySteer; anchors: 
     tracking: s.st.now?.tracking ?? 'full',
     review: !!s.review,
     room: !!p.targets && roomForSnack(dayPicture(p.targets, p.anchors, p.entries)),
+    yesterday: p.yesterday,
     extras: p.extras ?? [],
     gapH: p.day.gapH,
     afterGap: s.afterGap,

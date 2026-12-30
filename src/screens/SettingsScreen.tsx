@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { Activity, Apple, CookingPot, Database, Download, Dumbbell, Flag, History, House, Laptop, LayoutGrid, ListOrdered, NotebookPen, Smartphone, Sparkles, Sun, Target, User, Zap } from 'lucide-react';
+import { Apple, CookingPot, Database, Download, Dumbbell, Flag, History, House, Laptop, LayoutGrid, ListOrdered, NotebookPen, Smartphone, Sparkles, Sun, Target, User, Zap } from 'lucide-react';
 import type { Nav } from '../App';
 import { toast } from '../components/Toast';
-import { Heading, Screen, Tile } from '../components/ui';
+import { Heading, List, RowButton, Screen, Tile } from '../components/ui';
 import { UpdateBar, UpdateCard } from '../components/Updates';
 import { laptop } from '../lib/mode';
 import { isNative, Rack } from '../lib/native';
@@ -49,7 +49,6 @@ export function SettingsScreen({ nav }: { nav: Nav }) {
             <Tile icon={Sparkles} onClick={to('aiSettings')}>AI helper</Tile>
             <Tile icon={Laptop} onClick={to('sync')}>Laptop</Tile>
             <Tile icon={Database} onClick={to('data')}>Backup</Tile>
-            <Tile icon={Activity} onClick={to('phoneTests')}>Phone tests</Tile>
           </>
         )}
       </Group>
@@ -62,6 +61,11 @@ export function SettingsScreen({ nav }: { nav: Nav }) {
 export const UpdatesScreen = ({ nav, go }: { nav: Nav; go?: boolean }) => (
   <Screen title="App updates" onBack={nav.back}>
     <UpdateCard go={go} />
+    {!laptop && (
+      <List>
+        <RowButton title="Phone tests" detail="Timer, scanner and labels, to check once" onClick={() => nav.open('phoneTests')} />
+      </List>
+    )}
   </Screen>
 );
 

@@ -3,14 +3,14 @@ import { laptop } from '../lib/mode';
 import { useLiveQuery } from '../lib/live';
 import { Camera, Check, ChevronDown, CookingPot, Copy, MessageSquareText, Pencil, Plus, ScanLine, Search, type LucideIcon } from 'lucide-react';
 import { BETWEEN, dayStatus, loggedMeals, mealAt, mealNumbers, openMeals, reallyFood, roughGuess, sortSaved, totals, usualFor, type Anchor, type Entry, type MealItem, type PlateSize, type ProteinLevel, type SavedMeal, type UsualMeal } from '../engine/food';
-import { forAmount, portionOf, regram } from '../engine/foods';
+import { forAmount, germanOf, portionOf, regram } from '../engine/foods';
 import { PLAN_DAYS, REALLY_KCAL, REALLY_PROTEIN_G } from '../engine/tuning';
 import { addEntry, anchors as getAnchors, combineEntries, confirmPlanned, copyEntries, deleteEntry, entriesOn, getFood, logFromPot, logSaved, logUsual, mark, removeEntry, saveEdited, saveEntry, saveMeal, savedMeals, skipMeal, undoLog, usualMeals } from '../lib/food';
 import { copyLinks, openPots, potsFor, type OpenPot } from '../lib/pots';
 import { lightTap } from '../lib/haptics';
 import { addDays, atOn, dayKey } from '../lib/day';
 import { FoodFlow } from './FoodFlow';
-import { DescribeSheet, FillSheet, NumbersFrom, PhotoView } from './AiSheets';
+import { DescribeSheet, FillSheet, PhotoView, SmallName } from './AiSheets';
 import { isNative } from '../lib/native';
 import { demo } from '../lib/demo';
 import { photoFirst, removePhoto, takePhoto } from '../lib/photos';
@@ -417,6 +417,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
       {entry.kind === 'food' && (
         <>
           <TextField label="What" value={e.name ?? ''} onChange={(name) => setE({ ...e, name })} />
+          {germanOf(e) && <p className="-mt-1 px-[18px] text-[15px] text-soft">{e.de}</p>}
           {e.grams !== undefined && <NumberField label="Amount" unit={food?.unit ?? 'g'} decimal={false} value={e.grams} onChange={regramTo} />}
           <div className="flex gap-2">
             <NumberField stack className="flex-1" label="kcal" decimal={false} value={e.kcal} onChange={(kcal) => setE({ ...e, kcal })} />
@@ -439,18 +440,16 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
               {[e.carbs !== undefined && `carbs ${fmtNum(e.carbs, 1)} g`, e.fat !== undefined && `fat ${fmtNum(e.fat, 1)} g`].filter(Boolean).join(', ')}
             </p>
           )}
-          {e.items?.some((i) => i.from) ? (
+          {e.items && (e.items.length > 1 || e.items[0]?.from) ? (
             <div className="space-y-1.5 text-[15px]">
               {e.items.map((i, k) => (
                 <p key={k}>
                   {i.grams ? `${i.name} ${fmtNum(i.grams)} g` : i.name}
-                  <NumbersFrom item={i} />
+                  <SmallName item={i} />
                 </p>
               ))}
             </div>
-          ) : (
-            e.items && e.items.length > 1 && <p className="text-[15px] text-soft">{e.items.map((i) => (i.grams ? `${i.name} ${i.grams} g` : i.name)).join(', ')}</p>
-          )}
+          ) : null}
           {entry.photoId && (
             <div className="space-y-1">
               <PhotoView id={entry.photoId} small />
@@ -515,7 +514,7 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
           <Button
             kind="fill"
             onClick={async () => {
-              const m: SavedMeal = { id: newId(), name: e.name?.trim() || 'My meal', items: e.items ?? [{ name: e.name?.trim() || 'My meal', kcal: e.kcal, protein: e.protein }], uses: { [e.meal]: 1 }, lastUsed: Date.now() };
+              const m: SavedMeal = { id: newId(), name: e.name?.trim() || 'My meal', items: e.items ?? [{ name: e.name?.trim() || 'My meal', ...(e.de ? { de: e.de } : {}), kcal: e.kcal, protein: e.protein }], uses: { [e.meal]: 1 }, lastUsed: Date.now() };
               await saveMeal(m);
               await saveEntry({ ...e, mealId: m.id });
               toast(`Saved as “${m.name}” in My meals.`);

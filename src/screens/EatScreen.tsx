@@ -3,7 +3,6 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, CookingPot, ListChecks,
 import type { Nav } from '../App';
 import { FillSheet, fillWord } from '../components/AiSheets';
 import { leftAt, MealCard, mealIcon, MealRow } from '../components/DayCards';
-import { LowCard } from '../components/EatCards';
 import { FoodFlow } from '../components/FoodFlow';
 import { AddSheet, eatenAt, EntrySheet, mealName, numbers, plusMeal, useFoodDay } from '../components/FoodSheets';
 import { logOffer, offerWord, PotLines, PotSheet } from '../components/PotSheet';
@@ -11,6 +10,7 @@ import { DayTargets, useDayTargets } from '../components/Targets';
 import { toast } from '../components/Toast';
 import { Button, Heading, ItemRow, List, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { loggedMeals, mealNumbers, openSnack, totals, usualFor, type Anchor, type Entry, type UsualMeal } from '../engine/food';
+import { germanOf } from '../engine/foods';
 import { mealLine } from '../engine/now';
 import { dayPicture, roomForSnack } from '../engine/targets';
 import { PLAN_DAYS } from '../engine/tuning';
@@ -104,6 +104,7 @@ export function EatScreen({ nav }: { nav: Nav }) {
         title={e.name ?? 'Food'}
         detail={
           <>
+            {germanOf(e) && <span className="block">{e.de}</span>}
             <span className="block">{e.planned ? `${name}, planned` : time ? `${name} at ${time}` : name}</span>
             {e.fill && <span className="block">{fillWord(e.fill)}</span>}
           </>
@@ -210,7 +211,6 @@ export function EatScreen({ nav }: { nav: Nav }) {
           </Button>
         </Section>
       )}
-      {isToday && <LowCard anchors={f.anchors} />}
 
       {isToday && !breakfastUsual && !mine.asked && f.anchors.some((a) => a.id === 'breakfast') && (
         <Section label="Your usual breakfast">

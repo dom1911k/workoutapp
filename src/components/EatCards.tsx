@@ -8,7 +8,7 @@ import { addSnack, saveAnchors } from '../lib/food';
 import { answerTooLittle, tooLittleNow } from '../lib/targets';
 import { openFromAnywhere } from '../lib/navBus';
 import { toast } from './Toast';
-import { Button, Section } from './ui';
+import { Button } from './ui';
 
 /**
  * §6.5 eating too little is a real alert: a plain card with a button that switches the snack on.
@@ -16,18 +16,8 @@ import { Button, Section } from './ui';
  */
 export const useTooLittle = (anchors: Anchor[] | undefined) => useLiveQuery(async () => (anchors ? ((await tooLittleNow(anchors)) ?? null) : undefined), [anchors]);
 
-export function LowCard({ anchors }: { anchors: Anchor[] }) {
-  const low = useTooLittle(anchors);
-  if (!low) return null;
-  return (
-    <Section label="Eating too little">
-      <LowBody anchors={anchors} low={low} />
-    </Section>
-  );
-}
-
-/** The card's text and buttons, for Today's big card and the Eat screen. */
-export function LowBody({ anchors, low, first = false }: { anchors: Anchor[]; low: { under: number; days: number }; first?: boolean }) {
+/** The card's text and buttons, for Today's big card. It's said there and nowhere else. */
+export function LowBody({ anchors, low }: { anchors: Anchor[]; low: { under: number; days: number } }) {
   const on = anchors.some(isSnack);
   // Honest about how far a snack goes: a tenth of the day, compared with the gap.
   const tg = useDayTargets(dayKey());
@@ -43,12 +33,11 @@ export function LowBody({ anchors, low, first = false }: { anchors: Anchor[]; lo
       </p>
       <div className="flex gap-2">
         {on ? (
-          <Button kind={first ? 'primary' : 'fill'} className="flex-[2]" onClick={() => (void answerTooLittle(), openFromAnywhere({ page: 'yourDay' }))}>
+          <Button className="flex-[2]" onClick={() => (void answerTooLittle(), openFromAnywhere({ page: 'yourDay' }))}>
             Your day
           </Button>
         ) : (
           <Button
-            kind={first ? 'primary' : 'fill'}
             className="flex-[2]"
             onClick={async () => {
               await addSnack();

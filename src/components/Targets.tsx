@@ -92,11 +92,14 @@ export function eatSentence(p: DayPicture, t: Targets, planned: string[]): strin
   return p.eaten.kcal || p.eaten.protein ? `There’s ${room} today.` : `Nothing logged yet. There’s ${room}.`;
 }
 
+/** The day's last words would be that it came in low. */
+export const cameInLow = (p: DayPicture, t: Targets) => p.over === undefined && !p.onTarget && t.kcal - p.eaten.kcal > LOW_END_KCAL;
+
 /** §10.1 the last words of the day, when nothing is open any more. */
 export function endSentence(p: DayPicture, t: Targets): string {
   if (p.over !== undefined) return leftSentence(p, t);
   if (p.onTarget) return p.left.protein > 0 ? `On target today. Protein was ${p.left.protein} g under.` : 'On target today, protein too.';
-  return t.kcal - p.eaten.kcal > LOW_END_KCAL ? 'It came in a bit low on food. A normal breakfast tomorrow is all it takes.' : 'Food came out about right.';
+  return cameInLow(p, t) ? 'It came in a bit low on food. A normal breakfast tomorrow is all it takes.' : 'Food came out about right.';
 }
 
 /**

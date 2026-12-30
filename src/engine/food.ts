@@ -28,6 +28,8 @@ export interface Macros {
 
 export interface MealItem extends Macros {
   name: string;
+  /** §6.4 its German name: the small line below, and what it says on the shelf. */
+  de?: string;
   /** Weighed items: the grams (or ml), the food they came from, and its numbers per 100 g. */
   grams?: number;
   foodId?: string;
@@ -51,6 +53,8 @@ export interface Entry {
   at: number;
   kind: EntryKind;
   name?: string;
+  /** §6.4 one food from the database: its German name, as small print. */
+  de?: string;
   kcal?: number;
   protein?: number;
   carbs?: number;

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowUp, Camera, ClipboardCheck, Dumbbell, Flag, Footprints, Play, Scale as ScaleIcon, Target, Utensils } from 'lucide-react';
+import { Apple, ArrowUp, Camera, ChevronDown, ClipboardCheck, Dumbbell, Flag, Footprints, Play, Scale as ScaleIcon, Target, Utensils } from 'lucide-react';
 import type { Nav } from '../App';
 import { CameraBody, FillCardBody, FillSheet, fillWord, RangeBody } from '../components/AiSheets';
 import { DoneToday, gapWords, MealCard, mealIcon, MealRow, type DoneItem } from '../components/DayCards';
@@ -9,7 +9,7 @@ import { AddSheet, eatenAt, EntrySheet, hhmm, mealName, MissingCard, useFoodDay 
 import { Gear } from '../components/Gear';
 import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, reviewWords } from '../components/SteerCards';
 import { SyncNotice } from '../components/SyncLine';
-import { andList, endSentence, useDayTargets } from '../components/Targets';
+import { andList, cameInLow, endSentence, useDayTargets } from '../components/Targets';
 import { toast } from '../components/Toast';
 import { ActiveCard, OfferCards } from '../components/TrainCards';
 import { Button, Heading, Hero, ItemRow, List, QuietRow, Screen, Section, Skeleton } from '../components/ui';
@@ -19,7 +19,7 @@ import { useWeight, WeighInCard } from '../components/WeighIn';
 import { activityLine } from '../engine/activities';
 import { dayRange } from '../engine/ai';
 import { askAboutYesterday, isSnack, nextMeal, type Entry } from '../engine/food';
-import { decide, lastAte, REVIEW, TRAIN, WEIGH } from '../engine/now';
+import { decide, lastAte, mealsOver, PHOTO, REVIEW, TRAIN, WEIGH, YESTERDAY } from '../engine/now';
 import { PHASE_NAMES } from '../engine/phases';
 import { dayPicture } from '../engine/targets';
 import { SIZE_MINUTES, TODAY_ROWS, VACATION_SESSION_MIN } from '../engine/tuning';
@@ -66,6 +66,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   const [edit, setEdit] = useState<Entry | null>(null);
   const [fillId, setFillId] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const [unfoldedOn, setUnfoldedOn] = useState('');
   // Right after the day turns, the overview can still be yesterday's for a moment.
   if (o === undefined || o.today !== today || !f || !y || !w || !tg || low === undefined || !s || !mine || reached === undefined || note === undefined) return <Screen title={weekday(today)} right={<Gear nav={nav} />}><Skeleton /></Screen>;
   if (!o) return null;
@@ -73,22 +74,22 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   const tracking = tg.t?.tracking ?? 'full';
   const missing = tracking === 'off' ? [] : askAboutYesterday(y.anchors, y.entries);
 
-  // ---- Not part of the day itself: rows at the end, opened one at a time ----
-  const extras: { id: string; name: string; detail: string; icon: typeof Camera; art?: ReactNode; body: ReactNode }[] = [];
+  // ---- Not part of the day itself: rows, opened one at a time ----
+  const extras: { id: string; name: string; /** In "For later: your plan". */ word?: string; detail: string; icon: typeof Camera; art?: ReactNode; body: ReactNode }[] = [];
   if (tracking !== 'off')
     for (const e of f.entries.filter((x) => x.fill))
-      extras.push({ id: `fill-${e.id}`, name: mealName(f.anchors, e.meal), detail: fillWord(e.fill!), icon: Camera, art: <Plate />, body: <FillCardBody e={e} first onOpen={() => setFillId(e.id)} /> });
-  if (missing.length) extras.push({ id: 'missing', name: 'Yesterday', detail: `${andList(missing.map((m) => m.name.toLowerCase()))} ${missing.length > 1 ? 'are' : 'is'} missing`, icon: Utensils, body: <MissingCard day={yesterday} missing={missing} /> });
-  if (low && tracking === 'full') extras.push({ id: 'low', name: 'Eating too little', detail: `${fmtNum(low.under)} kcal under for ${low.days} days`, icon: Utensils, body: <LowBody anchors={f.anchors} low={low} first /> });
+      extras.push({ id: `${PHOTO}${e.id}`, name: mealName(f.anchors, e.meal), detail: fillWord(e.fill!), icon: Camera, art: <Plate />, body: <FillCardBody e={e} first onOpen={() => setFillId(e.id)} /> });
+  if (missing.length) extras.push({ id: YESTERDAY, name: 'Yesterday', detail: `${andList(missing.map((m) => m.name.toLowerCase()))} ${missing.length > 1 ? 'are' : 'is'} missing`, icon: Utensils, body: <MissingCard day={yesterday} missing={missing} /> });
+  if (low && tracking === 'full') extras.push({ id: 'low', name: 'Eating too little', word: 'eating too little', detail: `${fmtNum(low.under)} kcal under for ${low.days} days`, icon: Utensils, body: <LowBody anchors={f.anchors} low={low} /> });
   if (s.end) {
     const name = PHASE_NAMES[s.st.now!.phase.type];
-    extras.push({ id: 'end', name: s.end.reason === 'long-cut' ? 'A break?' : `The ${name} ends`, detail: s.end.reason === 'long-cut' ? `after ${s.end.cutWeeks} weeks of cutting` : 'what comes next?', icon: Flag, body: <EndBody q={s.end} st={s.st} nav={nav} first /> });
+    extras.push({ id: 'end', name: s.end.reason === 'long-cut' ? 'A break?' : `The ${name} ends`, word: s.end.reason === 'long-cut' ? 'a break from the Cut' : `the ${name} ends`, detail: s.end.reason === 'long-cut' ? `after ${s.end.cutWeeks} weeks of cutting` : 'what comes next?', icon: Flag, body: <EndBody q={s.end} st={s.st} nav={nav} first /> });
   }
-  if (reached) extras.push({ id: 'reached', name: 'Goal reached', detail: reached.name, icon: Target, body: <ReachedBody v={reached} first /> });
-  if (s.proposal) extras.push({ id: 'plan', name: 'Your plan', detail: 'a suggestion to look at', icon: Flag, body: <ProposalBody st={s.st} nav={nav} first /> });
+  if (reached) extras.push({ id: 'reached', name: 'Goal reached', word: 'a goal you reached', detail: reached.name, icon: Target, body: <ReachedBody v={reached} first /> });
+  if (s.proposal) extras.push({ id: 'plan', name: 'Your plan', word: 'your plan', detail: 'a suggestion to look at', icon: Flag, body: <ProposalBody st={s.st} nav={nav} first /> });
 
   const weighed = w.all.find((x) => x.day === today);
-  const doing = doingNow({ now, o, s, anchors: f.anchors, entries: f.entries, weighed: !!weighed, targets: tg.t, day: mine.day, taps: mine.taps, extras: extras.map((x) => x.id) });
+  const doing = doingNow({ now, o, s, anchors: f.anchors, entries: f.entries, weighed: !!weighed, targets: tg.t, day: mine.day, taps: mine.taps, yesterday: missing.length > 0, extras: extras.map((x) => x.id).filter((id) => id !== YESTERDAY) });
   const d = decide(doing);
   const picture = tg.t ? dayPicture(tg.t, f.anchors, f.entries) : undefined;
   const trained = o.done.filter((x) => x.day === today);
@@ -163,7 +164,9 @@ export function TodayScreen({ nav }: { nav: Nav }) {
     if (id === REVIEW) return <ItemRow key={id} icon={ClipboardCheck} title="Weekly review" detail="about 3 minutes" onClick={() => up(id)} action={{ icon: Play, label: 'Open the weekly review', on: () => nav.open('review') }} />;
     if (id === TRAIN) {
       const rest = o.workout === 'rest';
-      return <ItemRow key={id} icon={Dumbbell} title={rest ? 'Rest day' : o.next.name} detail={rest ? `${o.next.name} is next, if you feel like it` : facts.join(', ')} onClick={() => up(id)} action={{ icon: Play, label: `Get ready for ${o.next.name}`, on: () => nav.open('start', { t: o.next.id }) }} />;
+      // §10.1 after my last meal it doesn't lead by itself any more, but it's still there.
+      const late = !rest && tracking !== 'off' && mealsOver(f.anchors, f.entries);
+      return <ItemRow key={id} icon={Dumbbell} title={rest ? 'Rest day' : o.next.name} detail={rest ? `${o.next.name} is next, if you feel like it` : late ? 'still open if you feel like it' : facts.join(', ')} onClick={() => up(id)} action={{ icon: Play, label: `Get ready for ${o.next.name}`, on: () => nav.open('start', { t: o.next.id }) }} />;
     }
     const x = extras.find((e) => e.id === id);
     if (x) return <ItemRow key={id} icon={x.icon} title={x.name} detail={x.detail} onClick={() => up(id)} action={{ icon: ArrowUp }} />;
@@ -198,7 +201,15 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   for (const a of other ?? []) done.push({ key: a.id, at: a.at, icon: Footprints, title: a.name, detail: activityLine(a).slice(a.name.length + 2), word: a.name.toLowerCase(), on: () => nav.open('history') });
   const single = weighed && done.length === 1 ? `Weighed in, ${fmtWeight(weighed.kg)} kg` : undefined;
 
-  const rows = d.rows.map(row).filter(Boolean);
+  // §10.1 "That's it for today": the small things fold into one line. One of them goes by its name.
+  const wordOf = (id: string) => (id === TRAIN ? 'an extra workout' : (extras.find((x) => x.id === id)?.word ?? nameOf(id).toLowerCase()));
+  const unfolded = unfoldedOn === today;
+  const folded = !unfolded && d.small.length > 0 && (d.small.length === 1 ? `For later: ${wordOf(d.small[0])}` : `${d.small.length} small things for later`);
+  const room = d.snack && picture?.ahead.find((x) => x.anchor.id === d.snack);
+  // Eating too little for days is said once, by its own row.
+  const words = tracking === 'full' && tg.t && picture && firstMeal && !(low && cameInLow(picture, tg.t)) ? endSentence(picture, tg.t) : undefined;
+
+  const rows = [...d.rows, ...(unfolded ? d.small : [])].map(row).filter(Boolean);
   const shown = more || rows.length <= TODAY_ROWS + 1 ? rows : rows.slice(0, TODAY_ROWS);
   return (
     <Screen
@@ -223,7 +234,13 @@ export function TodayScreen({ nav }: { nav: Nav }) {
         ) : d.one ? (
           big(d.one)
         ) : (
-          <Hero title="That’s it for today" sub={tracking === 'full' && tg.t && picture && firstMeal ? endSentence(picture, tg.t) : undefined} className="overflow-hidden">
+          <Hero title="That’s it for today" sub={words} className="overflow-hidden">
+            {d.snack && (
+              <Button kind="fill" className="w-full !justify-start !px-[18px] !text-left !text-[16px]" onClick={() => setAdd(d.snack!)}>
+                <Apple size={20} strokeWidth={2} className="shrink-0" aria-hidden />
+                <span className="flex-1">There’s room for a snack{room && tracking === 'full' ? `, about ${fmtNum(room.kcal)}\u00a0kcal` : ''}</span>
+              </Button>
+            )}
             <div className="-mx-5 -mb-5">
               <Night />
             </div>
@@ -242,6 +259,12 @@ export function TodayScreen({ nav }: { nav: Nav }) {
             )}
           </List>
         </section>
+      )}
+      {folded && (
+        <button onClick={() => setUnfoldedOn(today)} className="flex min-h-13 w-full items-center gap-2.5 rounded-[26px] py-1.5 pr-4 pl-4 text-left text-[16px] leading-snug font-semibold text-soft active:bg-fill">
+          <span className="min-w-0 flex-1">{folded}</span>
+          <ChevronDown size={20} strokeWidth={2} className="shrink-0" aria-hidden />
+        </button>
       )}
       <DoneToday items={done} all={!d.one} single={single} />
       {note && (

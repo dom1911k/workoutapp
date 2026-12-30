@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from './food';
-import { dayOrder, decide, mealLine, moveDown, noTaps, pullUp, putAway, tapsOn, TRAIN, WEIGH, type Doing, type Taps } from './now';
+import { dayOrder, decide, mealLine, mealsOver, moveDown, noTaps, pullUp, putAway, tapsOn, TRAIN, WEIGH, YESTERDAY, type Doing, type Taps } from './now';
 import { DEFAULT_ANCHORS } from './tuning';
 
 // §10.1: Today goes by what I've done, my order and my taps, not by the clock.
@@ -15,7 +15,7 @@ const skipped = (meal: string): Entry => ({ id: `s${n++}`, day: DAY, meal, at: 0
 const at = (t: string, o: Partial<Doing> = {}): Doing => ({ now: ms(t), minute: min(t), anchors, weighAfter: 0, entries: [], weighed: false, workout: 'open', tracking: 'full', review: false, room: false, extras: [], gapH: 4, taps: noTaps(DAY), ...o });
 const said = (d: Doing) => {
   const x = decide(d);
-  return `${x.one ?? '-'} (${x.why}): ${x.rows.join(' ')}`;
+  return `${x.one ?? '-'} (${x.why}): ${x.rows.join(' ')}${x.snack ? ` [room: ${x.snack}]` : ''}${x.small.length ? ` [later: ${x.small.join(' ')}]` : ''}`;
 };
 
 describe('what comes first on Today (§10.1)', () => {
@@ -63,7 +63,7 @@ describe('what comes first on Today (§10.1)', () => {
   });
   it('the night before is no gap, and without a meal left there’s none either', () => {
     expect(said(at('11:00'))).toBe('weigh (order): breakfast lunch train dinner');
-    expect(said(at('23:00', { entries: [ate('breakfast', '09:00'), skipped('lunch'), ate('dinner', '18:00')] }))).toBe('train (order): ');
+    expect(said(at('23:00', { entries: [ate('breakfast', '09:00'), skipped('lunch'), ate('dinner', '18:00')] }))).toBe('- (done): train');
   });
   it('4 → 5: nothing open: that’s it for today', () => {
     expect(said(at('19:00', { weighed: true, workout: 'none', entries: [ate('breakfast', '09:00'), ate('lunch', '13:00'), ate('dinner', '18:30')] }))).toBe('- (done): ');
@@ -103,7 +103,7 @@ describe('the workout', () => {
     const done = { weighed: true, workout: 'rest' as const };
     expect(said(at('12:00', { ...done, extras: ['low'], entries: [ate('breakfast', '09:00')] }))).toBe('lunch (order): dinner low train');
     const all = [ate('breakfast', '09:00'), ate('lunch', '13:00'), ate('dinner', '18:30')];
-    expect(said(at('19:00', { ...done, entries: all }))).toBe('- (done): train');
+    expect(said(at('19:00', { ...done, entries: all }))).toBe('- (done):  [later: train]');
     expect(said(at('19:00', { ...done, entries: all, taps: pullUp(noTaps(DAY), TRAIN, ms('19:00')) }))).toBe('train (tapped): ');
   });
 });
@@ -149,18 +149,18 @@ describe('what isn’t part of the order', () => {
   it('a snack is a row when there’s room, and never leads by itself', () => {
     expect(said(at('12:00', { weighed: true, room: true, entries: [ate('breakfast', '09:00')] }))).toBe('lunch (order): train dinner snack');
     const all = [ate('breakfast', '09:00'), ate('lunch', '13:00'), ate('dinner', '18:30')];
-    expect(said(at('19:00', { weighed: true, room: true, workout: 'none', entries: all }))).toBe('- (done): snack');
+    expect(said(at('19:00', { weighed: true, room: true, workout: 'none', entries: all }))).toBe('- (done):  [room: snack]');
     expect(said(at('19:00', { weighed: true, room: true, workout: 'none', entries: [...all, ate('snack', '16:00')] }))).toBe('- (done): ');
     // Planned: it's there, room or not.
     expect(said(at('12:00', { weighed: true, entries: [ate('breakfast', '09:00'), ate('snack', '09:00', { planned: true })] }))).toBe('lunch (order): train dinner snack');
   });
   it('photos to fill in and the like come after the day’s own things, and lead only when tapped', () => {
     const o = { weighed: true, workout: 'none' as const, extras: ['fill-1', 'low'], entries: [ate('breakfast', '09:00'), ate('lunch', '13:00'), ate('dinner', '18:30')] };
-    expect(said(at('19:00', o))).toBe('- (done): fill-1 low');
+    expect(said(at('19:00', o))).toBe('- (done): fill-1 [later: low]');
     const taps = pullUp(noTaps(DAY), 'low', ms('19:00'));
     expect(said(at('19:01', { ...o, taps }))).toBe('low (tapped): fill-1');
     expect(decide(at('19:01', { ...o, taps })).later).toBe(true);
-    expect(said(at('19:02', { ...o, taps: moveDown(taps, 'low', ms('19:02'), false) }))).toBe('- (done): fill-1 low');
+    expect(said(at('19:02', { ...o, taps: moveDown(taps, 'low', ms('19:02'), false) }))).toBe('- (done): fill-1 [later: low]');
   });
   it('a meal that doesn’t count for a full day is offered in my order, until the next one is logged', () => {
     const mine = anchors.map((a) => (a.id === 'breakfast' ? { ...a, main: false } : a));
@@ -168,6 +168,61 @@ describe('what isn’t part of the order', () => {
     expect(said(at('13:00', { anchors: mine, entries: [ate('lunch', '12:59')] }))).toBe('train (order): dinner');
   });
   it('tracking Off: no meals', () => expect(said(at('08:00', { tracking: 'off', room: true }))).toBe('weigh (order): train'));
+});
+
+describe('the end of the day (30 December 2026)', () => {
+  const all = [ate('breakfast', '09:00'), ate('lunch', '13:00'), ate('dinner', '18:30')];
+  it('after my last meal an open workout doesn’t lead any more, stays in the list, and comes up when tapped', () => {
+    expect(said(at('16:30', { weighed: true, entries: all.slice(0, 2) }))).toBe('train (order): dinner');
+    expect(said(at('22:15', { weighed: true, entries: all }))).toBe('- (done): train');
+    // A photo of dinner is dinner. A plan isn't.
+    expect(said(at('22:15', { weighed: true, entries: [...all.slice(0, 2), ate('dinner', '18:30', { fill: { state: 'waiting' } })] }))).toBe('- (done): train');
+    expect(said(at('16:30', { weighed: true, entries: [...all.slice(0, 2), ate('dinner', '18:30', { planned: true })] }))).toBe('train (order): dinner');
+    const taps = pullUp(noTaps(DAY), TRAIN, ms('22:15'));
+    expect(said(at('22:16', { weighed: true, entries: all, taps }))).toBe('train (tapped): ');
+    expect(decide(at('22:16', { weighed: true, entries: all, taps })).later).toBe(true);
+    expect(said(at('22:17', { weighed: true, entries: all, taps: moveDown(taps, TRAIN, ms('22:17'), false) }))).toBe('- (done): train');
+  });
+  it('it goes by what I logged, not by the clock: an early dinner counts, skipping dinner in the morning doesn’t', () => {
+    expect(said(at('14:00', { weighed: true, entries: [ate('dinner', '13:59')] }))).toBe('breakfast (order): lunch train');
+    expect(said(at('10:00', { weighed: true, entries: [ate('breakfast', '09:00'), skipped('dinner')] }))).toBe('lunch (order): train');
+    expect(said(at('13:30', { weighed: true, entries: [ate('breakfast', '09:00'), skipped('dinner'), ate('lunch', '13:00')] }))).toBe('- (done): train');
+    expect(mealsOver(anchors, [skipped('breakfast'), skipped('lunch'), skipped('dinner')])).toBe(true);
+  });
+  it('with tracking Off nothing changes', () => {
+    expect(said(at('22:15', { weighed: true, tracking: 'off', entries: all }))).toBe('train (order): ');
+  });
+  it('the small things fold up, an open workout, a photo and a planned snack stay', () => {
+    const o = { weighed: true, room: true, extras: ['fill-1', 'low', 'plan'], entries: all };
+    expect(said(at('22:15', o))).toBe('- (done): train fill-1 [room: snack] [later: low plan]');
+    expect(said(at('22:15', { ...o, entries: [...all, ate('snack', '09:00', { planned: true })] }))).toBe('- (done): train snack fill-1 [later: low plan]');
+    // One tapped: it leads, and the others are ordinary rows meanwhile.
+    expect(said(at('22:15', { ...o, taps: pullUp(noTaps(DAY), 'plan', ms('22:15')) }))).toBe('plan (tapped): train snack fill-1 low');
+  });
+  it('during the day nothing folds', () => {
+    expect(said(at('12:00', { weighed: true, extras: ['fill-1', 'low', 'plan'], entries: [all[0]] }))).toBe('lunch (order): train dinner fill-1 low plan');
+  });
+});
+
+describe('yesterday’s missing meal (§6.2)', () => {
+  it('the first row, until two main meals of today are logged or skipped', () => {
+    const o = { yesterday: true, weighed: true, extras: ['low'] };
+    expect(said(at('08:00', o))).toBe('breakfast (order): missing lunch train dinner low');
+    expect(said(at('09:00', { ...o, entries: [ate('breakfast', '08:59')] }))).toBe('lunch (order): missing train dinner low');
+    expect(said(at('12:30', { ...o, entries: [ate('breakfast', '08:59'), skipped('lunch')] }))).toBe('train (order): dinner low');
+    // A snack isn't a main meal, a plan isn't logged.
+    expect(decide(at('11:00', { ...o, entries: [ate('breakfast', '08:59'), ate('snack', '10:00'), ate('lunch', '08:59', { planned: true })] })).rows[0]).toBe(YESTERDAY);
+  });
+  it('tapped it leads, and is gone for good after the second meal', () => {
+    const taps = pullUp(noTaps(DAY), YESTERDAY, ms('08:00'));
+    expect(said(at('08:01', { yesterday: true, weighed: true, taps }))).toBe('missing (tapped): breakfast lunch train dinner');
+    expect(decide(at('13:01', { yesterday: true, weighed: true, taps, entries: [ate('breakfast', '09:00'), ate('lunch', '13:00')] })).one).toBe(TRAIN);
+  });
+  it('with a single main meal in my day, after that one', () => {
+    const one = anchors.map((a) => ({ ...a, main: a.id === 'dinner' }));
+    expect(decide(at('12:00', { yesterday: true, anchors: one, weighed: true })).rows[0]).toBe(YESTERDAY);
+    expect(said(at('19:00', { yesterday: true, anchors: one, workout: 'none', entries: [ate('dinner', '18:30')] }))).toBe('- (done): ');
+  });
 });
 
 describe('what takes over the whole of Today', () => {

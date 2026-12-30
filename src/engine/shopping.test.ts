@@ -117,6 +117,12 @@ describe('my own lines', () => {
     expect(planToday(half, '2026-12-24')).toEqual(half);
     expect(planToday(half, '2026-12-30').own?.map((o) => o.name)).toEqual(['Kitchen roll']);
   });
+  it('§6.4 the German name comes along for the shop, unless it’s the same word', () => {
+    const meal: UsualMeal = { ...week, items: [{ name: 'Oat flakes', de: 'Hafer Flocken', foodId: 'bls:C1', grams: 60 }, { name: 'Kimchi', de: 'Kimchi', foodId: 'bls:K', grams: 50 }] };
+    const l = list(freshPlan(TODAY), { usuals: [meal] });
+    expect(l.map((x) => [x.name, x.de])).toEqual([['Kimchi', undefined], ['Oat flakes', 'Hafer Flocken']]);
+    expect(listText(l)).toBe('Kimchi: 350 g\nOat flakes (Hafer Flocken): 420 g');
+  });
   it('as text for somebody else: only what’s still open', () => {
     const got = tick(p, list(p, { usuals: [week] }).find((x) => x.name === 'Skyr')!);
     expect(listText(list(got, { usuals: [week] }), tickOwn(got, 'b').own)).toBe('Banana: 7 ×\nOats: 420 g\nCoffee');

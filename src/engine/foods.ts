@@ -20,8 +20,9 @@ export interface Food {
   /** "bls:C352000", "off:4001234567890", or my own. */
   id: string;
   source: FoodSource;
+  /** From the food database: the German name. Raw or cooked is recognised by it. */
   name: string;
-  /** The English name (food database). */
+  /** The English name (food database), which is the one on screen. */
   en?: string;
   brand?: string;
   barcode?: string;
@@ -47,6 +48,10 @@ export interface Food {
 
 /** What a food is called on screen: the food database's English name, or the name it has. */
 export const titleOf = (f: Pick<Food, 'name' | 'en'>) => f.en ?? f.name;
+/** §6.4 a food's names in the diary or a meal: English first, the German one with it. Packs and my own foods have one. */
+export const namesOf = (f: Pick<Food, 'name' | 'en'>): { name: string; de?: string } => (f.en ? { name: f.en, de: f.name } : { name: f.name });
+/** The small German line: nothing if it's the same word ("Kimchi"). */
+export const germanOf = (x: { name?: string; de?: string }) => (x.de && x.de.toLowerCase() !== x.name?.trim().toLowerCase() ? x.de : undefined);
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -62,9 +67,9 @@ export function forAmount(per100: Macros, g: number): Macros {
 }
 
 /** One weighed item for a meal, with a copy of the numbers (history never changes later). */
-export function itemFor(food: Pick<Food, 'id' | 'name' | 'per100'>, g: number, prep?: 'raw' | 'cooked'): MealItem {
+export function itemFor(food: Pick<Food, 'id' | 'name' | 'en' | 'per100'>, g: number, prep?: 'raw' | 'cooked'): MealItem {
   const per100: Macros = { kcal: food.per100.kcal, protein: food.per100.protein, carbs: food.per100.carbs, fat: food.per100.fat };
-  return { name: food.name, grams: g, foodId: food.id, per100, ...forAmount(per100, g), ...(prep ? { prep } : {}) };
+  return { ...namesOf(food), grams: g, foodId: food.id, per100, ...forAmount(per100, g), ...(prep ? { prep } : {}) };
 }
 
 /** An item with new grams: numbers follow if it came from a food, otherwise they scale. */

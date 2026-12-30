@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Camera, ClipboardPaste, Minus, Plus, Send, Sparkles, X } from 'lucide-react';
 import { AI_MODEL_NAMES, gramStep, isRequestText, listName, type AiModel, type DayRange } from '../engine/ai';
 import { mealNumbers, type AiFailure, type Entry, type Fill, type MealItem, type Proposal, type SavedMeal } from '../engine/food';
-import { regram } from '../engine/foods';
+import { germanOf, regram } from '../engine/foods';
 import { AI_TIMEOUT_S } from '../engine/tuning';
 import { laptop } from '../lib/mode';
 import { estimateMeal, failureText, useAi } from '../lib/ai';
@@ -85,6 +85,8 @@ function Grams({ g, onChange, label }: { g: number; onChange: (g: number) => voi
 
 /** §6.6 the food whose numbers an AI item uses. The item itself is called what I ate. */
 export const NumbersFrom = ({ item }: { item: MealItem }) => (item.from ? <span className="block text-[14px] leading-snug text-soft">Numbers from: {item.from}</span> : null);
+/** The one small line below a food in a meal: where the AI helper's numbers come from, or its German name (§6.4). */
+export const SmallName = ({ item }: { item: MealItem }) => (item.from ? <NumbersFrom item={item} /> : germanOf(item) ? <span className="block text-[15px] leading-snug font-normal text-soft">{item.de}</span> : null);
 
 /**
  * The list to check (§6.6): each food with its grams, where the numbers come from, and a way to

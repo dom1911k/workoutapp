@@ -58,7 +58,7 @@ export function ShoppingScreen({ nav }: { nav: Nav }) {
           <ul>
             {list.map((x) => (
               <li key={x.key} className="border-t border-line first:border-t-0">
-                <Line name={x.name} detail={needText(x)} got={x.got} onTick={() => change(tick(plan, x))} />
+                <Line name={x.name} de={x.de} detail={needText(x)} got={x.got} onTick={() => change(tick(plan, x))} />
               </li>
             ))}
             {own.map((o) => (
@@ -109,7 +109,7 @@ export function ShoppingScreen({ nav }: { nav: Nav }) {
 }
 
 /** One line to tick, with 48 dp and more to tap. */
-function Line({ name, detail, got, onTick }: { name: string; detail?: string; got: boolean; onTick: () => void }) {
+function Line({ name, de, detail, got, onTick }: { name: string; /** What it says on the shelf. */ de?: string; detail?: string; got: boolean; onTick: () => void }) {
   return (
     <button
       role="checkbox"
@@ -123,6 +123,7 @@ function Line({ name, detail, got, onTick }: { name: string; detail?: string; go
       <Tick on={got} />
       <span className={`min-w-0 flex-1 ${got ? 'text-soft line-through' : ''}`}>
         <span className={`block text-[17px] leading-snug ${got ? '' : 'font-bold'}`}>{name}</span>
+        {de && <span className="block text-[16px] leading-snug">{de}</span>}
         {detail && <span className="block text-[15px] text-soft">{detail}</span>}
       </span>
     </button>

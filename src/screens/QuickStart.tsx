@@ -109,7 +109,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
           <Logo />
           <h1 className="mt-2.5 text-[84px] leading-none tracking-[-0.06em]">Rack</h1>
           <p className="text-[23px] leading-[1.34] font-semibold tracking-[-0.028em] text-pretty text-soft">Training, food and weight, steered by the phase you’re in.</p>
-          <p className="text-[16px] text-soft">Everything stays on this phone.</p>
+          <p className="text-[16px] text-soft">Your data stays on this phone. Laptop sync and the AI helper are off until you switch them on.</p>
         </div>
         <div className="flex flex-col gap-2.5 pb-main">
           <div className="text-center text-[15px] font-semibold text-soft">About 3 minutes to your first workout</div>
@@ -128,7 +128,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
       <Step n={1} title="You" hint="For the calorie estimate later. Skip anything you’d rather fill in later." onBack={() => setStep(0)} bottom={<Button big className="w-full" onClick={() => setStep(2)}>Next</Button>}>
         <div className="surface space-y-2 p-4">
           <NumberField label="Height" unit="cm" decimal={false} value={me.height} onChange={(height) => setMe({ ...me, height })} />
-          <NumberField label="Born in" decimal={false} placeholder="1990" value={me.birthYear} onChange={(birthYear) => setMe({ ...me, birthYear })} />
+          <NumberField label="Born in" decimal={false} placeholder="YYYY" value={me.birthYear} onChange={(birthYear) => setMe({ ...me, birthYear })} />
           <NumberField label="Weight now" unit="kg" value={me.weight} onChange={(weight) => setMe({ ...me, weight })} />
         </div>
         <Row label="Sex (the calorie formula needs it)">

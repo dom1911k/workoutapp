@@ -1,5 +1,5 @@
 import { usualFor, type Entry, type MealItem, type SavedMeal, type UsualMeal } from './food';
-import type { Food } from './foods';
+import { germanOf, type Food } from './foods';
 import type { CookedPot } from './pots';
 import { SHOPPING } from './tuning';
 
@@ -50,6 +50,8 @@ export interface Amount {
 export interface Need extends Amount {
   key: string;
   name: string;
+  /** The German name, for the shop. */
+  de?: string;
   unit: 'g' | 'ml';
   /** Weighed cooked: the shop sells it raw, so this isn't the weight to buy. */
   cooked?: boolean;
@@ -117,7 +119,7 @@ export function toBuyFor(e: Entry, d: Pick<ShoppingData, 'saved' | 'pots'>): Mea
   if (pots.length) return pots.filter((p) => p.startedBy === e.id).flatMap((p) => p.items);
   const dish = e.mealId ? d.saved.find((m) => m.id === e.mealId) : undefined;
   if (dish?.pot) return dish.items;
-  return e.items?.length ? e.items : [{ name: e.name ?? '', grams: e.grams, foodId: e.foodId }];
+  return e.items?.length ? e.items : [{ name: e.name ?? '', de: e.de, grams: e.grams, foodId: e.foodId }];
 }
 
 /** The planned meals this list is for: up to its last day, if they need anything. */
@@ -133,6 +135,7 @@ export function shoppingList(p: ShoppingPlan, d: ShoppingData): Need[] {
       const key = keyOf(i);
       const food = i.foodId ? d.foods.get(i.foodId) : undefined;
       const x = all.get(key) ?? { key, name: i.name.trim(), g: 0, n: 0, unit: food?.unit ?? i.unit ?? 'g', ...(i.prep === 'cooked' ? { cooked: true } : {}), ...(food?.packG ? { packG: food.packG } : {}), got: false };
+      x.de ??= germanOf({ name: x.name, de: i.de });
       if (i.grams) x.g += i.grams * times;
       else x.n += times;
       all.set(key, x);
@@ -181,4 +184,4 @@ export const tickOwn = (p: ShoppingPlan, id: string): ShoppingPlan => ({ ...p, o
 export const dropOwn = (p: ShoppingPlan, id: string): ShoppingPlan => ({ ...p, own: p.own?.filter((o) => o.id !== id) });
 
 /** What's still open, as text for somebody else who's shopping. */
-export const listText = (list: Need[], own: OwnLine[] = []) => [...list.filter((x) => !x.got).map((x) => `${x.name}: ${needText(x)}`), ...own.filter((o) => !o.got).map((o) => o.name)].join('\n');
+export const listText = (list: Need[], own: OwnLine[] = []) => [...list.filter((x) => !x.got).map((x) => `${x.name}${x.de ? ` (${x.de})` : ''}: ${needText(x)}`), ...own.filter((o) => !o.got).map((o) => o.name)].join('\n');

@@ -4,7 +4,7 @@ import { useLiveQuery } from '../lib/live';
 import { ScanLine, Search, Star, X } from 'lucide-react';
 import { BLS_CREDIT } from '../engine/bls';
 import { mealNumbers, type MealItem, type SavedMeal } from '../engine/food';
-import { amountChoices, forAmount, itemFor, addedOnScale, type Food, type Per100 } from '../engine/foods';
+import { amountChoices, forAmount, germanOf, itemFor, addedOnScale, namesOf, titleOf, type Food, type Per100 } from '../engine/foods';
 import { checkLabel, readLabel, type LabelReading } from '../engine/label';
 import type { LabelAnswer } from '../engine/ai';
 import { AI_PHOTO_LONG_SIDE, AI_PHOTO_QUALITY } from '../engine/tuning';
@@ -139,7 +139,7 @@ export function FoodFlow({ start, code: scanned, target, onClose, onFinished = o
   };
 
   return (
-    <Sheet title={step.s === 'amount' ? step.food.name : TITLE[step.s]} onClose={close}>
+    <Sheet title={step.s === 'amount' ? titleOf(step.food) : TITLE[step.s]} onClose={close}>
       {step.s === 'search' && <SearchPanel onPick={pick} onScan={() => void scan()} onNew={(name) => setStep({ s: 'form', start: { name } })} target={target} meals={!!onMeal} />}
       {step.s === 'scanning' && <p className="py-6 text-center text-[15px] text-soft">Looking it up …</p>}
       {step.s === 'amount' && (
@@ -357,15 +357,16 @@ function ResultRow({ h, onClick, last }: { h: Hit<Pick>; onClick: () => void; ta
   const sub = m
     ? `My meal, ${fmtNum(mealNumbers(m.items).kcal ?? 0)} kcal`
     : f
-      ? [f.source === 'bls' ? f.en : f.brand, f.source === 'mine' ? 'mine' : f.source === 'off' ? 'pack' : '', per100Line(f.per100, f.unit), last && f.lastG ? `last ${f.lastG} ${f.unit ?? 'g'}` : ''].filter(Boolean).join(', ')
+      ? [f.brand, f.source === 'mine' ? 'mine' : f.source === 'off' ? 'pack' : '', per100Line(f.per100, f.unit), last && f.lastG ? `last ${f.lastG} ${f.unit ?? 'g'}` : ''].filter(Boolean).join(', ')
       : '';
   return (
     <button onClick={onClick} className="flex min-h-16 w-full items-center gap-3 py-2.5 text-left active:opacity-60">
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] leading-snug font-bold tracking-[-0.012em]">
-          {f?.name ?? m?.name}
+          {f ? titleOf(f) : m?.name}
           <PrepTag prep={h.prep} />
         </span>
+        {f?.en && germanOf(namesOf(f)) && <span className="block truncate text-[15px] text-soft">{f.name}</span>}
         <span className="block truncate text-[15px] text-soft">{sub}</span>
       </span>
     </button>
@@ -399,22 +400,23 @@ function AmountPanel({ food, pair, prep, target, onSwitch, onCorrect, onDone, on
     const f = { ...food, favourite: fav || undefined, packG: food.packG ?? pack };
     if (target.kind === 'log') {
       const e = await logFood(f, amount, { day: target.day, meal: target.meal, planned: target.planned, prep, stem: pair?.stem });
-      toast(`${food.name}, ${amount} ${u}${target.planned ? ' planned' : ''}.`, { undo: () => deleteEntry(e.id) });
+      toast(`${titleOf(food)}, ${amount} ${u}${target.planned ? ' planned' : ''}.`, { undo: () => deleteEntry(e.id) });
     } else {
       await usedFood(f, amount);
       if (prep && pair) await rememberPrep(pair.stem, prep);
       target.onItem(itemFor(f, amount, prep));
       if (scale !== undefined) target.onScaleTotal?.(scale);
-      toast(`${food.name}, ${amount} ${u} added.`);
+      toast(`${titleOf(food)}, ${amount} ${u} added.`);
     }
     onDone();
   };
 
   return (
     <>
-      <p className="text-[15px] text-soft">
-        {[food.brand, food.source === 'bls' ? food.en : '', per100Line(food.per100, u)].filter(Boolean).join(', ')}
-      </p>
+      <div className="text-[15px] leading-snug text-soft">
+        {food.en && germanOf(namesOf(food)) && <p>{food.name}</p>}
+        <p>{[food.brand, per100Line(food.per100, u)].filter(Boolean).join(', ')}</p>
+      </div>
       {pair && (
         <Seg
           options={[

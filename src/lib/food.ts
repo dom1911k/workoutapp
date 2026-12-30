@@ -1,5 +1,5 @@
 import { inOrder, isSnack, mealNumbers, withMeal, withTimes, type Anchor, type Entry, type MealItem, type SavedMeal, type UsualMeal } from '../engine/food';
-import { forAmount, scaleItems, type Food } from '../engine/foods';
+import { forAmount, namesOf, scaleItems, titleOf, type Food } from '../engine/foods';
 import type { Prep } from '../engine/search';
 import type { CookedPot, Keep } from '../engine/pots';
 import { DEFAULT_ANCHORS, SNACK_SHARE } from '../engine/tuning';
@@ -147,7 +147,7 @@ export const foodByBarcode = async (code: string) => (await db.foods.where('barc
 export async function recentFoods(n = 12): Promise<Food[]> {
   return ((await db.foods.orderBy('lastUsed').reverse().limit(n * 2).toArray()) as unknown as Food[]).filter((f) => f.lastUsed).slice(0, n);
 }
-export const favouriteFoods = async () => ((await db.foods.toArray()) as unknown as Food[]).filter((f) => f.favourite).sort((a, b) => a.name.localeCompare(b.name));
+export const favouriteFoods = async () => ((await db.foods.toArray()) as unknown as Food[]).filter((f) => f.favourite).sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
 
 /** Raw or cooked, remembered per food (§6.3): "Reis poliert" → cooked. */
 export const prepChoices = () => getMeta<Record<string, Prep>>('prepChoice', {});
@@ -166,7 +166,7 @@ export async function usedFood(food: Food, g: number) {
 export async function logFood(food: Food, g: number, o: { day: string; meal: string; planned?: boolean; prep?: Prep; stem?: string }): Promise<Entry> {
   await usedFood(food, g);
   if (o.prep && o.stem) await rememberPrep(o.stem, o.prep);
-  return addEntry({ day: o.day, meal: o.meal, kind: 'food', name: food.name, grams: g, foodId: food.id, ...forAmount(food.per100, g), source: 'food', ...(o.planned ? { planned: true } : {}) });
+  return addEntry({ day: o.day, meal: o.meal, kind: 'food', ...namesOf(food), grams: g, foodId: food.id, ...forAmount(food.per100, g), source: 'food', ...(o.planned ? { planned: true } : {}) });
 }
 
 /** "Same as yesterday", "copy this meal / day" (§6.2): copies with their numbers, as new entries. */
@@ -190,7 +190,7 @@ export async function confirmPlanned(e: Entry) {
 export async function combineEntries(list: Entry[], name: string): Promise<Entry | undefined> {
   const food = list.filter((e) => e.kind === 'food');
   if (food.length < 2) return undefined;
-  const items: MealItem[] = food.flatMap((e) => (e.items?.length ? e.items : [{ name: e.name ?? 'Food', kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, grams: e.grams, foodId: e.foodId }]));
+  const items: MealItem[] = food.flatMap((e) => (e.items?.length ? e.items : [{ name: e.name ?? 'Food', ...(e.de ? { de: e.de } : {}), kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, grams: e.grams, foodId: e.foodId }]));
   const first = food[0];
   const pots = food.flatMap((e) => e.pots ?? []);
   await db.foodLog.bulkDelete(food.map((e) => e.id));

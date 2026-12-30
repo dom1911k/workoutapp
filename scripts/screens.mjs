@@ -225,6 +225,14 @@ try {
         await page.goto(url);
         await page.waitForSelector('main h1');
         await shots(page, 'today-too-little', scheme, 1);
+        // The same day, late: the snack in the card, the open workout as a row, the rest in one line.
+        await page.evaluate(() => window.rackDemo.food('2026-12-17', { lunch: 'skipped', dinner: true }));
+        await page.clock.setFixedTime(at('2026-12-17', '22:15'));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await shots(page, 'today-done-low', scheme, 1);
+        await tap(page, /later/i);
+        await shots(page, 'today-done-low-open', scheme, 1);
         await ctx.close();
       }
 

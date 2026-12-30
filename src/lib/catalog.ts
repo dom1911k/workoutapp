@@ -1,6 +1,6 @@
 import { blsNutrients, type BlsRow } from '../engine/bls';
-import type { SavedMeal } from '../engine/food';
-import type { Food } from '../engine/foods';
+import type { MealItem, SavedMeal } from '../engine/food';
+import { namesOf, type Food } from '../engine/foods';
 import { prepare, type Index, type Searchable } from '../engine/search';
 import { db } from './db';
 
@@ -50,6 +50,27 @@ export async function searchIndex(): Promise<Index<Pick>> {
   }
   for (const m of meals) items.push({ id: `meal:${m.id}`, kind: 'meal', names: [m.name], uses: Object.values(m.uses ?? {}).reduce((s, n) => s + n, 0), meal: m });
   return prepare(items);
+}
+
+/**
+ * §6.4 the database's foods go by their English names since 30 December 2026. In my usual and saved
+ * meals from before they still have the German one: it moves to the small line. Names I typed, packs
+ * and the diary stay as they are. Runs at every start, so an old backup gets it too.
+ */
+export async function englishNames() {
+  const old = (i: MealItem) => !i.de && !i.from && !!i.foodId?.startsWith('bls:');
+  for (const table of [db.usualMeals, db.meals]) {
+    const rows = ((await table.toArray()) as unknown as SavedMeal[]).filter((m) => m.items?.some(old));
+    if (!rows.length) continue;
+    const foods = new Map((await blsFoods()).map((r) => [`bls:${r[0]}`, blsFood(r)]));
+    for (const m of rows) {
+      const items = m.items.map((i) => {
+        const f = old(i) ? foods.get(i.foodId!) : undefined;
+        return f ? { ...i, ...(i.name === f.name ? namesOf(f) : {}), de: f.name } : i;
+      });
+      await table.put({ ...m, items } as never);
+    }
+  }
 }
 
 /** One food of the database by its code. */
