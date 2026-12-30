@@ -1,6 +1,7 @@
 import { programme, template } from '../engine/programme';
 import { DEFAULT_ANCHORS, E1RM_DIVISOR } from '../engine/tuning';
 import { presetGym } from '../engine/gym';
+import { isSmall } from '../engine/small';
 import { dayKey } from './day';
 import { db, newId, setMeta } from './db';
 import { addEntry, logSaved, saveFood, saveMeal, saveUsual, saveWeighIn } from './food';
@@ -14,8 +15,8 @@ import { blsByCode } from './catalog';
 import { dayTargets } from '../engine/targets';
 import { addDays } from './day';
 import { bodyNow } from './targets';
-import { current, finishSession, logSet, planSession, setsOf, startSession, type SessionRow } from './session';
-import { allExercises, defaultSettings, saveGym, saveProfile, saveSettings, saveSetupNote } from './training';
+import { answerReserve, current, finishSession, isDone, logSet, order, planSession, setsOf, startSession, type SessionRow } from './session';
+import { allExercises, defaultSettings, exerciseById, saveGym, saveProfile, saveSettings, saveSetupNote } from './training';
 import { allPhases, changePhase, endPause, planOf, startPause, startPhases } from './phases';
 import { ensureGoals } from './goals';
 import { targetsFor as phaseTargets } from './targets';
@@ -31,6 +32,8 @@ export async function setup(returnDay: string) {
   await saveGym(presetGym(), true);
   await saveSettings({ ...defaultSettings(returnDay), layoff: 'longer', reentryWeeks: 3 });
   await setMeta('setupDone', true);
+  await setMeta('gymChecked', true);
+  await setMeta('defaultsSeen', true);
   await setMeta('anchors', DEFAULT_ANCHORS.map((a) => ({ ...a })));
   await setMeta('notifAsked', true);
   await setMeta('prefsCardDone', true);
@@ -86,7 +89,9 @@ export async function session(templateId: string, size: 'full' | 'short' = 'full
     const calib = x.set.kind === 'calibration';
     // Finding the weight: plenty left until about 60% of the old best, then 3.
     const easy = calib && (x.set.weight ?? 0) < ({ bench: 40, squat: 50, ohp: 27.5, deadlift: 60 } as Record<string, number>)[x.item.exerciseId];
-    const top = x.set.kind === 'warmup' || calib ? x.set.reps : x.item.reps[1];
+    // Dumbbells and bands as planned; the barbell to the top of its range.
+    const small = isSmall((await exerciseById(x.item.exerciseId))!, x.item.role);
+    const top = x.set.kind === 'warmup' || calib || small ? x.set.reps : x.item.reps[1];
     const r = await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: top, reserve: x.set.ask || calib ? (calib ? (easy ? 5 : 3) : left(x.item.exerciseId, x.set.weight, top, x.item.reserve[1])) : undefined });
     s = r.session;
   }
@@ -95,6 +100,34 @@ export async function session(templateId: string, size: 'full' | 'short' = 'full
   const n = (await setsOf(id)).length;
   await db.sessions.update(id, { endedAt: done.startedAt + Math.round(n * 2.1) * 60000 });
   return id;
+}
+
+/** Stage 10: never lifted before and no old records, as on the first day. */
+export async function bare(returnDay: string) {
+  await setup(returnDay);
+  await db.pastRecords.clear();
+}
+/** A gym saved before 0.16, with the preset's 24 kg dumbbells. */
+export async function oldGym() {
+  await saveGym({ ...presetGym(), dumbbells: { kind: 'adjustable', min: 2, max: 24, step: 2 } }, true);
+  await setMeta('gymChecked', false);
+  await setMeta('defaultsSeen', false);
+}
+/** A workout with these numbers (weight, reps, how many more) for some exercises, up to its last set; that one is left for the screen. */
+export async function almost(templateId: string, lifts: Record<string, [number, number, number]>, all = false) {
+  let s = await planSession(template(templateId)!, 'full');
+  await startSession(s);
+  for (let n = 0; n < 80; n++) {
+    const sets = await setsOf(s.id);
+    const open = order(s, sets).filter((x) => !isDone(sets, x));
+    if (open.length <= (all ? 0 : 1)) break;
+    const mine = lifts[open[0].item.exerciseId];
+    const warm = open[0].set.kind === 'warmup';
+    const r = await logSet(s, open[0], { weight: mine && !warm ? mine[0] : open[0].set.weight, band: open[0].set.band, reps: mine && !warm ? mine[1] : open[0].set.reps });
+    s = open[0].set.ask ? (await answerReserve(r.session, r.row, mine?.[2] ?? 2)).session : r.session;
+  }
+  if (all) await finishSession(s);
+  return s.id;
 }
 
 export async function food(day: string, o: { breakfast?: boolean; lunch?: 'wrap' | 'rough' | 'skipped'; dinner?: boolean; snack?: boolean } = {}) {

@@ -4,13 +4,15 @@ import { useLiveQuery } from '../lib/live';
 import { AREA_JOINTS, AREAS, painAction, painAdvice, RED_FLAG_TEXT, repeatedArea, type Area, type PainReport } from '../engine/pain';
 import { swapOptions } from '../engine/programme';
 import { PATTERN_NAMES } from '../engine/library';
-import { canDo } from '../engine/gym';
+import { canDo, heaviestDumbbell, tooLight } from '../engine/gym';
 import type { Exercise, Joint, Pref, Size, Slot } from '../engine/types';
 import { db, getMeta, newId, setMeta } from '../lib/db';
-import { addExercise, addSet, doNext, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
-import { chooseForGood, exerciseById, fillContext, saveSetupNote, setPref, setupNote, type PainStop } from '../lib/training';
+import { addExercise, addSet, doNext, startTestAt, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
+import { chooseForGood, exerciseById, fillContext, saveSetupNote, setNoRecord, setPref, setSlow, setupNote, type PainStop } from '../lib/training';
+import { fmtKg } from '../lib/num';
 import { SIZE_MINUTES } from '../engine/tuning';
-import { Seg, TextField } from './inputs';
+import { NumberField, Seg, TextField } from './inputs';
+import { GreenPill } from './Green';
 import { Sheet } from './Sheet';
 import { toast } from './Toast';
 import { Box, Button, Choice, List, Tick } from './ui';
@@ -131,7 +133,10 @@ export function SwapSheet({ session, item, avoid = [], onClose }: { session: Ses
     const e = await exerciseById(item.exerciseId);
     const ctx = await fillContext();
     const used = new Set(session.items.filter((i) => !i.skipped && !i.ended).map((i) => i.exerciseId));
-    return swapOptions(slotOf(item, e), item.exerciseId, ctx, avoid).filter((x) => !used.has(x.id)).slice(0, 8);
+    return swapOptions(slotOf(item, e), item.exerciseId, ctx, avoid)
+      .filter((x) => !used.has(x.id))
+      .slice(0, 8)
+      .map((x) => ({ ...x, light: tooLight(ctx.gym, x) ? `light with ${fmtKg(heaviestDumbbell(ctx.gym))} kg` : undefined }));
   }, [item.key]);
   const swap = async (id: string, forGood: boolean) => {
     if (forGood && item.slot) await chooseForGood({ [item.slot.key]: id });
@@ -142,12 +147,30 @@ export function SwapSheet({ session, item, avoid = [], onClose }: { session: Ses
   return (
     <Sheet title={`Instead of ${item.name.toLowerCase()}`} onClose={onClose}>
       {avoid.length > 0 && <p className="text-[15px] text-soft">Only exercises that spare the painful spot.</p>}
+      {item.slow && !avoid.length && (
+        <Button
+          kind="fill"
+          className="w-full"
+          onClick={async () => {
+            await setSlow(item.exerciseId, false);
+            const started = (await db.sets.where('sessionId').equals(session.id).toArray()).some((r) => (r as unknown as SetRow).itemKey === item.key);
+            if (!started) await swapItem(session, item.key, item.exerciseId, item.once);
+            toast(started ? 'At normal speed again from next time.' : 'At normal speed again.');
+            onClose();
+          }}
+        >
+          The same, at normal speed again
+        </Button>
+      )}
       {options && !options.length && <p className="text-[16px]">Nothing else fits here with this gym. Skip it for today instead, under More.</p>}
       {!!options?.length && (
         <List>
           {options.map((e) => (
             <div key={e.id} className="flex items-center gap-2 py-2.5">
-              <span className="min-w-0 flex-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">{e.name}</span>
+              <span className="min-w-0 flex-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">
+                {e.name}
+                {e.light && <span className="block text-[15px] font-medium tracking-normal text-soft">{e.light}</span>}
+              </span>
               <Button kind="fill" className="!px-4" onClick={() => void swap(e.id, false)}>
                 Today
               </Button>
@@ -334,5 +357,31 @@ export function AddExerciseSheet({ session, onClose }: { session: SessionRow; on
         list && <p className="px-1 text-[16px] text-soft">No exercise like that with this gym.</p>
       )}
     </Sheet>
+  );
+}
+
+/** §5.3 the first set of a lift nothing is known about, when "What could you lift before?" was skipped. */
+export function EasyRow({ item, session }: { item: PlanItem; session: SessionRow }) {
+  const [w, setW] = useState<number | undefined>();
+  return (
+    <section className="surface space-y-2.5 px-3 py-3.5">
+      <div className="flex items-center gap-2 pl-1.5">
+        <h2 className="min-w-0 flex-1 text-[17px] leading-snug tracking-[-0.012em] text-balance">What would you manage for 8, easily?</h2>
+        <GreenPill
+          onClick={async () => {
+            await setNoRecord(item.exerciseId);
+            await updateItem(session, item.key, { askFirst: undefined });
+          }}
+        >
+          I don’t know
+        </GreenPill>
+      </div>
+      <div className="flex gap-1.5">
+        <NumberField className="flex-1" unit={item.load === 'barbell' ? 'kg with bar' : 'kg each'} value={w} onChange={setW} />
+        <Button kind="fill" className="!px-4" disabled={!w} onClick={() => void startTestAt(session, item, w!)}>
+          Start there
+        </Button>
+      </div>
+    </section>
   );
 }

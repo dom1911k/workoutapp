@@ -2,6 +2,7 @@ import type { Area } from '../engine/pain';
 import { dayStatus, gapShare, isSnack, type Anchor, type Entry } from '../engine/food';
 import { learnMaintenance, type LearnResult } from '../engine/maintenance';
 import { lastSwitch, notJudged, pauseOn, type Pause } from '../engine/phases';
+import { plateNews } from '../engine/plates';
 import { reviewCards, suggest, weekTrendPct, type ReviewCards, type ReviewInput, type ReviewWeek, type Suggestion } from '../engine/review';
 import { bestOf } from '../engine/strength';
 import { burnOf, round10, snackKcal } from '../engine/targets';
@@ -13,7 +14,7 @@ import { addSnack, anchors as getAnchors } from './food';
 import { steer, updatePhase } from './phases';
 import type { SessionRow } from './session';
 import { answerTooLittle, bodyNow, burnAdjust, ensureDayTargets, logChange, retarget, tooLittleNow } from './targets';
-import { doneSessions, exerciseById, getSettings, painStops, saveSettings, toHistory } from './training';
+import { activeGym, doneSessions, exerciseById, getSettings, painStops, saveSettings, toHistory } from './training';
 
 /**
  * §8 the weekly review and §7 the learned "what you burn" on the phone. The rules are in
@@ -197,6 +198,8 @@ export interface ReviewNow {
   cards: ReviewCards;
   suggestion: Suggestion;
   learned?: number;
+  /** §5.4 once per lift, about 2 steps before every plate is on the bar. */
+  plates?: { id: string; text: string }[];
   /** §11: once, after 60 days without a copy outside the phone. */
   backupDays?: number;
 }
@@ -223,6 +226,18 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
       }),
     })),
   );
+
+  // §5.4 lifts that are about to need more plates than I have, told once each.
+  const gym = await activeGym();
+  const told = await getMeta<Record<string, boolean>>('platesTold', {});
+  const plates: { id: string; text: string }[] = [];
+  for (const id of new Set(history.filter((h) => !h.light).map((h) => h.exerciseId))) {
+    const e = told[id] ? undefined : await exerciseById(id);
+    if (e?.load !== 'barbell') continue;
+    const last = history.filter((h) => h.exerciseId === id && !h.light).at(-1)!;
+    const text = plateNews(gym, e.name, Math.max(0, ...last.sets.filter((x) => x.kind !== 'warmup').map((x) => x.weight ?? 0)));
+    if (text) plates.push({ id, text });
+  }
 
   // Pain of 3 or more per movement, on how many days in the last 2 weeks.
   const logs = (await db.painLogs.where('day').aboveOrEqual(addDays(today, -REVIEW.painWithinDays + 1)).toArray()) as unknown as { day: string; exerciseId?: string; level: number }[];
@@ -273,6 +288,7 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
     cards: reviewCards(input),
     suggestion: suggest(input),
     learned: learned.value,
+    plates,
     backupDays: backupDays !== undefined && backupDays >= 60 && !shownBackup ? backupDays : undefined,
   };
 }
@@ -302,6 +318,7 @@ export async function answerReview(r: ReviewNow, a: Answer, helped?: string, tod
   await db.reviews.put(row as never);
   if (row.helped) await db.notesThatWorked.put({ id: newId(), day: today, at: Date.now(), text: row.helped, from: 'review' } as never);
   if (r.backupDays) await setMeta('reviewBackupShown', today);
+  if (r.plates?.length) await setMeta('platesTold', { ...(await getMeta('platesTold', {})), ...Object.fromEntries(r.plates.map((p) => [p.id, true])) });
   if (a.kind !== 'accept' || !s.change) return;
 
   const why = `weekly review, rule ${s.rule}`;

@@ -184,6 +184,9 @@ export const WARMUP_SHARES = [0.4, 0.6, 0.8] as const;
 export const WARMUP_REPS = [10, 5, 3, 2] as const; // empty bar, 40 %, 60 %, 80 %
 
 /** §5.7 rest, in seconds. Inside the spec's 2–3 min and 60–90 s. `test`: after a test set that was easy (§5.3). */
+/** §5.3 the reps already filled in next to "What could you lift before?". */
+export const OLD_RECORD_REPS = 5;
+
 export const REST_S = { heavy: 180, main: 150, accessory: 75, afterPair: 90, test: 60 } as const;
 
 /** §5.7: rough pace before there is any history, in seconds per set including rest. */

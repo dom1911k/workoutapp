@@ -95,6 +95,15 @@ export function ReviewScreen({ nav }: { nav: Nav }) {
       <Section label="What helped this week?" right="optional">
         <TextField value={helped} onChange={setHelped} placeholder="One sentence, for later" multiline />
       </Section>
+      {!!r.plates?.length && (
+        <Section label="Your plates">
+          {r.plates.map((p) => (
+            <p key={p.id} className="text-[17px] leading-snug">
+              {p.text}
+            </p>
+          ))}
+        </Section>
+      )}
       {r.backupDays !== undefined && (
         <Section>
           <p className="text-[16px] leading-snug">Your last copy outside this phone is {r.backupDays} days old. A backup that only lives on the phone is lost with the phone.</p>

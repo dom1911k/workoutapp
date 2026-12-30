@@ -5,10 +5,13 @@ import type { Overview } from '../lib/overview';
 import { discardSession, finishSession, type SessionRow } from '../lib/session';
 import { insertPhase } from '../lib/phases';
 import { restTimer } from '../lib/restTimer';
-import { saveSettings } from '../lib/training';
+import { useLiveQuery } from '../lib/live';
+import { fmtKg } from '../lib/num';
+import { changedNow, chooseForGood, defaultsSeen, gymIsRight, gymToCheck, saveGym, saveSettings } from '../lib/training';
+import { GYM_PRESET } from '../engine/tuning';
 import { ask } from './Confirm';
 import { toast } from './Toast';
-import { Box, Button, QuietRow } from './ui';
+import { Box, Button, QuietRow, Section } from './ui';
 
 const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -128,5 +131,67 @@ export function OfferCards({ o }: { o: Overview }) {
         </Box>
       )}
     </>
+  );
+}
+
+/** §5.2 told once each (30 December 2026): check the dumbbells in My gym, and which exercises light dumbbells change. */
+export function GymCards() {
+  const gym = useLiveQuery(() => gymToCheck(), []);
+  const changed = useLiveQuery(() => changedNow(), []);
+  const has = gym?.dumbbells.kind === 'adjustable' ? gym.dumbbells : undefined;
+  if (gym && has)
+    return (
+      <Section label="Check your dumbbells">
+        <p className="text-[16px] leading-snug">
+          Rack has them down as {fmtKg(has.min)} to {fmtKg(has.max)} kg each. That was only a guess at the start. How heavy do yours go?
+        </p>
+        <div className="flex gap-2">
+          <Button
+            kind="fill"
+            className="flex-1 !px-2"
+            onClick={async () => {
+              await saveGym({ ...gym, dumbbells: { ...has, max: GYM_PRESET.dumbbells.max } });
+              await gymIsRight();
+              toast(`Changed in My gym: ${fmtKg(has.min)} to ${GYM_PRESET.dumbbells.max} kg.`);
+            }}
+          >
+            {GYM_PRESET.dumbbells.max} kg each
+          </Button>
+          <Button kind="fill" className="flex-1 !px-2" onClick={() => void gymIsRight()}>
+            {fmtKg(has.max)} kg is right
+          </Button>
+        </div>
+      </Section>
+    );
+  if (!changed?.length) return null;
+  return (
+    <Section label="Better with light dumbbells">
+      <p className="text-[16px] leading-snug">Your dumbbells are too light for {changed.length > 1 ? 'some exercises' : 'one exercise'} in your programme, so there’s something else now.</p>
+      <div>
+        {changed.map((c) => (
+          <div key={c.slot} className="flex items-center gap-3 border-t border-line py-2.5">
+            <p className="min-w-0 flex-1 text-[16px] leading-snug font-bold tracking-[-0.012em]">
+              {c.now.name}
+              <span className="block text-[15px] font-medium tracking-normal text-soft">
+                {c.session}, before: {c.was.name.toLowerCase()}
+              </span>
+            </p>
+            <Button
+              kind="fill"
+              className="shrink-0 !px-4"
+              onClick={async () => {
+                const undo = await chooseForGood({ [c.slot]: c.was.id });
+                toast(`${c.was.name} stays.`, { undo });
+              }}
+            >
+              Keep the old one
+            </Button>
+          </div>
+        ))}
+      </div>
+      <Button kind="fill" className="w-full" onClick={() => void defaultsSeen()}>
+        Fine with me
+      </Button>
+    </Section>
   );
 }

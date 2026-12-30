@@ -6,12 +6,14 @@ import { toast } from '../components/Toast';
 import { Box, Button, Screen, Section, Skeleton } from '../components/ui';
 import { canSet, KIND_NAMES, type Conflict, type Goal, type GoalKind, type GoalRole } from '../engine/goals';
 import { PHASE_NAMES, weightBand } from '../engine/phases';
+import { plateLimit } from '../engine/plates';
 import { SESSIONS_PER_WEEK } from '../engine/tuning';
 import { dayKey } from '../lib/day';
 import { newId } from '../lib/db';
 import { allGoals, answerReached, checkGoal, deleteGoal, goalViews, progressWords, saveGoal, type GoalView } from '../lib/goals';
 import { steer } from '../lib/phases';
 import { targetsFor } from '../lib/targets';
+import { activeGym } from '../lib/training';
 
 const LIFTS = [
   { value: 'bench', label: 'Bench' },
@@ -75,12 +77,12 @@ function GoalRow({ v, onClick, quiet }: { v: GoalView; onClick: () => void; quie
 
 /** One goal: set it, change its role, or park it. The conflict check comes before it's active. */
 export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?: string }) {
-  const data = useLiveQuery(async () => ({ goals: await allGoals(), st: await steer(), t: await targetsFor(), views: await goalViews() }), []);
+  const data = useLiveQuery(async () => ({ goals: await allGoals(), st: await steer(), t: await targetsFor(), views: await goalViews(), gym: await activeGym() }), []);
   const [draft, setDraft] = useState<Goal | null>(null);
   const [warn, setWarn] = useState<Conflict[] | null>(null);
   const [value, setValue] = useState<number | undefined>(undefined);
   if (!data) return <Screen title="Goal" onBack={nav.back}><Skeleton /></Screen>;
-  const { goals, st, t, views } = data;
+  const { goals, st, t, views, gym } = data;
   const existing = id ? goals.find((g) => g.id === id) : undefined;
   const phaseType = st.now?.phase.type ?? 'maintain';
   const fresh = (kind: GoalKind): Goal => {
@@ -150,6 +152,7 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
               <NumberField stack className="flex-1" label="Reps" decimal={false} value={g.reps} placeholder="max" onChange={(reps) => set({ reps })} />
             </div>
             <p className="text-[15px] text-soft">Without reps it’s an estimated max.</p>
+            {!!g.weight && plateLimit(gym, g.weight, g.reps) && <p className="text-[16px] leading-snug font-semibold">{plateLimit(gym, g.weight, g.reps)}</p>}
           </>
         )}
         {g.kind === 'weight' && (

@@ -1074,6 +1074,94 @@ try {
     }),
   );
 
+  // ---- Stage 10 A: light dumbbells, the first weights, every plate on the bar ----
+  await Promise.all(
+    (ONLY && ONLY !== '10' ? [] : SCHEMES).map(async (scheme) => {
+      const fresh = async (day, time, how) => {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForFunction(() => window.rackDemo);
+        await page.evaluate(how, day);
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        return page;
+      };
+      const gym = async () => {
+      // My gym from before, then what light dumbbells change.
+      const page = await fresh('2027-01-12', '17:30', async (d) => (await window.rackDemo.bare(d), await window.rackDemo.oldGym()));
+      await tap(page, /^Train$/);
+      await shots(page, 'light-gym', scheme, 1);
+      await tap(page, '12 kg each');
+      await page.waitForTimeout(4500);
+      await shots(page, 'light-changed', scheme, 1);
+      await tap(page, 'Fine with me');
+      // Get ready asks what I could lift before; skipped, the first set asks one thing.
+      await tap(page, 'Get ready');
+      await shots(page, 'first-before', scheme, 2);
+      await tap(page, /^Start Upper A/);
+      await shots(page, 'first-easy', scheme, 1);
+      await page.getByRole('button', { name: 'I don’t know' }).click();
+      await page.waitForTimeout(300);
+      await shots(page, 'first-type', scheme, 1);
+      await page.getByRole('button', { name: /^Done/ }).click();
+      await page.waitForTimeout(400);
+      await tap(page, '5', 'radio');
+      await shots(page, 'first-rest', scheme, 1);
+      await page.context().close();
+      };
+
+      const curls = async () => {
+      // Curls with 12 kg for 25: the offer on the end screen, then slower next time, and what's too light last.
+      const page = await fresh('2027-02-16', '18:30', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.almost('upper-b', { 'db-curl': [12, 25, 3] })));
+      await page.getByRole('button', { name: /^Done/ }).click();
+      await page.waitForTimeout(400);
+      await tap(page, /^Finish$/);
+      await shots(page, 'light-offer', scheme, 2);
+      await tap(page, 'Slower: 3 seconds down');
+      await page.waitForTimeout(4500);
+      await page.clock.setFixedTime(at('2027-02-20', '18:30'));
+      await page.evaluate(() => window.rackDemo.openSession('upper-b'));
+      await page.goto(url);
+      await page.waitForSelector('main h1');
+      await tap(page, 'More');
+      await page.locator('[role=dialog]').last().getByRole('button', { name: 'Dumbbell curl' }).click();
+      await page.waitForTimeout(400);
+      await shots(page, 'light-slow', scheme, 1);
+      await tap(page, /^Swap$/);
+      await shots(page, 'light-swap', scheme, 1);
+      await page.context().close();
+      };
+
+      const plates = async () => {
+      // 75 kg on the squat: the weekly review says it before the plates run out; a goal above them says so too.
+      const page = await fresh('2027-02-21', '12:30', async (d) => {
+        await window.rackDemo.setup('2027-01-12');
+        await window.rackDemo.weigh(d, 85);
+        await window.rackDemo.food(d, { dinner: false });
+        await window.rackDemo.almost('lower-a', { squat: [75, 6, 2] }, true);
+      });
+      await planOk(page);
+      await tap(page, /^(Open the weekly review|Look at the week)$/);
+      await page.waitForTimeout(700);
+      await shots(page, 'plates-review', scheme, 3);
+      await page.goto(url);
+      await tap(page, /^Settings$/);
+      await tap(page, /^Goals/);
+      await tap(page, 'Add a goal');
+      await tap(page, /^Reach a lift/);
+      await page.getByRole('radio', { name: 'Squat' }).click();
+      await page.getByLabel('Weight').first().fill('90');
+      await shots(page, 'plates-goal', scheme, 1);
+      await page.context().close();
+      };
+      await Promise.all([gym(), curls(), plates()]);
+    }),
+  );
+
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 

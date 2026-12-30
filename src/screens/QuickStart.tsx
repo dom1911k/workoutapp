@@ -95,6 +95,9 @@ export function QuickStart({ nav }: { nav: Nav }) {
       for (const i of list) await db.injuries.put(i as never);
       if (me.weight) await db.weighIns.put({ id: newId(), day: today, at: Date.now(), kg: me.weight } as never);
       await setMeta('setupDone', true);
+      // Both are for a gym from before 0.16: here I've just gone through it.
+      await setMeta('gymChecked', true);
+      await setMeta('defaultsSeen', true);
     });
     await ensureGoals(today);
     nav.tab('train');

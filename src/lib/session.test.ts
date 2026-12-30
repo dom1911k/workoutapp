@@ -1,11 +1,11 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { presetGym } from '../engine/gym';
 import { template } from '../engine/programme';
 import { db } from './db';
-import { answerReserve, current, finishSession, logSet, order, planSession, restAfter, setsOf, startSession, undoLast, type SessionRow } from './session';
+import { answerReserve, current, finishSession, logSet, nextPrescription, order, outgrown, planSession, restAfter, setsOf, startSession, startTestAt, undoLast, type SessionRow } from './session';
 import { ensurePhases } from './phases';
-import { defaultSettings, historyFor, saveGym, saveSettings } from './training';
+import { answerOutgrown, changedNow, chooseForGood, defaultSettings, defaultsSeen, gymIsRight, gymToCheck, historyFor, saveGym, saveOldRecord, saveSettings, setNoRecord, setSlow } from './training';
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()));
@@ -105,5 +105,109 @@ describe('a whole first session (Upper A, Re-entry week 1)', () => {
     await logSet(s, current(s, [])!, { weight: 12.5, reps: 8 });
     expect(await db.sets.count()).toBe(1);
     vi.useRealTimers();
+  });
+});
+
+const plan = async (t: string) => planSession(template(t)!, 'full');
+
+describe('finding the first weight (§5.3, 30 December 2026)', () => {
+  beforeEach(() => void vi.setSystemTime(new Date('2027-01-04T18:00:00')));
+  afterEach(() => void vi.useRealTimers());
+
+  it('60 seconds after an easy test set, the long rest once the weight is found', async () => {
+    let s = await plan('upper-a');
+    await startSession(s);
+    const x = current(s, [])!;
+    const r = await logSet(s, x, { weight: 12.5, reps: 8 });
+    // Not answered yet: the lift isn't over, and the rest is the short one.
+    expect(current(r.session, [r.row])!.item.exerciseId).toBe('bench');
+    expect(restAfter(r.session, [r.row], x)).toBe(60);
+    const easy = await answerReserve(r.session, r.row, 5);
+    expect(easy.session.items[0].sets[1].weight).toBe(17.5);
+    expect(easy.session.items[0].sets).toHaveLength(2);
+    // The answer changed to 3: found, so the rest before the first real set is the long one.
+    s = (await answerReserve(easy.session, { ...r.row, reserve: 5 }, 3)).session;
+    const sets = await setsOf(s.id);
+    expect(s.items[0].sets.slice(1).every((p) => p.kind === 'work')).toBe(true);
+    expect(restAfter(s, sets, x)).toBe(150);
+  });
+
+  it('asks once: an old record or "I don’t know" ends the question', async () => {
+    expect((await plan('upper-a')).items[0].askFirst).toBe(true);
+    await setNoRecord('bench');
+    expect((await plan('upper-a')).items[0].askFirst).toBeUndefined();
+    await saveOldRecord('squat', 100, 5);
+    const squat = (await plan('lower-a')).items[0];
+    expect(squat.askFirst).toBeUndefined();
+    // Well below the old best, but far from the empty bar.
+    expect(squat.sets.find((x) => x.kind === 'calibration')!.weight).toBeGreaterThan(30);
+    expect((await db.pastRecords.toArray())[0]).toMatchObject({ when: 'Before Rack', exact: false });
+  });
+
+  it('"What would you manage for 8, easily?" starts the test sets there', async () => {
+    let s = await plan('upper-a');
+    await startSession(s);
+    s = await startTestAt(s, s.items[0], 41);
+    expect(s.items[0].sets.at(-1)).toMatchObject({ kind: 'calibration', weight: 40, reps: 8 });
+    expect(s.items[0].sets.slice(0, -1).every((x) => x.kind === 'warmup' && x.weight! < 40)).toBe(true);
+    expect(s.items[0].askFirst).toBeUndefined();
+  });
+});
+
+describe('light dumbbells (§5.2, §5.4, 30 December 2026)', () => {
+  beforeEach(() => void vi.setSystemTime(new Date('2027-01-04T18:00:00')));
+  afterEach(() => void vi.useRealTimers());
+
+  /** One workout where every curl set is `reps` with 12 kg and this many left. */
+  async function curls(reps: number, left: number) {
+    let s = await plan('upper-b');
+    await startSession(s);
+    const notes: string[] = [];
+    for (let k = 0; k < 80; k++) {
+      const x = current(s, await setsOf(s.id));
+      if (!x) break;
+      const curl = x.item.exerciseId === 'db-curl';
+      const r = await logSet(s, x, { weight: curl ? 12 : x.set.weight, band: x.set.band, reps: curl ? reps : x.set.reps });
+      const a = await answerReserve(r.session, r.row, curl ? left : 3);
+      s = a.session;
+      if (curl && a.note) notes.push(a.note);
+    }
+    return { s: await finishSession(s), notes };
+  }
+
+  it('after the last set there is no next set: it says what happens next time', async () => {
+    const { notes } = await curls(12, 5);
+    expect(notes.length).toBeGreaterThan(0);
+    expect(notes.at(-1)).not.toMatch(/next set/i);
+    expect(notes.at(-1)).toMatch(/next time/i);
+  });
+
+  it('25 reps with 12 kg and 2 left: asked once, and slower starts again at 12', async () => {
+    const { s } = await curls(25, 2);
+    const item = s.items.find((i) => i.exerciseId === 'db-curl')!;
+    expect(await outgrown(s, item)).toMatchObject({ words: '12 kg', slow: true });
+    await answerOutgrown('db-curl');
+    expect(await outgrown(s, item)).toBeUndefined();
+    await setSlow('db-curl', true);
+    vi.setSystemTime(new Date('2027-01-08T18:00:00'));
+    const next = (await nextPrescription('db-curl', 'accessory'))!;
+    expect(next.sets.map((x) => [x.weight, x.reps])).toEqual([[12, 12], [12, 12], ...(next.sets.length > 2 ? [[12, 12]] : [])]);
+    expect((await plan('upper-b')).items.find((i) => i.exerciseId === 'db-curl')!.slow).toBe(true);
+  });
+
+  it('a gym saved with the old preset: asked to check it, never changed; then what that changes, once', async () => {
+    const old = { ...presetGym(), dumbbells: { kind: 'adjustable' as const, min: 2, max: 24, step: 2 } };
+    await saveGym(old, true);
+    expect((await gymToCheck())?.dumbbells).toEqual(old.dumbbells);
+    expect(await changedNow()).toEqual([]);
+    await saveGym(presetGym(), true);
+    await gymIsRight();
+    expect(await gymToCheck()).toBeUndefined();
+    expect((await changedNow()).map((c) => c.session)).toEqual(['Upper A', 'Upper B', 'Lower B']);
+    await chooseForGood({ 'upper-a/hpull': 'db-row' });
+    expect((await changedNow()).map((c) => c.session)).toEqual(['Upper B', 'Lower B']);
+    expect((await plan('upper-a')).items[1].exerciseId).toBe('db-row');
+    await defaultsSeen();
+    expect(await changedNow()).toEqual([]);
   });
 });

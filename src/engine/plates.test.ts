@@ -5,6 +5,8 @@ import {
   changeTo,
   describeChange,
   dumbbellLoads,
+  plateLimit,
+  plateNews,
   pickWorkedOut,
   roundDown,
   sleeveAfter,
@@ -121,5 +123,19 @@ describe('rule 12: fewer plate changes for worked-out weights', () => {
   it('outside the loadable range it stays inside it', () => {
     expect(pickWorkedOut(gym, 'barbell', 6)).toBe(12.5);
     expect(pickWorkedOut(gym, 'barbell', 120)).toBe(80);
+  });
+});
+
+describe('when all my plates are on the bar (§5.4, 30 December 2026)', () => {
+  it('says so 2 steps before, worked out from my gym', () => {
+    expect(plateNews(gym, 'Squat', 72.5)).toBeUndefined();
+    expect(plateNews(gym, 'Squat', 75)).toBe('Squat: 80 kg is all your plates allow. A second pair of 15s makes it 110 kg.');
+    expect(plateNews({ ...gym, barbell: false }, 'Squat', 75)).toBeUndefined();
+  });
+  it('a goal above that says what’s possible', () => {
+    expect(plateLimit(gym, 80, 5)).toBeUndefined();
+    expect(plateLimit(gym, 82.5, 5)).toBe('Your plates go up to 80 kg.');
+    expect(plateLimit(gym, 95)).toBe('Your plates go up to 80 kg. 80 kg × 6 would show this max.');
+    expect(plateLimit(gym, 130)).toBe('Your plates go up to 80 kg. That can show a max of 112 kg at most.');
   });
 });

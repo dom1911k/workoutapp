@@ -73,6 +73,7 @@ I want several goals at once, and different ones per phase. **Every phase comes 
 - **Types:** reach a lift (weight × reps, or estimated 1-rep max), bodyweight trend in a range, sessions per week, protein average, no long gaps between meals, waist measurement, and a custom number.
 - **No long gaps between meals** (changed 24 December 2026, it was "meals at regular times"): a complete day is good if no two meals or snacks in a row were more than 6 hours apart, from the first to the last food of the day. Pauses, days that aren't complete, and days with two main meals logged within 20 minutes of each other (I was catching up) are unknown, not bad. Target: 80 % of days.
 - **Role:** each active goal is **Push** (I'm working to improve it) or **Hold** (it just mustn't get worse). Maximum **one main Push goal and two others** at a time. Everything else is **Parked**, visible but quiet.
+- **A lift goal above what I can load** says so while I set it: "Your plates go up to 80 kg." (added 30 December 2026). Without reps the goal is an estimated max, so it also says which set would show it: "80 kg × 6 would show this max."
 - **Conflict check** when I activate a goal, in plain words, and I can overrule it. Examples: an all-time bench record as a Push goal during a Cut → suggest Hold now, Push in Peak. Faster weight loss than 0.75% a week → explain it costs muscle and strength. Build and Cut goals together → ask which comes first.
 - **Progress** shows where I started, where I am, and a range for when I might get there ("between late March and early May"), never a single promised date. No estimate until there are 4 weeks of data.
 - **When a goal is reached:** one calm card with three choices: hold it, set the next one, or park it.
@@ -87,14 +88,14 @@ First screen: *Start fresh* or *Restore from a backup*, and what happens to my d
 
 **Quick start (the only things asked up front, one per screen, back always works):**
 1. **Me:** height, birth year (empty, with "YYYY", so it doesn't look filled in), sex (the calorie formula needs it), current weight, how active I am outside training.
-2. **My gym:** cage with safety bars yes/no, pull-up bar yes/no, bench none/flat/adjustable, barbell weight, number of **pairs** of each plate, dumbbells (fixed pairs, or adjustable with min, max and step), bands with name and light/medium/heavy. Preset my gym: a 12.5 kg bar and one pair each of 15, 10, 5, 2.5 and 1.25 kg plates, so I only correct what's different, and let me finish the details later.
+2. **My gym:** cage with safety bars yes/no, pull-up bar yes/no, bench none/flat/adjustable, barbell weight, number of **pairs** of each plate, dumbbells (fixed pairs, or adjustable with min, max and step), bands with name and light/medium/heavy. Preset my gym: a 12.5 kg bar, one pair each of 15, 10, 5, 2.5 and 1.25 kg plates, and dumbbells from 2 to 12 kg (corrected 30 December 2026; a gym that's already saved is never changed by itself, Rack asks me once to check it), so I only correct what's different, and let me finish the details later.
 3. **Training:** when I last trained regularly (under 4 weeks, 4–8 weeks, 2–6 months, longer), how many workouts a week (3 × full body or 4 × upper / lower), usual session length. No days and no time of day (changed 24 December 2026, see 5.1).
 4. **Does anything hurt right now, or is there an old injury to respect?** Body area and what triggers it. "No" is one tap.
 
 **Asked later, when it's needed:**
 - **Exercise preferences:** show the exercises of my first week only, with *Like it*, *Fine*, *Don't want to*, *Can't right now*. Everything is "Fine" until I say otherwise. New exercises get the same question the first time they come up. Only "Like it" and "Fine" are ever suggested.
 - **My usual breakfast:** the first time I open Eat, or the first morning.
-- **My best times:** a card after the first workout: "Want to add your old records?"
+- **What I could lift before:** on "Get ready", for main lifts I haven't done yet (5.3, changed 30 December 2026). Only if I skip that, a card after the first workout asks for my old records.
 - **Permissions:** each at the moment it's needed, with one sentence why. Notifications are asked when I start my first rest timer, or when the first note after a long gap would be due (6.1).
 
 A **second equipment profile** ("Travel: bands only") can be added any time.
@@ -126,22 +127,37 @@ A programme is made of **slots by movement**, not fixed exercises. The app fills
 
 The bench pattern comes up twice a week because getting my bench back matters to me. Accessories are paired as supersets to save time. **Think like someone in a small home gym:** never pair two exercises that need the cage or the barbell set up differently, and order exercises so I change plates and set-up as little as possible.
 
+**With light dumbbells** (added 30 December 2026; mine stop at 12 kg each). When the heaviest dumbbell is under 16 kg, some exercises can't be hard enough, so the defaults change:
+
+| Slot | Default with heavier dumbbells | With light ones |
+|---|---|---|
+| Upper A, horizontal pull | One-arm dumbbell row | Barbell row (a block of its own, so no clash with the bench) |
+| Upper B, row | One-arm dumbbell row | Band row (easy on the lower back, no second barbell next to the bench) |
+| Lower B, core or carry | Farmer's carry | A core exercise |
+
+- The 3-day programme does the same in its rows and its carry.
+- Seated press, split squats, curls, triceps and rear shoulder stay with dumbbells and bands, with more reps (5.4).
+- **My own swaps always win.** If a default changes, I'm told once, with "Keep the old one".
+- When I swap, what my dumbbells are too light for comes last, with "light with 12 kg".
+
 **Fresh accessories at the start of a phase** (added 30 December 2026): in the first 2 weeks of a Cut, Maintain, Build or Peak, Train shows one card: "Same accessories, or some new ones?" Nothing on Today. It opens a list of the accessories, each with one alternative for the same slot: one my gear allows, that I like or find fine, that isn't in the programme already, and that doesn't load an area with a current injury or with pain logged in the last 2 weeks. Everything stays unless I switch it.
 - Main lifts and their lighter versions are never in the list. Neither is an accessory that changed in the last 6 weeks (swapped for one workout only doesn't count).
 - It's asked once per phase. Not in Re-entry, on a pause, or in a maintenance break inside a Cut.
 - The old exercise keeps its history. If it comes back while I kept training, it starts at its old weight (5.4).
 
-**Exercise library:** ship 50–60 exercises that need only a barbell, dumbbells, bands, a bench, a pull-up bar or bodyweight. Each has: movement pattern, equipment, main and secondary muscles, default rep range, load type, smallest step, 2–3 short technique cues, swap group, and which joints it loads most. I can add my own. No images or videos needed; a "search for a video" link is enough.
+**Exercise library:** ship about 60 exercises that need only a barbell, dumbbells, bands, a bench, a pull-up bar or bodyweight. Each has: movement pattern, equipment, main and secondary muscles, default rep range, load type, smallest step, 2–3 short technique cues, swap group, and which joints it loads most. I can add my own. No images or videos needed; a "search for a video" link is enough.
 
 **My set-up note per exercise** ("pins at hole 7, bench on 3, narrow grip"), always visible when that exercise comes up.
 
 ### 5.3 Finding my starting weights
 
 - My old records are **never** used as today's weights. They only give a cautious first guess.
+- **"What could you lift before? A rough number is enough."** (added 30 December 2026): asked on "Get ready" for each main lift of that workout that has no record and was never done, as weight × reps. It's saved as an earlier record *from memory*. "I don't know" is a full answer, asked once per lift. If I skip it, the first set asks one thing instead: "What would you manage for 8, easily?" The test sets start there.
 - First guess for a set of 8, as a share of my old best estimated 1-rep max: 65% if I last trained under 4 weeks ago, 60% at 4–8 weeks, 50% beyond that. Without a record: start with the empty bar or lightest dumbbell.
-- In week 1 each main lift gets a **calibration**: build up in small steps, stop at about 8 reps with 3–4 left in reserve. The app works out my current level from that.
+- In week 1 each main lift gets a **calibration**: build up in small steps, stop at about 8 reps with 3–4 left in reserve. The app works out my current level from that. After a test set with 5 or more left, 60 seconds of rest are enough; the long rest comes before the first real set (changed 30 December 2026). The first time, that screen says once: "Too light? Tap the weight and type your own."
+  - **If it was still 5 or more after the last test set, the weight isn't found** (changed 30 December 2026): I train with the heaviest weight I did, Rack says "Not found yet, we go on next time", and the next session goes on from there. As soon as a session has found it, the one that didn't is left out of my current level. With every plate on the bar it says that's all I can load, and that this is no estimated max.
 - Estimated 1-rep max = weight × (1 + (reps + reps in reserve) / 30). Only use sets where reps + reserve is 12 or less. My "current level" for a lift is the average of the best set from the last 3 times I did it.
-  - Settled 21 December 2026: when a "5+" answer would take a set past 12, it counts as exactly 12 instead of being dropped (still the careful side). A set without an answer takes the smallest answer of a later set with at least the same weight and reps. Records (§9) use the same rule, so a best and the chart never disagree.
+  - Settled 21 December 2026, and for the first weights since 30 December 2026: when a "5+" answer would take a set past 12, it counts as exactly 12 instead of being dropped (still the careful side). A set without an answer takes the smallest answer of a later set with at least the same weight and reps. Records (§9) use the same rule, so a best and the chart never disagree.
 
 ### 5.4 Progression
 
@@ -151,25 +167,59 @@ Progress depends on how many more reps I could have done ("in reserve"). In the 
 |---|---|---|---|
 | Re-entry week 1 | 2 × 8–10 | 2 × 10–15 | 4 |
 | Re-entry week 2 | 3 × 8–10 | 2 × 10–15 | 3 |
-| Re-entry week 3 | 3 × 6–8 | 3 × 8–15 | 2–3 |
-| Cut / Maintain | 1 top set of 4–6, then 2 sets of 6–8 at −10% | 2–3 × 8–15 | 1–3 |
-| Build | 1 top set of 5–8, then 3 sets at −10% | 3 × 8–15 | 1–2 |
-| Peak | 1 top set of 2–5, then 2–3 sets at −10% | 2 × 8–12 | 1–2 |
+| Re-entry week 3 | 3 × 6–8 | 3 × 10–15 | 2–3 |
+| Cut / Maintain | 1 top set of 4–6, then 2 sets of 6–8 at −10% | 2–3 × 10–20 | 1–3, light weights 1–2 |
+| Build | 1 top set of 5–8, then 3 sets at −10% | 3 × 10–20 | 1–2 |
+| Peak | 1 top set of 2–5, then 2–3 sets at −10% | 2 × 10–15 | 1–2 |
 
-Rules, checked per exercise after every session:
+*Changed 30 December 2026: heavy on the barbell, many reps with dumbbells and bands. Mine stop at 12 kg each.* Barbell lifts that aren't the main lift of the day (Romanian deadlift, lighter bench, front squat, barbell row) are 3 × 8–12 in Cut, Maintain and Build. Slower progress is fine; where a rule could go either way, the slower one wins. No extra sets.
+
+Rules, checked per exercise after every session. Rules 1 to 5 are for the barbell; dumbbells, bands and bodyweight have their own below:
 
 1. **All sets reach the top of the range, and the last one with the target reserve or more** → next time, add the smallest step my plates or dumbbells allow. Lower-body barbell lifts may take two steps.
 2. **Inside the range** → same weight, try for one more rep somewhere.
 3. **Below the range once** → repeat the same weight. **Twice in a row** → take 10% off and build back up.
 4. **Last set logged as 5+ in reserve** → the jump may be bigger, up to 10%. On barbell lifts this counts **inside the range too** (changed 30 December 2026): the next weight goes up right away, by up to 10% and at least one step, and the reps start at the bottom of the range again. "5 or more left at 45 kg, so 47.5 kg today." Inside the range it doesn't apply during Re-entry (there it stays as rule 6 says, from the top of the range) or on the way back after a break: a gradual return matters more than speed. It never applies within 14 days after pain in that movement (then rule 1's normal step is the most), after a session below the range, or after a gap (the table below wins).
-5. If the next plate step is too big (light dumbbells), widen the rep range first.
+5. If the next step is too big on a heavy main lift with dumbbells, widen the rep range first.
 6. **During Re-entry:** no set with fewer than 2 in reserve. Rule 4 still applies, because the first guess may be too low.
 7. **During a Cut:** don't lower the weights because I'm cutting. If performance drops, cut accessory sets first, not the main lift.
-8. Band exercises progress by reps, then by the next band. Assisted pull-ups progress by lighter assistance.
+8. Bands and bodyweight follow the table for light weights below. Assisted pull-ups progress by lighter assistance.
 9. **Main lifts with one heavy set and lighter sets:** only the heavy set decides about progress. The lighter sets follow at −10%. If they fall below their range twice, make them 5% lighter.
 10. **The same exercise in two roles is tracked separately.** Heavy bench on Upper A and lighter bench on Upper B each have their own weight and progress.
 11. **When the rep range changes** (new week of Re-entry, new phase), calculate the new weight from my current level for the middle of the new range at the target reserve, round down to a loadable weight, and go at most 5% above the heaviest set of the last 2 weeks.
 12. **Fewer plate changes** (added 16 December 2026): whenever a weight is worked out rather than earned (warm-ups, lighter sets, taking 10% or 5% off, a new rep range, a lighter week), pick from the loadable weights within 2.5 kg of it the one that needs the fewest plates moved from the set before, counting plates taken off and put on one side. On a tie, the closer weight, then the lighter one. Never for the heavy set's progress in rule 1, and never above the cap in rule 11.
+
+**Dumbbells, bands and bodyweight** (new 30 December 2026), whatever their role that day, except a heavy main lift with dumbbells:
+
+*Finding the weight.* Rack asks after every set and goes up one dumbbell at a time. It goes on next session, one higher, until a session ends with fewer than 5 left. With the heaviest dumbbell already in hand it adds 5 reps instead.
+
+*After that, the last answer decides:*
+
+| Left at the end | Next time |
+|---|---|
+| 5 or more | 3 more reps in every set (5 more with the heaviest dumbbell) |
+| 3–4 | 1 more rep in every set |
+| 2 | 1 more rep in one set |
+| 1 | the same again |
+| 0 | 1 rep fewer in every set |
+
+- **The next dumbbell** comes when I'd still manage about 10 reps with it and have 2–3 left: after about 20 reps for 10 → 12 kg, about 22 for 8 → 10, and at 25 reps below that. From 4 to 6 kg and from 2 to 4 kg the step is half the weight or more, so it takes 25 reps **with 5 or more left**: 10 reps with the next one wouldn't be possible before.
+- **Too heavy** (fewer reps than the range): next time straight back to the lighter dumbbell, for the reps that take the same effort: "12 kg was a bit too much, so 10 kg for 15 reps." The heavier one is tried again after 4 sessions at the earliest.
+- **A new rep range never changes the dumbbell**, and not the reps either: they go on from last time. In a Peak that can be more than 15.
+- **Bands and bodyweight** use the same table. The next band comes at the top of the range with 2 or more left. Timed exercises go in steps of 5 seconds, up to 90.
+- After pain, after a break, in a lighter week, and when an exercise comes back after a swap, the usual rules stay.
+- Rack never announces a next set when there is none. It says what happens next time.
+
+*When the weight isn't enough any more:* 25 reps in every set, 2 or more left, and nothing heavier to take. The end screen asks once per exercise: "12 kg is getting light for this one", and offers what fits, in this order:
+1. a barbell exercise for the same slot, if it doesn't clash with the one it's paired with
+2. the one-arm or one-leg version
+3. slower: 3 seconds down, 1 second pause. The reps start again at 12, and the set screen says "3 seconds down". Swap has the way back to normal speed.
+
+"Keep it as it is" is a full answer.
+
+**When all my plates are on the bar** (new 30 December 2026; 80 kg with one pair of each):
+- The reps go on from where I was, one at a time, up to 12. They never drop because the plates ran out, not in a new phase either. From 12 on, the end screen offers the harder version for that slot, such as the paused squat.
+- About 2 steps before it happens, the weekly review says so, once per lift: "Squat: 80 kg is all your plates allow. A second pair of 15s makes it 110 kg." Worked out from my gym.
 
 **Lighter week:** offer one (half the sets, about 10% less weight) after 6 weeks of steady training, or earlier if two main lifts drop twice and I've been feeling run down. Offered, never forced.
 
@@ -217,13 +267,13 @@ The message is always neutral: "Last session was 16 days ago. Starting a bit lig
 - Under each set, small: what I did last time. At the top: one line on why today's weight is what it is.
 - **Plate helper** shows the change, not just the total: "Add 2.5 kg on each side".
 - **Supersets** switch between the two exercises by themselves and rest after the pair.
-- **Rest timer** starts by itself: 2–3 min for main lifts, 60–90 s for accessories. While it runs I see the next set. It must work with the **screen off** and the app in the background: vibration and sound at the end, with +30 s and skip in the notification. The sound must not stop my music, only lower it for a moment.
+- **Rest timer** starts by itself: 2–3 min for main lifts, 60–90 s for accessories, 60 s after an easy test set (5.3). While it runs I see the next set. It must work with the **screen off** and the app in the background: vibration and sound at the end, with +30 s and skip in the notification. The sound must not stop my music, only lower it for a moment.
 - Warm-up sets can be ticked off one by one or all at once.
 - Add a set, skip, swap, reorder and leave a note. Undo always works.
 - A progress line shows how far I am and roughly how many minutes are left, learned from my real pace.
 - **"Finish here" is always possible.** What I did is saved and counts. No "Are you sure you want to give up?"
 - Every set is saved the moment it's tapped. If Android kills the app mid-session, I reopen exactly where I was. If a session was left open for 3 hours, ask next time: *Finish it* or *Discard*.
-- End screen: what went up, any records, what's next. Calm, one screen, no confetti.
+- End screen: what went up, any records, what's next, and what's harder when a weight has run out (5.4). Calm, one screen, no confetti. A record from an easy set says "at least": its real max is higher.
 - I can log or correct past sessions.
 
 ### 5.8 Other activities (settled 22 December 2026)
@@ -423,6 +473,7 @@ The suggestion comes from the **first rule that applies**:
 | 10 | Regular, on trend, lifts rising | Nothing to change, say so clearly |
 
 - **Only one change per week.** During a pause there is no review. Keep a log of every suggestion, my answer and the numbers behind it.
+- **My plates** (added 30 December 2026): when a lift is about 2 steps from everything I can load, the review says so once (5.4). It's a note, not the week's suggestion.
 - End with one optional sentence from me: "What helped this week?" Save it to section 9.
 - A skipped review has no consequences. Offer it again the next day, then wait a week.
 
@@ -613,7 +664,7 @@ One button at the very bottom of Settings → Backup, for the day the testing is
 | Phases: starts again with Re-entry and the suggested plan, from today | AI key, model, limit, and this month's AI cost |
 
 - **Measurements and progress photos** stay unless I tick them, because photos usually aren't in the backup. Ticked photos are only cleared 30 days later, like after a restore.
-- The queue starts at the first session, and "since my return" counts from that day. Questions I've already answered come again only where that makes sense: the suggested plan, my old records after the first workout, why the weight can jump after a break.
+- The queue starts at the first session, and "since my return" counts from that day. Questions I've already answered come again only where that makes sense: the suggested plan, what I could lift before, why the weight can jump after a break, and what to do when a weight runs out.
 - **Only on the phone**, because a browser can't check that a backup was really saved. The laptop gets it through sync. Nothing old comes back from it, even if it was offline: from a device that didn't know, only what I logged on or after that day counts. `npm run synccheck` plays that through.
 - Not while a workout is open. Restoring the backup brings everything back exactly as it was.
 

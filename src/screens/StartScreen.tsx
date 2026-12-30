@@ -3,19 +3,20 @@ import { Bandage } from 'lucide-react';
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { BigButton, GreenHeader, GreenPage, GreenPill } from '../components/Green';
-import { Seg } from '../components/inputs';
+import { NumberField, Seg } from '../components/inputs';
 import { HurtsSheet } from '../components/HurtsSheet';
-import { OfferCards } from '../components/TrainCards';
+import { toast } from '../components/Toast';
+import { GymCards, OfferCards } from '../components/TrainCards';
 import { Box, Button, Skeleton } from '../components/ui';
 import { template } from '../engine/programme';
 import { lowDay, READY, type Level, type Readiness } from '../engine/queue';
-import { SIZE_MINUTES } from '../engine/tuning';
+import { OLD_RECORD_REPS, SIZE_MINUTES } from '../engine/tuning';
 import type { Size } from '../engine/types';
-import { getMeta } from '../lib/db';
+import { getMeta, setMeta } from '../lib/db';
 import { fmtKg } from '../lib/num';
 import { trainOverview } from '../lib/overview';
-import { planSession, startSession, type PlanItem, type SessionRow } from '../lib/session';
-import { injuries } from '../lib/training';
+import { exerciseOf, planSession, startSession, type PlanItem, type SessionRow } from '../lib/session';
+import { fillContext, injuries, noRecord, saveOldRecord, setNoRecord } from '../lib/training';
 
 const SIZES = (['full', 'short', 'minimum'] as Size[]).map((v) => ({
   value: v,
@@ -35,9 +36,50 @@ function firstWork(i: PlanItem) {
   const n = i.sets.filter((s) => s.kind !== 'warmup').length;
   if (!w) return '';
   if (i.mode === 'calibrate') return 'finding the weight';
-  if (i.mode === 'find') return `find a weight for ${i.reps[0]}–${i.reps[1]}`;
+  if (i.mode === 'find') return `find a ${i.load === 'band' || i.load === 'assisted' ? 'band' : 'weight'} for ${i.reps[0]}–${i.reps[1]}`;
   const load = w.weight !== undefined && (i.load === 'barbell' || i.load === 'dumbbell') ? `, ${fmtKg(w.weight)} kg` : '';
   return `${n} × ${w.reps}${i.seconds ? ' s' : ''}${load}`;
+}
+
+type Lifted = Record<string, { weight?: number; reps?: number }>;
+
+/** §5.3 lifts that have never been done and have no old record: a rough number saves most of the search. */
+function BeforeCard({ lifts, value, onChange }: { lifts: PlanItem[]; value: Lifted; onChange: (v: Lifted) => void }) {
+  return (
+    <section className="surface space-y-3.5 px-[18px] py-4">
+      <div>
+        <h2 className="text-[19px] leading-tight tracking-[-0.02em]">What could you lift before?</h2>
+        <p className="mt-1 text-[15px] leading-snug text-soft">A rough number is enough. We start below it.</p>
+      </div>
+      {lifts.map((i) => (
+        <div key={i.exerciseId} className="space-y-1.5">
+          <div className="-mr-2.5 flex items-center gap-2">
+            <p className="min-w-0 flex-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">{i.name}</p>
+            <GreenPill
+              onClick={async () => {
+                const before = await noRecord();
+                await setNoRecord(i.exerciseId);
+                toast('Then we find it from the bottom up.', { undo: () => setMeta('noRecord', before) });
+              }}
+            >
+              I don’t know
+            </GreenPill>
+          </div>
+          <div className="flex gap-2">
+            <NumberField stack className="flex-1" label="Weight" unit="kg" value={value[i.exerciseId]?.weight} onChange={(weight) => onChange({ ...value, [i.exerciseId]: { ...value[i.exerciseId], weight } })} />
+            <NumberField
+              stack
+              className="w-28"
+              label="Reps"
+              decimal={false}
+              value={value[i.exerciseId]?.reps ?? OLD_RECORD_REPS}
+              onChange={(reps) => onChange({ ...value, [i.exerciseId]: { ...value[i.exerciseId], reps } })}
+            />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
 }
 
 /**
@@ -55,6 +97,9 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
   const [change, setChange] = useState(false);
+  const [lifted, setLifted] = useState<Lifted>({});
+  // Anything that changes the plan: an answer below, another gym, an exercise kept.
+  const changed = useLiveQuery(async () => JSON.stringify([await noRecord(), (await fillContext()).chosen, (await fillContext()).gym]), []);
   const shortNext = useLiveQuery(() => getMeta<boolean>('shortNext', false), []);
   // §6.7 after being ill, the first session back is a Short one.
   const chosen = size ?? (shortNext && o?.settings.size === 'full' ? 'short' : o?.settings.size) ?? 'full';
@@ -66,7 +111,7 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
     return () => {
       live = false;
     };
-  }, [t?.id, fewer, hurts, o?.phase, o?.lighterWeek]);
+  }, [t?.id, fewer, hurts, changed, o?.phase, o?.lighterWeek]);
 
   if (!o || !t) return <GreenPage footer={null}><Skeleton /></GreenPage>;
   if (o.active) {
@@ -77,12 +122,15 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
   const items = plan?.items.filter((i) => i.sizes.includes(chosen)) ?? [];
   const blocks = [...new Set(items.map((i) => i.block))];
   const low = lowDay(r);
+  const unknown = items.filter((i) => i.askFirst && (i.role === 'heavy' || exerciseOf(i)?.main));
 
   const start = async () => {
     if (!plan || busy) return;
     setBusy(true);
+    const known = unknown.map((i) => ({ id: i.exerciseId, weight: lifted[i.exerciseId]?.weight, reps: lifted[i.exerciseId]?.reps ?? OLD_RECORD_REPS })).filter((x) => x.weight && x.reps);
+    for (const x of known) await saveOldRecord(x.id, x.weight!, x.reps);
     const now = Date.now();
-    const id = await startSession({ ...plan, size: chosen, readiness: r, startedAt: now, touchedAt: now });
+    const id = await startSession({ ...(known.length ? await planSession(t, 'full', undefined, fewer) : plan), size: chosen, readiness: r, startedAt: now, touchedAt: now });
     nav.replace('workout', { id });
   };
 
@@ -114,9 +162,11 @@ export function StartScreen({ nav, t: tId }: { nav: Nav; t?: string }) {
       <h1 className="text-[38px] leading-[1.08] tracking-[-0.04em]">{t.name}</h1>
       <Seg options={SIZES} value={chosen} onChange={setSize} />
       <OfferCards o={o} />
+      <GymCards />
       {o.sameMuscles.length > 0 && t.id === o.next.id && (
         <Box>Yesterday already worked your {o.sameMuscles.slice(0, 3).join(', ')}. A rest day or the Short version would spare them. Your call.</Box>
       )}
+      {unknown.length > 0 && <BeforeCard lifts={unknown} value={lifted} onChange={setLifted} />}
       {!plan ? (
         <Skeleton blocks={['h-64']} />
       ) : (

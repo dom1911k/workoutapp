@@ -5,7 +5,7 @@ import type { Nav } from '../App';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { RackArt } from '../components/Drawings';
 import { toast } from '../components/Toast';
-import { ActiveCard, OfferCards } from '../components/TrainCards';
+import { ActiveCard, GymCards, OfferCards } from '../components/TrainCards';
 import { Button, Heading, Hero, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { WeekDots } from '../components/Week';
 import { fill } from '../engine/programme';
@@ -24,7 +24,7 @@ export function TrainScreen({ nav }: { nav: Nav }) {
     if (!o) return [];
     const blocks = fill(o.next, await fillContext());
     return blocks.map((b) => b.map((f) => f.exercise.name).join(' with ').toLowerCase());
-  }, [o?.next.id]);
+  }, [o?.next.id, o]);
   const fresh = useLiveQuery(() => freshNow(), []);
   if (!o) return <Screen title="Train" ><Skeleton /></Screen>;
 
@@ -43,6 +43,8 @@ export function TrainScreen({ nav }: { nav: Nav }) {
           </Button>
         </Hero>
       )}
+
+      <GymCards />
 
       {fresh && (
         <Section label="A new phase">

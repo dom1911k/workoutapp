@@ -182,6 +182,8 @@ export const setSlow = async (exerciseId: string, on: boolean) => setMeta('slowO
 
 /** §5.3 lifts I have no old record for: "I don't know" is asked once. */
 export const noRecord = () => getMeta<Record<string, boolean>>('noRecord', {});
+/** §5.3 "What could you lift before?", answered before the first workout with a lift. */
+export const saveOldRecord = (exerciseId: string, weight: number, reps: number) => db.pastRecords.put({ id: newId(), exerciseId, weight, reps, when: 'Before Rack', exact: false } as never);
 export const setNoRecord = async (exerciseId: string) => setMeta('noRecord', { ...(await noRecord()), [exerciseId]: true });
 
 /** §5.4 exercises I was asked about because the weight runs out, once each. */

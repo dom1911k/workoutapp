@@ -140,3 +140,5 @@ jobs:
           body: |
             **Install / update:** open this page on your Android phone, tap **${{ steps.apk.outputs.file }}** below, then open the download and tap **Install** (or **Update**).
             Everything you logged is kept when you update. Never uninstall to update: that deletes your data.
+
+            **From 0.16 on: check your dumbbells in My gym.** The preset used to say up to 24 kg each. Rack doesn't change a gym you've saved, so it asks once on Train. With 12 kg each, rows and carries get other exercises, and dumbbells go up to 20 or 25 reps.

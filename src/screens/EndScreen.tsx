@@ -2,16 +2,17 @@ import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { RackArt } from '../components/Drawings';
 import { BigButton, GreenPage } from '../components/Green';
+import { toast } from '../components/Toast';
 import { Button, Skeleton } from '../components/ui';
 import { bandsByLevel } from '../engine/gym';
 import { upNext } from '../engine/queue';
 import { recordsIn } from '../engine/records';
 import type { Gym, PlannedSet } from '../engine/types';
-import { db, setMeta } from '../lib/db';
+import { db, getMeta, setMeta } from '../lib/db';
 import { fmtKg } from '../lib/num';
 import { trainOverview } from '../lib/overview';
-import { historyWithout, nextPrescription, setsLine, setsOf, type PlanItem, type SessionRow } from '../lib/session';
-import { activeGym, pastRecords } from '../lib/training';
+import { historyWithout, nextPrescription, outgrown, setsLine, setsOf, type Outgrown, type PlanItem, type SessionRow } from '../lib/session';
+import { activeGym, answerOutgrown, chooseForGood, exerciseById, pastRecords, setSlow } from '../lib/training';
 
 /** The heaviest work weight of a plan or of logged sets. */
 const top = (xs: { kind: string; weight?: number }[]) => Math.max(0, ...xs.filter((x) => x.kind !== 'warmup').map((x) => x.weight ?? 0));
@@ -44,7 +45,10 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
         await pastRecords(item.exerciseId),
       );
       const up = next && (item.load === 'barbell' || item.load === 'dumbbell') && top(next.sets) > top(mine) ? top(next.sets) : undefined;
-      lines.push({ item, done: setsLine(item, mine, bandName), next, plan: next && plannedText(item, next.sets, bandName), record, up });
+      // Swapped for good since: from next time it's the other one.
+      const choice = item.slot && !item.once && !item.ended ? (await getMeta<Record<string, string>>('slotChoices', {}))[item.slot.key] : undefined;
+      const instead = choice && choice !== item.exerciseId ? (await exerciseById(choice))?.name : undefined;
+      lines.push({ item, instead, light: s.past ? undefined : await outgrown(s, item), done: setsLine(item, mine, bandName), next, plan: next && plannedText(item, next.sets, bandName), record, up });
     }
     return { s, sets, lines, o: await trainOverview() };
   }, [id]);
@@ -89,18 +93,20 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
           ))}
         </section>
       )}
+      {lines.map(({ item, light }) => light && <LightCard key={item.key} item={item} light={light} />)}
       <section className="surface px-5 pt-4 pb-1">
         <h2 className="pb-2 text-[15px] font-medium tracking-normal text-soft">{lines.length ? 'Next time' : 'Nothing was logged.'}</h2>
-        {lines.map(({ item, done, next, plan, up }) => (
+        {lines.map(({ item, instead, done, next, plan, up }) => (
           <div key={item.key} className="border-t border-line py-[13px]">
             <div className="flex items-baseline justify-between gap-2.5">
               <p className="min-w-0 text-[17px] leading-snug font-bold tracking-[-0.012em]">{item.name}</p>
               <p className="shrink-0 text-[15px] font-semibold text-soft">
                 {up !== undefined && <span aria-label="goes up to">↑ </span>}
-                {plan ?? done}
+                {instead ? null : (plan ?? done)}
               </p>
             </div>
-            {(item.pain || next) && <p className={small}>{item.pain ? 'Pain was logged here: no step up next time.' : next!.reason}</p>}
+            {instead && <p className={small}>From next time: {instead.toLowerCase()}.</p>}
+            {!instead && (item.pain || next) && <p className={small}>{item.pain ? 'Pain was logged here: no step up next time.' : next!.reason}</p>}
           </div>
         ))}
       </section>
@@ -119,5 +125,49 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
         </section>
       )}
     </GreenPage>
+  );
+}
+
+/** §5.4 the weight has run out for an exercise. Asked once; keeping it is a full answer. */
+function LightCard({ item, light }: { item: PlanItem; light: Outgrown }) {
+  const answer = async (undo: () => Promise<unknown>, text: string) => {
+    const before = await getMeta('outgrownAsked', {});
+    await answerOutgrown(item.exerciseId);
+    toast(text, {
+      undo: async () => {
+        await undo();
+        await setMeta('outgrownAsked', before);
+      },
+    });
+  };
+  return (
+    <section className="surface space-y-3 px-[18px] py-4">
+      <div>
+        <h2 className="text-[19px] leading-tight tracking-[-0.02em]">{light.words.replace(/^./, (c) => c.toUpperCase())} is getting light for this one</h2>
+        <p className="mt-1 text-[15px] leading-snug text-soft">{item.name}. Something harder next time?</p>
+      </div>
+      <div className="space-y-2">
+        {light.options.map((e) => (
+          <Button key={e.id} kind="fill" className="w-full" onClick={async () => void answer(await chooseForGood({ [item.slot!.key]: e.id }), `${e.name} from next time.`)}>
+            {e.name}
+          </Button>
+        ))}
+        {light.slow && (
+          <Button
+            kind="fill"
+            className="w-full"
+            onClick={async () => {
+              await setSlow(item.exerciseId, true);
+              await answer(() => setSlow(item.exerciseId, false), 'Slower from next time, with fewer reps.');
+            }}
+          >
+            Slower: 3 seconds down
+          </Button>
+        )}
+        <Button kind="fill" className="w-full" onClick={() => void answer(async () => undefined, 'It stays as it is.')}>
+          Keep it as it is
+        </Button>
+      </div>
+    </section>
   );
 }

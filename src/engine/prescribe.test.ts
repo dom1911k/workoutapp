@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { presetGym } from './gym';
 import { libraryExercise } from './library';
 import { changeTo, type Sleeve } from './plates';
-import { adjustAfterSet, afterCalibration, calibrationNext, oneSetFewer, prescribe, warmups, type PrescribeInput } from './prescribe';
+import { adjustAfterSet, afterCalibration, barIsLight, calibrationNext, oneSetFewer, prescribe, warmups, type PrescribeInput } from './prescribe';
 import { currentLevel } from './strength';
 import type { ExerciseHistory, LoggedSet, Role, TrainingPhase } from './types';
 
@@ -601,5 +601,36 @@ describe('Stage 3: Build, Peak and the review adjustments (§5.4, §8)', () => {
     const done = session('2027-01-24', { reps: p.reps, kind: 'heavy', lighterOff: 0.1, sets: [[work(p)[0].weight!, 6, 3]] });
     const q = prescribe(input({ exercise: ex('bench'), history: [last, done], today: '2027-01-27', lighten: 50 }));
     expect(work(q)[0].weight).toBe(work(p)[0].weight);
+  });
+});
+
+describe('when every plate is on the bar (§5.4, 30 December 2026)', () => {
+  const squat = (day: string, reps: number, left: number, base: [number, number] = [4, 6], range: [number, number] = base) =>
+    session(day, { exerciseId: 'squat', reps: range, base, kind: 'heavy', lighterOff: 0.1, sets: [[80, reps, left], [72.5, 8, left], [72.5, 8, left]] });
+  const plan = (history: ExerciseHistory[], phase: TrainingPhase = MAINTAIN, today = '2027-01-20') => prescribe(input({ exercise: ex('squat'), history, phase, today }));
+
+  it('80 kg is the most, so the reps go on: 7, 8 … up to 12, then the same again', () => {
+    expect(work(plan([squat('2027-01-16', 6, 2)]))[0]).toMatchObject({ weight: 80, reps: 7 });
+    let range: [number, number] = [4, 12];
+    for (const [did, next] of [[7, 8], [9, 10], [11, 12], [12, 12]]) {
+      const p = plan([squat('2027-01-16', did, 2, [4, 6], range)]);
+      expect(work(p)[0], `${did}`).toMatchObject({ weight: 80, reps: next });
+      range = p.reps;
+    }
+  });
+  it('they never drop because the plates ran out, not even in a new phase', () => {
+    for (const phase of [{ type: 'build' }, { type: 'peak' }] as TrainingPhase[]) {
+      const p = plan([squat('2027-01-16', 9, 2, [4, 6], [4, 12])], phase);
+      expect(work(p)[0], phase.type).toMatchObject({ weight: 80 });
+      expect(work(p)[0].reps, phase.type).toBeGreaterThanOrEqual(9);
+    }
+  });
+  it('12 reps in the heavy set: time for the harder version', () => {
+    expect(barIsLight(gym, ex('squat'), squat('2027-01-16', 12, 1, [4, 6], [4, 12]))).toBe(true);
+    expect(barIsLight(gym, ex('squat'), squat('2027-01-16', 11, 3, [4, 6], [4, 12]))).toBe(false);
+  });
+  it('"3 seconds down" starts again at 6', () => {
+    const p = prescribe(input({ exercise: ex('squat'), history: [squat('2027-01-16', 12, 2, [4, 6], [4, 12])], slow: true }));
+    expect(work(p)[0]).toMatchObject({ weight: 80, reps: 6 });
   });
 });

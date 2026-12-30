@@ -374,6 +374,13 @@ function deciding(h: ExerciseHistory): LoggedSet[] {
   return work.length ? work : h.sets.filter((s) => s.kind === 'calibration').slice(-1);
 }
 
+/** §5.4 every plate is on the bar and every set that counts had 12 reps: time for the harder version. */
+export function barIsLight(gym: Gym, e: Exercise, h: ExerciseHistory): boolean {
+  const top = e.load === 'barbell' ? loadsFor(gym, 'barbell').at(-1) : undefined;
+  const sets = deciding(h);
+  return top !== undefined && sets.length > 0 && sets.every((s) => (s.weight ?? 0) >= top && s.reps >= FULL_BAR.maxReps);
+}
+
 const belowRange = (h: ExerciseHistory) => deciding(h).some((s) => s.reps < h.reps[0]);
 const lighterBelow = (h: ExerciseHistory) => {
   const l = h.sets.filter((s) => s.kind === 'lighter');

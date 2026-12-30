@@ -1,7 +1,9 @@
 import { libraryExercise } from '../engine/library';
-import { adjustAfterSet, afterCalibration, calibrationNext, oneSetFewer, prescribe, warmups, type Mode, type Prescription } from '../engine/prescribe';
-import { fill, sized, template, type FilledBlock } from '../engine/programme';
+import { adjustAfterSet, afterCalibration, barIsLight, calibrationNext, oneSetFewer, prescribe, warmups, type Mode, type Prescription } from '../engine/prescribe';
+import { fullBar, loadsFor, roundDown } from '../engine/plates';
+import { fill, harderOptions, sized, template, type FilledBlock } from '../engine/programme';
 import type { Readiness } from '../engine/queue';
+import { gettingLight, isSmall, ladder } from '../engine/small';
 import { REST_S } from '../engine/tuning';
 import type { BackTo, Exercise, ExerciseHistory, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot, TrainingPhase } from '../engine/types';
 import { dayKey } from './day';
@@ -17,6 +19,7 @@ import {
   getSettings,
   historyFor,
   noRecord,
+  outgrownAsked,
   painLately,
   painSinceLast,
   pastRecords,
@@ -98,7 +101,7 @@ export interface PlanItem {
   once?: boolean;
   /** "3 seconds down, 1 second pause" (§5.4). */
   slow?: boolean;
-  /** A main lift, or another barbell lift, that has never been done and has no old record: "What would you manage for 8, easily?" (§5.3). */
+  /** Never done and no old record, so its weight has to be found from nothing: "What would you manage for 8, easily?" (§5.3). */
   askFirst?: boolean;
   note?: string;
   /** First time this exercise comes up: ask how I feel about it (§4). */
@@ -206,7 +209,7 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
     last: p.last,
     askPref: !seen,
     slow: slow || undefined,
-    askFirst: (p.mode === 'calibrate' && e.load === 'barbell' && !history.length && !records.length && !(await noRecord())[e.id]) || undefined,
+    askFirst: (p.mode === 'calibrate' && !history.length && !records.length && !(await noRecord())[e.id]) || undefined,
     safety: needsSafety(e),
   };
 }
@@ -417,7 +420,7 @@ async function react(s: SessionRow, x: Slotted, row: SetRow, all: SetRow[]): Pro
     if ('needAnswer' in step) return { session: setItem({ ...x.item, sets: [...kept, { ...x.item.sets[x.idx], weight: row.weight, sleeve: undefined }] }) };
     if ('next' in step) {
       const next: PlannedSet = { kind: 'calibration', weight: step.next, reps: 8, ask: true, rest: REST_S.test };
-      return { session: setItem({ ...x.item, sets: [...kept, next] }), note: `Next: ${step.next} kg × 8` };
+      return { session: setItem({ ...x.item, sets: [...kept, next] }), note: `Next: ${step.next} kg × ${next.reps}` };
     }
     const a = afterCalibration(gym, e, asPrescription(x.item), mine);
     return { session: setItem({ ...x.item, sets: [...kept, ...a.sets], reason: a.reason }), note: a.reason };
@@ -440,7 +443,9 @@ export async function startTestAt(s: SessionRow, item: PlanItem, w: number): Pro
   const e = await exerciseById(item.exerciseId);
   const test = item.sets.find((x) => x.kind === 'calibration');
   if (!e || !test) return s;
-  return updateItem(s, item.key, { sets: [...warmups(await activeGym(), e, 'light', w), { ...test, weight: w }], askFirst: undefined });
+  const gym = await activeGym();
+  const start = roundDown(loadsFor(gym, e.load === 'barbell' ? 'barbell' : 'dumbbell'), w);
+  return updateItem(s, item.key, { sets: [...warmups(gym, e, 'light', start), { ...test, weight: start }], askFirst: undefined });
 }
 
 /** Undo the last set: it's deleted, and whatever it changed in the plan goes back. */
@@ -594,4 +599,27 @@ export function setsLine(i: Pick<PlanItem, 'load' | 'seconds'>, rows: Pick<SetRo
       return reps;
     })
     .join(', ');
+}
+
+/** §5.4 an exercise the weight has run out for, and what's harder. */
+export interface Outgrown {
+  /** "12 kg", "80 kg", "the purple band". */
+  words: string;
+  options: Exercise[];
+  /** "3 seconds down" is possible too. */
+  slow: boolean;
+}
+
+/** Did this workout show that the weight has run out for an exercise? Asked once per exercise, on the end screen. */
+export async function outgrown(s: SessionRow, item: PlanItem): Promise<Outgrown | undefined> {
+  const e = await exerciseById(item.exerciseId);
+  const h = (await historyFor(item.exerciseId)).find((x) => x.sessionId === s.id && x.role === item.role);
+  if (!e || !h || item.pain || (await outgrownAsked())[e.id]) return undefined;
+  const gym = await activeGym();
+  const small = isSmall(e, item.role);
+  if (!(small ? gettingLight(gym, e, h) : barIsLight(gym, e, h))) return undefined;
+  const mate = s.items.find((i) => i.block === item.block && i.key !== item.key && !i.skipped && !i.ended);
+  const options = item.slot ? harderOptions(item.slot, e, await fillContext(gym), s.items.map((i) => i.exerciseId), mate && (await exerciseById(mate.exerciseId))) : [];
+  const words = small ? ladder(gym, e).at(-1)!.words : `${fullBar(gym)?.kg} kg`;
+  return { words: words || 'bodyweight', options, slow: !item.slow };
 }

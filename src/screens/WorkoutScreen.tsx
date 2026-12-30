@@ -8,11 +8,11 @@ import { BandSwatch, PlateChangeText, Sleeve } from '../components/Plates';
 import { SyncLine } from '../components/SyncLine';
 import { toast } from '../components/Toast';
 import { Button, Fit, Name, Skeleton } from '../components/ui';
-import { AddExerciseSheet, MenuSheet, NoteSheet, PainSheet, PrefRow, SwapSheet } from '../components/WorkoutSheets';
+import { AddExerciseSheet, EasyRow, MenuSheet, NoteSheet, PainSheet, PrefRow, SwapSheet } from '../components/WorkoutSheets';
 import { bandsByLevel } from '../engine/gym';
 import { changeBetween, changeTo, loadsFor, nearest, stepDown, stepUp, type Sleeve as SleeveT } from '../engine/plates';
 import { learnedPace, minutesLeft } from '../engine/queue';
-import { SECONDS_STEP } from '../engine/tuning';
+import { SECONDS_STEP, SMALL } from '../engine/tuning';
 import type { Gym } from '../engine/types';
 import { db, getMeta, setMeta } from '../lib/db';
 import { lightTap } from '../lib/haptics';
@@ -90,6 +90,8 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const [edit, setEdit] = useState<{ key: string; weight?: number; band?: string; reps: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const past = !!session?.past;
+  // §5.3 said once: the weight can be typed.
+  const typeHint = useLiveQuery(async () => !(await getMeta('typeHintSeen', false)), []);
 
   // §5.7: the screen stays on while the workout is open.
   useEffect(() => {
@@ -175,6 +177,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       const asked = x.item.mode === 'normal' && ask ? Math.round((x.item.reserve[0] + x.item.reserve[1]) / 2) : undefined;
       const r = await logSet(session, x, { weight: x.item.load === 'barbell' || x.item.load === 'dumbbell' ? weight : undefined, band, reps, reserve: asked });
       setEdit(null);
+      if (x.set.kind === 'calibration') await setMeta('typeHintSeen', true);
       setLastRow(ask ? r.row : null);
       setAnsweredHere(false);
       if (r.note) toast(r.note, 3500);
@@ -182,7 +185,9 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       const next = current(r.session, after);
       const secs = next ? restAfter(r.session, after, x) : 0;
       setRested(!past && secs > 0);
-      if (next && secs > 0) await startRest(secs, `Next: ${next.item.name}, ${setText(next.item, next.set.weight, next.set.reps, bandName(next.set.band))}`);
+      // My answer still decides the weight: the message leaves it out.
+      const open = next && ask && r.row.reserve === undefined && next.item.key === x.item.key && x.item.mode !== 'normal';
+      if (next && secs > 0) await startRest(secs, open ? `Next: ${next.item.name}` : `Next: ${next.item.name}, ${setText(next.item, next.set.weight, next.set.reps, bandName(next.set.band))}`);
       else if (rest) await skipRest();
     } finally {
       setTimeout(() => setBusy(false), SECOND_TAP_MS);
@@ -245,6 +250,13 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
     if (!resting) setAnsweredHere(true);
     const r = await answerReserve(session, sets.find((s) => s.id === lastRow.id) ?? lastRow, n);
     if (r.note) toast(r.note, 3500);
+    // §5.3 the weight is found: the long rest, before the first real set.
+    const item = session.items.find((i) => i.key === lastRow.itemKey);
+    if (resting && rest && item && lastRow.kind === 'calibration') {
+      const all = sets.map((s) => (s.id === lastRow.id ? { ...s, reserve: n } : s));
+      const secs = restAfter(r.session, all, { item, idx: lastRow.idx, set: item.sets[lastRow.idx] });
+      if (secs > rest.total) setRest(await restTimer.extend(secs - rest.total));
+    }
   };
   // §5.7: the question belongs to the rest. After it, it only stays when my answer sets the next
   // weight and is still missing, or when there was no rest after that set.
@@ -360,7 +372,9 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const noOfKind = item.sets.slice(0, x.idx + 1).filter((s) => s.kind === x.set.kind).length;
   const count = x.set.kind === 'calibration' ? KIND.calibration : ofKind > 1 ? `${KIND[x.set.kind]} ${noOfKind} of ${ofKind}` : x.set.kind === 'work' ? 'One set' : KIND[x.set.kind];
   const last = lastSame && !warming ? `Last time ${setText(item, lastSame.weight, lastSame.reps, bandName(lastSame.band))}` : undefined;
-  const unitReps = `${item.seconds ? `seconds${item.perSide ? ' each side' : ''}` : item.perSide ? 'each side' : 'reps'}${warming ? '' : x.set.kind === 'calibration' ? ', stop with 4 left' : `, aim ${item.reps[0]}–${item.reps[1]}`}`;
+  const most = !item.seconds && x.set.reps > item.reps[1] ? SMALL.maxReps : item.reps[1];
+  const easy = item.askFirst && !past && !sets.some((r) => r.itemKey === item.key);
+  const unitReps = `${item.seconds ? `seconds${item.perSide ? ' each side' : ''}` : item.perSide ? 'each side' : 'reps'}${warming ? '' : x.set.kind === 'calibration' ? ', stop with 4 left' : `, aim ${item.reps[0]}–${most}`}`;
   const platesRow = plates && (
     <div className="flex items-center gap-4 pl-1.5">
       <Sleeve plates={plates.sleeve} added={plates.added} colors={gym.plates} />
@@ -451,6 +465,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
       }
     >
       {askNow}
+      {easy && <EasyRow item={item} session={session} />}
       {partner && (
         // The pair: which half is on now. It moves on by itself.
         <div className="flex rounded-[34px] bg-fill p-[5px]">
@@ -529,7 +544,9 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
           typeDecimal={false}
         />
       </div>
+      {item.slow && !warming && <p className="px-1 text-[17px] leading-snug font-bold tracking-[-0.012em]">3 seconds down, 1 second pause</p>}
       {platesRow}
+      {typeHint && x.set.kind === 'calibration' && !easy && <p className="px-1 text-[16px] leading-snug font-semibold">Too light? Tap the weight and type your own.</p>}
       {item.safety && !sets.some((r) => r.itemKey === item.key) && (
         <div className="flex min-h-13 items-center gap-2.5 rounded-[26px] bg-warn px-[18px] py-2.5 text-[16px] leading-snug font-bold text-on-warn">
           <CircleAlert size={22} strokeWidth={2.1} className="shrink-0" aria-hidden />

@@ -1,4 +1,4 @@
-import { FULL_BAR, PLATE_CHANGE_WITHIN_KG } from './tuning';
+import { E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, FULL_BAR, PLATE_CHANGE_WITHIN_KG } from './tuning';
 import type { Dumbbells, Gym } from './types';
 
 /**
@@ -225,16 +225,27 @@ export function describeChange(c: PlateChange, wasEmpty: boolean): string {
 }
 
 /** §5.4 the most the bar takes, and with one more pair of my heaviest plates. */
-export function fullBar(gym: Gym): { kg: number; plate: number; withPair: number } | undefined {
+export function fullBar(gym: Gym): { kg: number; plate: number; withPair: number; pairs: number } | undefined {
   const top = loadsFor(gym, 'barbell').at(-1);
-  if (top === undefined || !gym.plates.length) return undefined;
-  const plate = Math.max(...gym.plates.map((p) => p.kg));
-  return { kg: kg(top), plate, withPair: kg(top + 2 * plate) };
+  if (top === undefined || !gym.plates.some((p) => p.pairs > 0)) return undefined;
+  const plate = Math.max(...gym.plates.filter((p) => p.pairs > 0).map((p) => p.kg));
+  const pairs = gym.plates.find((p) => p.kg === plate)!.pairs;
+  return { kg: kg(top), plate, withPair: kg(top + 2 * plate), pairs };
 }
 
 /** §5.4 "80 kg is all your plates allow …", about 2 steps before it happens (30 December 2026). */
 export function plateNews(gym: Gym, name: string, w: number): string | undefined {
   const full = fullBar(gym);
   if (!full || w < stepDown(loadsFor(gym, 'barbell'), full.kg, FULL_BAR.tellSteps) - EPS) return undefined;
-  return `${name}: ${full.kg} kg is all your plates allow. A second pair of ${full.plate}s makes it ${full.withPair} kg.`;
+  return `${name}: ${full.kg} kg is all your plates allow. ${full.pairs === 1 ? 'A second' : 'One more'} pair of ${full.plate}s makes it ${full.withPair} kg.`;
+}
+
+/** §3, §5.4 a goal above what I can load: "Your plates go up to 80 kg." Without reps the goal is an estimated max, which more reps can still show. */
+export function plateLimit(gym: Gym, weight: number, reps?: number): string | undefined {
+  const full = fullBar(gym);
+  if (!full || weight <= full.kg + EPS) return undefined;
+  const limit = `Your plates go up to ${full.kg} kg.`;
+  if (reps) return limit;
+  const n = Math.ceil(E1RM_DIVISOR * (weight / full.kg - 1) - EPS);
+  return n <= E1RM_MAX_REPS_PLUS_RESERVE ? `${limit} ${full.kg} kg × ${n} would show this max.` : `${limit} That can show a max of ${Math.floor(full.kg * (1 + E1RM_MAX_REPS_PLUS_RESERVE / E1RM_DIVISOR))} kg at most.`;
 }

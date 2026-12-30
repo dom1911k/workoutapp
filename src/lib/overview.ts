@@ -7,7 +7,7 @@ import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta } from './db';
 import { activeSession, type SessionRow } from './session';
 import { steer } from './phases';
-import { asDone, doneSessions, fillContext, getSettings, reentryWeeksForGap, toHistory, type TrainingSettings } from './training';
+import { asDone, doneSessions, fillContext, getSettings, noRecord, reentryWeeksForGap, toHistory, type TrainingSettings } from './training';
 
 /** A session left open this long is asked about next time: Finish it or Discard (§5.7). */
 export const STALE_MS = STALE_SESSION_HOURS * 60 * 60 * 1000;
@@ -87,7 +87,7 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
   const planned = fill(next, ctx).flat();
   const nextMuscles = [...new Set(planned.flatMap((f) => f.exercise.muscles))];
   const prefsCard = !(await getMeta('prefsCardDone', false)) && daysBetween(settings.returnDay, today) < 14;
-  const recordsCard = done.length > 0 && !(await getMeta('recordsCardDone', false)) && (await db.pastRecords.count()) === 0;
+  const recordsCard = done.length > 0 && !(await getMeta('recordsCardDone', false)) && (await db.pastRecords.count()) === 0 && !Object.keys(await noRecord()).length;
 
   return {
     today,
