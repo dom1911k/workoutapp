@@ -150,7 +150,7 @@ export interface LoggedSet {
   weight?: number;
   band?: string;
   reps: number;
-  /** "How many more could you have done?" 5 means 5+. */
+  /** "How many more could you have done?" 5 means 5+. In a test set 5 means 5–9, and 10 means 10+. */
   reserve?: number;
 }
 

@@ -51,6 +51,10 @@ describe('estimated max (§5.3)', () => {
     expect(bestOf([{ kind: 'work', weight: 30, reps: 10, reserve: 5 }])).toBeCloseTo(42);
     expect(bestOf([{ kind: 'work', weight: 30, reps: 15 }])).toBeUndefined();
   });
+  it('"10+" in a test set counts like "5+", also with fewer than 8 reps', () => {
+    expect(bestOf([{ kind: 'calibration', weight: 30, reps: 8, reserve: 10 }])).toBeCloseTo(42);
+    expect(bestOf([{ kind: 'calibration', weight: 30, reps: 5, reserve: 10 }])).toBeCloseTo(40);
+  });
   it('a week whose best had 5 or more left is only "at least this much"', () => {
     const found = [{ kind: 'work' as const, weight: 52.5, reps: 6, reserve: 0 }];
     const easy = [{ kind: 'work' as const, weight: 42.5, reps: 9 }, { kind: 'work' as const, weight: 42.5, reps: 9, reserve: 5 }];

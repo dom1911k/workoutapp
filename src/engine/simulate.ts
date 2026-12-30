@@ -3,12 +3,12 @@ import { presetGym } from './gym';
 import { libraryExercise } from './library';
 import { learnMaintenance, type LearnDay } from './maintenance';
 import { endQuestion, gapQuestion, lastSwitch, notJudged, pauseOn, phaseNow, planned, PHASE_NAMES, trainingPhaseOf, type Pause, type Phase } from './phases';
-import { prescribe } from './prescribe';
+import { afterCalibration, calibrationNext, prescribe } from './prescribe';
 import { suggest, weekTrendPct, type ReviewWeek, type Suggestion } from './review';
 import { weekBest } from './strength';
 import { burnOf, dayTargets, tooLittle, type Body, type DayIntake, type Targets } from './targets';
-import { AFTER_PAUSE_NOT_JUDGED_DAYS, BIG_JUMP_PAIN_DAYS, GAP, LEARN, REENTRY_WEEKS_BY_GAP_DAYS, REVIEW, SNACK_SHARE } from './tuning';
-import type { ExerciseHistory, LoggedSet } from './types';
+import { AFTER_PAUSE_NOT_JUDGED_DAYS, BIG_JUMP_PAIN_DAYS, CALIBRATION_MANY, CALIBRATION_REPS, EASY_RESERVE, GAP, LEARN, REENTRY_WEEKS_BY_GAP_DAYS, REVIEW, SNACK_SHARE } from './tuning';
+import type { ExerciseHistory, LoggedSet, PastRecord, PlannedSet } from './types';
 
 /**
  * §12 the simulation: 16 weeks for made-up users, run through the app's own rules (targets,
@@ -118,13 +118,24 @@ export interface SimRun {
   backIn?: { bench?: number; squat?: number };
   /** Workouts with this lift heavy: how many, how many ended it with nothing left, and in how many it fell below the range. */
   heavy: Record<Lift['id'], { workouts: number; empty: number; below: number }>;
+  /** §5.3 finding the first weight: the test sets it took, and how many of them were at the limit (0 left) or past it (fewer than 8 reps). */
+  finding: Record<Lift['id'], { tests: number; empty: number; failed: number }>;
 }
 
 interface Lift {
   id: 'bench' | 'squat';
   max: number;
   history: ExerciseHistory[];
+  /** The best from years ago, as typed in before the first workout. */
+  record: PastRecord;
 }
+
+/** §5.3 how much stronger they were at their old best than today, one of these per person. */
+const OLD_BEST = [1.15, 1.4, 1.8];
+/** Reps each set takes away from the next one: a set that counts, and a test set, which is easy. */
+const TIRED = { work: 0.7, test: 0.3 };
+/** The first set of a session that counts: the heavy one, never a test set. */
+const mainSet = (h: ExerciseHistory) => h.sets.find((s) => s.kind !== 'calibration') ?? h.sets.at(-1)!;
 
 const QUEUE = ['upper-a', 'lower-a', 'upper-b', 'lower-b'] as const;
 const QUEUE3 = ['full-a', 'full-b', 'full-c'] as const;
@@ -168,15 +179,10 @@ export function simulate(user: SimUser, seed: number): SimRun {
   let lastEntry: string | undefined;
   let gapAnswered: string | undefined;
   let tooLittleDay: number | undefined;
-  const lifts: Lift[] = [
-    { id: 'bench', max: 70, history: [] },
-    { id: 'squat', max: 85, history: [] },
-  ];
-  // A first session before the start, so the rules have something to go from (no calibration).
-  for (const l of lifts) {
-    const w = Math.round((l.max * 0.6) / 2.5) * 2.5;
-    l.history.push({ day: day(-3), exerciseId: l.id, role: 'heavy', reps: [8, 10], base: [8, 10], sets: [{ kind: 'work', weight: w, reps: 8, reserve: 4 }, { kind: 'work', weight: w, reps: 8, reserve: 4 }], reentry: true });
-  }
+  // They start like I do: no weights yet, only an old best, and the test sets find today's weight.
+  const times = OLD_BEST[seed % OLD_BEST.length];
+  const lift = (id: Lift['id'], max: number): Lift => ({ id, max, history: [], record: { exerciseId: id, weight: (max * times) / (1 + 5 / 30), reps: 5, when: 'long ago', exact: false } });
+  const lifts: Lift[] = [lift('bench', 70), lift('squat', 85)];
 
   let snack = false;
   let smallerSince: string | undefined;
@@ -314,7 +320,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       week!.ate = done.length ? Math.round(done.reduce((s, f) => s + f.kcal, 0) / done.length / 10) * 10 : undefined;
       week!.bench = liftWords(lifts[0], day(i - 6), today);
       week!.squat = liftWords(lifts[1], day(i - 6), today);
-      week!.kg = { bench: lifts[0].history.at(-1)!.sets[0].weight!, squat: lifts[1].history.at(-1)!.sets[0].weight! };
+      week!.kg = { bench: mainSet(lifts[0].history.at(-1)!).weight!, squat: mainSet(lifts[1].history.at(-1)!).weight! };
       if (!paused && !away) review(i, now, t);
       week!.learned = learned;
       week!.used = Math.round(burnOf(bodyNow(), burnAdjust) / 10) * 10;
@@ -330,18 +336,22 @@ export function simulate(user: SimUser, seed: number): SimRun {
     const back = day(gone.to + 1);
     for (const l of lifts) {
       const before = l.history.filter((h) => h.day < day(gone.from)).pop();
-      const was = before?.sets[0]?.weight ?? 0;
-      const at = l.history.find((h) => h.day >= back && (h.sets[0]?.weight ?? 0) >= was);
+      const was = (before && mainSet(before).weight) ?? 0;
+      const at = l.history.find((h) => h.day >= back && (mainSet(h).weight ?? 0) >= was);
       backIn[l.id] = at ? Math.floor(daysBetween(back, at.day) / 7) + 1 : undefined;
     }
   }
 
   const heavyOf = (l: Lift) => {
-    // The set that decides: the heavy one, in the Re-entry the last one. Not the one before the start.
-    const hs = l.history.slice(1).map((h) => ({ h, sets: h.sets.some((s) => s.kind === 'heavy') ? h.sets.filter((s) => s.kind === 'heavy') : h.sets }));
+    // The set that decides: the heavy one, in the Re-entry the last one. Not the test sets.
+    const hs = l.history.map((h) => ({ h, sets: h.sets.some((s) => s.kind === 'heavy') ? h.sets.filter((s) => s.kind === 'heavy') : h.sets.filter((s) => s.kind === 'work') })).filter((x) => x.sets.length);
     return { workouts: hs.length, empty: hs.filter((x) => x.sets.at(-1)!.reserve === 0).length, below: hs.filter((x) => x.sets.some((s) => s.reps < x.h.reps[0])).length };
   };
-  return { user, seed, weeks, tooLittleDay, week12: learnedAt12, violations, suggestions, backIn, kcalChanges, heavy: { bench: heavyOf(lifts[0]), squat: heavyOf(lifts[1]) } };
+  const findingOf = (l: Lift) => {
+    const tests = l.history.flatMap((h) => h.sets.filter((s) => s.kind === 'calibration'));
+    return { tests: tests.length, empty: tests.filter((s) => s.reps >= CALIBRATION_REPS && s.reserve === 0).length, failed: tests.filter((s) => s.reps < CALIBRATION_REPS).length };
+  };
+  return { user, seed, weeks, tooLittleDay, week12: learnedAt12, violations, suggestions, backIn, kcalChanges, heavy: { bench: heavyOf(lifts[0]), squat: heavyOf(lifts[1]) }, finding: { bench: findingOf(lifts[0]), squat: findingOf(lifts[1]) } };
 
   // ---- Helpers that use the run's state ----
 
@@ -356,11 +366,9 @@ export function simulate(user: SimUser, seed: number): SimRun {
   function trainLift(l: Lift, today: string, i: number) {
     const e = libraryExercise(l.id)!;
     const n = phaseNow(phases, pauses, today)!;
-    const last = [...l.history].pop()!;
-    const painSince = pain.some((p) => p.lift === l.id && p.day > last.day);
-    const deciding = last.sets.some((s) => s.kind === 'heavy') ? last.sets.filter((s) => s.kind === 'heavy') : last.sets.filter((s) => s.kind === 'work');
-    const lastW = Math.max(...deciding.map((s) => s.weight ?? 0));
-    const failed = deciding.some((s) => s.reps < last.reps[0]);
+    const last = l.history.at(-1);
+    const painSince = !!last && pain.some((p) => p.lift === l.id && p.day > last.day);
+    const off = last && breakSince(last.day, today);
     const p = prescribe({
       gym,
       exercise: e,
@@ -368,32 +376,49 @@ export function simulate(user: SimUser, seed: number): SimRun {
       phase: trainingPhaseOf(n),
       today,
       history: l.history,
-      records: [],
+      records: [l.record],
       layoff: 'longer',
       painSinceLast: painSince,
       painLately: pain.some((p) => p.lift === l.id && daysBetween(p.day, today) <= BIG_JUMP_PAIN_DAYS),
       fewerAccessories: n.phase.fewerAccessories,
       lighten: lighten && l.id === 'bench' && today < lighten.until ? lighten.kg : undefined,
-      breakDays: breakSince(last.day, today),
+      breakDays: off,
     });
-    const work = p.sets.filter((s) => s.kind !== 'warmup');
-    const w = work[0]?.weight ?? 0;
-    // §12 checks: no weight goes up after a failed session or while pain is logged; nobody is
-    // pushed harder for having missed sessions.
-    if (failed && w > lastW) violations.push(`${today} ${l.id}: ${w} kg after a session below the range at ${lastW} kg`);
-    if (painSince && w > lastW) violations.push(`${today} ${l.id}: ${w} kg after pain at ${lastW} kg`);
-    // A real break: a week or more without any session, or a long time since this lift (§5.4).
-    const off = breakSince(last.day, today);
-    if ((off >= GAP.sameFrom || daysBetween(last.day, today) >= GAP.reentryFrom) && w > lastW) violations.push(`${today} ${l.id}: ${w} kg after ${off} days off, last time ${lastW} kg`);
+    let work = p.sets.filter((s) => s.kind !== 'warmup');
+    if (last) {
+      const deciding = last.sets.some((s) => s.kind === 'heavy') ? last.sets.filter((s) => s.kind === 'heavy') : last.sets.filter((s) => s.kind === 'work');
+      const lastW = Math.max(...deciding.map((s) => s.weight ?? 0));
+      const w = work[0]?.weight ?? 0;
+      // §12 checks: no weight goes up after a failed session or while pain is logged; nobody is
+      // pushed harder for having missed sessions.
+      if (deciding.some((s) => s.reps < last.reps[0]) && w > lastW) violations.push(`${today} ${l.id}: ${w} kg after a session below the range at ${lastW} kg`);
+      if (painSince && w > lastW) violations.push(`${today} ${l.id}: ${w} kg after pain at ${lastW} kg`);
+      // A real break: a week or more without any session, or a long time since this lift (§5.4).
+      if ((off! >= GAP.sameFrom || daysBetween(last.day, today) >= GAP.reentryFrom) && w > lastW) violations.push(`${today} ${l.id}: ${w} kg after ${off} days off, last time ${lastW} kg`);
+    }
 
     // How it goes: what they can do today, a little worse with each set.
     const form = 1 + r.normal(0.03);
-    const sets: LoggedSet[] = work.map((s, k) => {
-      const can = 30 * ((l.max * form) / (s.weight ?? 1) - 1) - k * 0.7;
+    let tired = 0;
+    const does = (s: PlannedSet): LoggedSet => {
+      const test = s.kind === 'calibration';
+      const can = 30 * ((l.max * form) / (s.weight ?? 1) - 1) - tired;
+      tired += test ? TIRED.test : TIRED.work;
       const reps = Math.max(1, Math.min(s.reps, Math.floor(can)));
-      const reserve = s.ask ? Math.max(0, Math.min(5, Math.floor(can - reps))) : undefined;
-      return { kind: s.kind, weight: s.weight, reps, reserve };
-    });
+      const left = Math.max(0, Math.floor(can - reps));
+      return { kind: s.kind, weight: s.weight, reps, reserve: s.ask ? (test && left >= CALIBRATION_MANY ? CALIBRATION_MANY : Math.min(EASY_RESERVE, left)) : undefined };
+    };
+    const sets: LoggedSet[] = [];
+    // §5.3 the weight has to be found first: test sets until it is, then the work sets.
+    if (p.mode === 'calibrate') {
+      for (let s: PlannedSet | undefined = work[0]; s; ) {
+        sets.push(does(s));
+        const step = calibrationNext(gym, e, sets);
+        s = 'next' in step ? { ...s, weight: step.next } : undefined;
+      }
+      work = afterCalibration(gym, e, p, sets).sets;
+    }
+    sets.push(...work.map(does));
     l.history.push({ day: today, exerciseId: l.id, role: 'heavy', reps: p.reps, base: p.base, lighterOff: p.lighterOff, sets, reentry: n.phase.type === 'reentry', back: p.back });
     if (user.painFrom !== undefined && i >= user.painFrom && l.id === 'bench' && r.chance(0.5)) pain.push({ day: today, lift: l.id });
   }
@@ -401,7 +426,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
   function liftWords(l: Lift, from: string, to: string) {
     const h = l.history.filter((x) => x.day >= from && x.day <= to).pop();
     if (!h) return undefined;
-    const top = h.sets[0];
+    const top = mainSet(h);
     return `${top.weight}×${top.reps}`;
   }
 
@@ -557,6 +582,17 @@ export function simulationMarkdown(all: SimRun[][], many = all, light = ''): str
       out.push(`| ${runs[0].user.name} | ${kg(h.week8)} | ${kg(h.week12)} | ${kg(h.week16)} | ${pct(h.empty)} | ${pct(h.below)} |`);
     }
   }
+  out.push('');
+  out.push('## Finding the first weight');
+  out.push('');
+  out.push(`Nobody starts from a given weight: they type in an old best, ${OLD_BEST.slice(0, -1).join(', ')} or ${OLD_BEST.at(-1)} times what they can lift today, and the test sets of 8 find the weight. How many it took on average over ${many[0].length} runs, and how many of them ended with nothing left or with fewer than 8 reps.`);
+  out.push('');
+  out.push('| Lift | Test sets per person | 0 left | Fewer than 8 reps |');
+  out.push('|---|---|---|---|');
+  for (const [lift, name] of [['bench', 'Bench press'], ['squat', 'Back squat']] as const) {
+    const f = findingStats(many, lift);
+    out.push(`| ${name} | ${f.perPerson.toFixed(1)}, at most ${f.most} | ${f.empty} of ${f.tests} | ${f.failed} of ${f.tests} |`);
+  }
   if (light) out.push('', light.trimEnd());
   for (const runs of all) {
     const run = runs[0];
@@ -596,6 +632,13 @@ export function heavyStats(runs: SimRun[], lift: 'bench' | 'squat') {
   const at = (week: number) => runs.reduce((s, r) => s + r.weeks[week - 1].kg[lift], 0) / runs.length;
   const sum = (k: 'workouts' | 'empty' | 'below') => runs.reduce((s, r) => s + r.heavy[lift][k], 0);
   return { week8: at(8), week12: at(12), week16: at(16), empty: sum('empty') / Math.max(1, sum('workouts')), below: sum('below') / Math.max(1, sum('workouts')) };
+}
+
+/** §5.3 the test sets of everyone's first weight: how many, and how many were at or past the limit. */
+export function findingStats(all: SimRun[][], lift: 'bench' | 'squat') {
+  const each = all.flat().map((r) => r.finding[lift]);
+  const sum = (k: 'tests' | 'empty' | 'failed') => each.reduce((s, f) => s + f[k], 0);
+  return { tests: sum('tests'), empty: sum('empty'), failed: sum('failed'), perPerson: sum('tests') / each.length, most: Math.max(...each.map((f) => f.tests)) };
 }
 
 /** Calorie changes taken back (the other way) within this many weeks. */
@@ -644,7 +687,7 @@ export function checks(all: SimRun[][], many = all): string[] {
     const s = many.map((runs) => ({ who: runs[0].user.name, ...heavyStats(runs, lift) }));
     const e = s.reduce((a, b) => (b.empty > a.empty ? b : a));
     const b = s.reduce((x, y) => (y.below > x.below ? y : x));
-    lines.push(`Over ${many[0].length} runs per person, the heavy ${name} never ended with nothing left in more than ${pct(e.empty)} of anyone’s workouts (${e.who}; at most 10% allowed), and never fell below the range in more than ${pct(b.below)} (${b.who}; at most 2% allowed).`);
+    lines.push(`Over ${many[0].length} runs per person, the heavy ${name} ended with nothing left in ${pct(s.reduce((a, x) => a + x.empty, 0) / s.length)} of the workouts (at most 10% allowed), at most ${pct(e.empty)} for one person (${e.who}; at most 15% allowed), and never fell below the range in more than ${pct(b.below)} (${b.who}; at most 2% allowed).`);
   }
   return lines;
 }

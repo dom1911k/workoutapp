@@ -154,14 +154,16 @@ The bench pattern comes up twice a week because getting my bench back matters to
 - My old records are **never** used as today's weights. They only give a cautious first guess.
 - **"What could you lift before? A rough number is enough."** (added 30 December 2026): asked on "Get ready" for each main lift of that workout that has no record and was never done, as weight × reps. It's saved as an earlier record *from memory*. "I don't know" is a full answer, asked once per lift. If I skip it, the first set asks one thing instead: "What would you manage for 8, easily?" The test sets start there.
 - First guess for a set of 8, as a share of my old best estimated 1-rep max: 65% if I last trained under 4 weeks ago, 60% at 4–8 weeks, 50% beyond that. Without a record: start with the empty bar or lightest dumbbell.
-- In week 1 each main lift gets a **calibration**: build up in small steps, stop at about 8 reps with 3–4 left in reserve. The app works out my current level from that. After a set with 5 or more left, the next one is at most 25% heavier (at least two steps; 30% until 30 December 2026: with an old record that too often ended in a set close to the limit). After a test set with 5 or more left, 60 seconds of rest are enough; the long rest comes before the first real set (changed 30 December 2026). The first time, that screen says once: "Too light? Tap the weight and type your own."
+- In week 1 each main lift gets a **calibration**: build up in small steps, stop at about 8 reps with 3–4 left in reserve. The app works out my current level from that. After a test set with 5 or more left, 60 seconds of rest are enough; the long rest comes before the first real set (changed 30 December 2026). The first time, that screen says once: "Too light? Tap the weight and type your own."
+  - **A test set must never be a failed set** (changed 30 December 2026). "5 or more" can mean 5 or 20, so **in test sets only** the answers are 0, 1, 2, 3, 4, **5–9** and **10+**. With 5–9 left the next test set is up to 10% heavier, at least one plate step. With 10+ left it's up to 20% heavier, at least two plate steps. With 4 or fewer the weight is found. For the estimated max, 10+ counts like 5+: 12 reps in total at most. Until then the next set was up to 25% heavier after any "5+", and with an old record that often ended with 0 left or fewer than 8 reps: in 33 to 99% of cases on the bench press. With honest answers it's now 0%, for a real max from 45 to 100 kg (bench press) and 60 to 130 kg (squat) and an old best of 1.15, 1.4 or 1.8 times that. Below 25 kg one plate step is more than 10%, so there a test set can still end with 0 left.
+  - At most 7 test sets in one workout. That's the price of the smaller steps: from the empty bar, without a record, they often aren't enough, and that's better than a failed set.
   - **If it was still 5 or more after the last test set, the weight isn't found** (changed 30 December 2026): I train with the heaviest weight I did, Rack says "Not found yet, we go on next time", and the next session goes on from there. As soon as a session has found it, the one that didn't is left out of my current level. If I don't answer, the same weight comes once more, then it's enough for today and the next session starts with that weight again. With every plate on the bar it says that's all I can load, and that this is no estimated max.
 - Estimated 1-rep max = weight × (1 + (reps + reps in reserve) / 30). Only use sets where reps + reserve is 12 or less. My "current level" for a lift is the average of the best set from the last 3 times I did it.
   - Settled 21 December 2026, and for the first weights since 30 December 2026: when a "5+" answer would take a set past 12, it counts as exactly 12 instead of being dropped (still the careful side). A set without an answer takes the smallest answer of a later set with at least the same weight and reps. Records (§9) use the same rule, so a best and the chart never disagree.
 
 ### 5.4 Progression
 
-Progress depends on how many more reps I could have done ("in reserve"). In the app this is a plain question: **"How many more could you have done?"** with chips 0, 1, 2, 3, 4, 5+. **Ask it only after the last set of an exercise, the main heavy set, and calibration sets.** For all other sets it's optional.
+Progress depends on how many more reps I could have done ("in reserve"). In the app this is a plain question: **"How many more could you have done?"** with chips 0, 1, 2, 3, 4, 5+ (in test sets 5–9 and 10+ instead of 5+, section 5.3). **Ask it only after the last set of an exercise, the main heavy set, and calibration sets.** For all other sets it's optional.
 
 | Phase | Main lifts | Accessories | Target reserve |
 |---|---|---|---|
@@ -177,9 +179,9 @@ Progress depends on how many more reps I could have done ("in reserve"). In the 
 Rules, checked per exercise after every session. Rules 1 to 5 are for the barbell; dumbbells, bands and bodyweight have their own below:
 
 1. **All sets reach the top of the range, and the last one with the target reserve or more** → next time, add the smallest step my plates allow. Lower-body barbell lifts may take two steps.
-2. **Inside the range** → same weight, try for one more rep somewhere.
+2. **Inside the range** → same weight, try for one more rep somewhere. **With 0 left on a barbell lift** (changed 30 December 2026): the same weight and the same reps. "Nothing left last time, so the same again."
 3. **Below the range once** → repeat the same weight. **Twice in a row** → take 10% off and build back up.
-4. **Last set logged as 5+ in reserve** → the jump may be bigger, up to 10%. On barbell lifts this counts **inside the range too** (changed 30 December 2026): the next weight goes up right away, by up to 10% and at least one step, and the reps start at the bottom of the range again. "5 or more left at 45 kg, so 47.5 kg today." Inside the range it doesn't apply during Re-entry (there it stays as rule 6 says, from the top of the range) or on the way back after a break: a gradual return matters more than speed. It never applies within 14 days after pain in that movement (then rule 1's normal step is the most), after a session below the range, or after a gap (the table below wins).
+4. **Last set logged as 5+ in reserve** → the jump may be bigger, up to 10%. On barbell lifts this counts **inside the range too** (changed 30 December 2026): the next weight goes up right away, by up to 10% and at least one step. "5 or more left at 45 kg, so 47.5 kg today." **As long as 5 or more are left, the reps stay where they were** (changed 30 December 2026; they used to start at the bottom of the range again, and that could make the set easier). Only in a Re-entry, a step up from the top of the range still starts at the bottom, so that rule 6 holds. Inside the range it doesn't apply during Re-entry (there it stays as rule 6 says, from the top of the range) or on the way back after a break: a gradual return matters more than speed. It never applies within 14 days after pain in that movement (then rule 1's normal step is the most), after a session below the range, or after a gap (the table below wins).
 5. *(Dropped 30 December 2026: it was for a heavy main lift with dumbbells, which now follows the rules for dumbbells below.)*
 6. **During Re-entry:** no set with fewer than 2 in reserve. Rule 4 still applies, because the first guess may be too low.
 7. **During a Cut:** don't lower the weights because I'm cutting. If performance drops, cut accessory sets first, not the main lift.
@@ -187,6 +189,9 @@ Rules, checked per exercise after every session. Rules 1 to 5 are for the barbel
 9. **Main lifts with one heavy set and lighter sets:** only the heavy set decides about progress. The lighter sets follow at −10%. If they fall below their range twice, make them 5% lighter.
 10. **The same exercise in two roles is tracked separately.** Heavy bench on Upper A and lighter bench on Upper B each have their own weight and progress.
 11. **When the rep range changes** (new week of Re-entry, new phase), calculate the new weight from my current level for the middle of the new range at the target reserve, round down to a loadable weight, and go at most 5% above the heaviest set of the last 2 weeks.
+    - **Fewer reps must never make a lift easier** (added 30 December 2026). When the reps go down and the last session went well, the weight goes up by at least one plate step, if my current level allows it. Below 50 kg that's more than 5%; above that the 5% stay the limit. Rule 12 must not undo the step.
+    - **As long as 5 or more are left, the reps stay where they were**, inside the new range: the first heavy set of a Cut is 45 × 6 and not 45 × 4.
+    - After pain in that movement (14 days, as in rule 4) or a session below the range, neither applies: at most 5%, and the reps start at the bottom.
 12. **Fewer plate changes** (added 16 December 2026): whenever a weight is worked out rather than earned (warm-ups, lighter sets, taking 10% or 5% off, a new rep range, a lighter week), pick from the loadable weights within 2.5 kg of it the one that needs the fewest plates moved from the set before, counting plates taken off and put on one side. On a tie, the closer weight, then the lighter one. Never for the heavy set's progress in rule 1, and never above the cap in rule 11.
 
 **Dumbbells, bands and bodyweight** (new 30 December 2026), whatever their role that day. That includes a dumbbell exercise in the place of a main lift, say because the bench press hurts: it was left out at first, and in the simulation it stayed at "5 or more left" for 16 weeks (12 kg × 12, nothing harder offered).
@@ -273,7 +278,7 @@ The message is always neutral: "Last session was 16 days ago. Starting a bit lig
 - A progress line shows how far I am and roughly how many minutes are left, learned from my real pace. **Today, Train, "Get ready" and the workout use the same calculation** (30 December 2026: Train said "50–60 min", and a minute later the workout said "about 25 min left"). While a weight is being found, the usual number of test sets counts too.
 - **"Finish here" is always possible.** What I did is saved and counts. No "Are you sure you want to give up?"
 - Every set is saved the moment it's tapped. If Android kills the app mid-session, I reopen exactly where I was. If a session was left open for 3 hours, ask next time: *Finish it* or *Discard*.
-- End screen: what went up, any records, what's next, and what's harder when a weight has run out (5.4). Calm, one screen, no confetti. A record from an easy set says "at least": its real max is higher.
+- End screen: what went up, any records, what's next, and what's harder when a weight has run out (5.4). Calm, one screen, no confetti. A record from an easy set says "at least": its real max is higher. The reasons under "Next time" are about next time (30 December 2026): "5 or more left with 10 kg, so 12 kg next time.", "The same weight again." On the workout screen the same reason says "today" and "last time".
 - I can log or correct past sessions.
 
 ### 5.8 Other activities (settled 22 December 2026)
@@ -465,7 +470,7 @@ Abroad I can't weigh or look up most things, and I don't want to spend a holiday
 
 Once a week (Sunday by default, my choice), about 3 minutes, four short cards:
 
-1. **Training:** sessions done, and main lifts up, holding or down. After an easy week (5 or more left) nobody knows what I could have lifted, so a lower number then isn't called "down", and it doesn't count for rule 7 (changed 30 December 2026: in the first weeks back the review said "down" about lifts that went up).
+1. **Training:** sessions done, and main lifts up, holding or down. After an easy week (5 or more left) nobody knows what I could have lifted, so a lower number then isn't called "down", and it doesn't count for rule 7 (changed 30 December 2026: in the first weeks back the review said "down" about lifts that went up). Less than 1% lower counts as holding, for rule 7 too (30 December 2026): one rep is about 2.5% of the estimated max, so 0.7% is only a different weight.
 2. **Food:** average calories and protein on complete days, how many days were complete, and how regular the meals were.
 3. **Weight:** trend against the expected band.
 4. **One suggestion**, or "Keep going, nothing to change". Accept, adjust or decline, with the reason shown.
@@ -719,12 +724,13 @@ Leave out everything about app blocking, quests and the trip.
   - for the consistent user and the one who eats exactly on target, no calorie change is reversed within 3 weeks (added 21 December 2026)
   - after the 2-week vacation, bench and squat are back at their weights from before it by the second week back (added 21 December 2026)
   - averaged over the 10 runs, the consistent user's heavy bench is at 60 kg or more in week 16 (added 30 December 2026)
-  - for every user, the heavy bench ends with 0 left in at most 10% of workouts and falls below the range in at most 2%; the same goes for the squat, over 60 runs (added 30 December 2026)
+  - nobody starts from a given weight: they have an old best of 1.15, 1.4 or 1.8 times today's strength, and the test sets find the weight. No test set ends below 8 reps, and at most 1% with 0 left, with a little tiredness from set to set (added 30 December 2026)
+  - the heavy bench ends with 0 left in at most 10% of workouts, averaged over all users, and in at most 15% for anyone; it falls below the range in at most 2% for anyone. The same goes for the squat, over 60 runs (added 30 December 2026. At first it was 10% for anyone, but then everyone started from a weight that was too light. From the weight they really find, the same rules reach 13% for one person, before and after the change to rules 2, 4 and 11.)
   - **dumbbells, bands and bodyweight too** (added 30 December 2026), with 12 kg as the heaviest dumbbell: dumbbells in every role, bands and bodyweight exercises, for a lighter, an average and a stronger person, 60 runs each. Nobody ends more than 6 sessions in a row with 5 or more left without being offered something harder, or trying it and finding it too much, and at most 12% of anyone's sessions fall below the range.
 - Show me the simulation as a readable table per user, week by week, so I can judge whether it feels sensible.
 - **Two checks on the real screens** (`npm run fourweeks`, added 30 December 2026), with a made-up person whose reps and answers come from what they can really lift, not from what the app planned:
-  - **The first day, all by taps:** an empty install, the quick start, breakfast from two foods by search, the first workout with one lift that has an old record and one that hasn't, a pot for two with one serving logged, and the next morning. Then the diary is compared with what was really eaten and lifted.
-  - **Eight weeks after three weeks off:** the Re-entry and the first weeks of the Cut with its heavy sets. At least one meal a day goes through the search. Every evening the day's calories and protein are compared with what was really eaten.
+  - **The first day, all by taps:** an empty install, the quick start, breakfast from two foods by search, the first workout with one lift that has an old record and one that hasn't, a pot for two with one serving logged, and the next morning. Then the diary is compared with what was really eaten and lifted. A set to find the weight that ends below 8 reps or with 0 left is an error.
+  - **Eight weeks after three weeks off:** the Re-entry and the first weeks of the Cut with its heavy sets. In the 4th week of the Cut no heavy set may have more than 6 left, unless every plate is on the bar. At least one meal a day goes through the search. Every evening the day's calories and protein are compared with what was really eaten.
 
 ---
 
@@ -762,7 +768,9 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 
 **Stage 10: the first weeks have to be right.** Asked for on 30 December 2026, after a review of version 0.15.0 from an empty start and with my real dumbbells. In four parts: A, training (light dumbbells, bands, finding the first weights, all plates on the bar). B, logging food. C, small things. D, the checks that would have caught all this (section 12).
 
-**Then stop** (settled 30 December 2026): the 4 weeks with bug fixes only start when I'm back in mid January. New ideas go into `docs/IDEAS.md`.
+**The last fixes before 12 January 2027.** Asked for on 30 December 2026, after a review of version 0.19.0: finding a weight without a failed set (5.3), no easier sets when the reps go down and no extra rep with nothing left (5.4), and the checks for them (section 12).
+
+**Then stop** (settled 30 December 2026): bug fixes only for 4 weeks, from 12 January 2027. New ideas go into `docs/IDEAS.md`.
 
 ## 14. Not in scope
 

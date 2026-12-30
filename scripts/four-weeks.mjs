@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { build, preview } from 'vite';
 import { firstDay } from './first-day.mjs';
-import { add, BACK, live } from './lived.mjs';
+import { add, atTheLimit, BACK, live } from './lived.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -35,8 +35,9 @@ const TRAINING = ['upper-a', 'lower-a', 'upper-b', 'lower-b'];
 const EASY_IN_A_ROW = 6;
 const MOST_REPS = 25;
 const ALL_PLATES = 80;
-const HEAVY_WEEKS = 5;
-const HEAVY_LEFT = 7;
+/** In this week of the Cut a heavy set may have at most this many left (was week 5 and 7 until 30 December 2026). */
+const HEAVY_WEEKS = 4;
+const HEAVY_LEFT = 6;
 
 async function eightWeeks(browser, url) {
   const me = await live(browser, url, out, 'eight-weeks', { quick: true });
@@ -187,6 +188,7 @@ function weights({ say, bad }, trained) {
     by.set(key, [...(by.get(key) ?? []), `${mine.map((s) => `${s.kind === 'calibration' ? '?' : ''}${s.weight ?? s.band ?? ''}×${s.reps}${s.reps < s.planned ? `/${s.planned}` : ''}`).join(' ')} (${mine.at(-1).room})`]);
   }
   for (const [k, v] of by) say(`${k}: ${v.join('  ·  ')}`);
+  for (const w of trained) for (const t of atTheLimit(w.sets)) bad(`${w.day}, ${t}`);
 
   // Do the weights fit this person? Every exercise by itself, whichever workout it came up in.
   const byName = new Map();
@@ -209,7 +211,7 @@ function weights({ say, bad }, trained) {
       before = last;
       if (easy === EASY_IN_A_ROW) bad(`${n}: 5 or more left ${easy} times in a row by ${x.day}, and nothing harder came`);
     }
-    // The heavy set closes in on 1–3 left, a step a week: after four weeks of the Cut it has to be near.
+    // The heavy set closes in on 1–3 left, a step a week: in the fourth week of the Cut it has to be near.
     const heavy = sessions.filter((x) => x.cut && x.mine.some((s) => s.kind === 'heavy')).at(HEAVY_WEEKS - 1);
     const top = heavy?.mine.find((s) => s.kind === 'heavy');
     if (top && top.weight < ALL_PLATES && top.room > HEAVY_LEFT) bad(`${n}: the heavy set ${top.weight} kg × ${top.reps} still has ${top.room} more in it in week ${HEAVY_WEEKS} of the Cut`);

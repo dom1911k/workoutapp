@@ -70,7 +70,18 @@ export interface SmallInput {
   range: [number, number];
   reserve: [number, number];
   seconds?: boolean;
+  /** For the end screen: the reason is about next time. */
+  ahead?: boolean;
 }
+
+/** How the reasons say it: before a workout, or on the end screen of the one they're about. */
+export const tense = (ahead?: boolean) => ({
+  today: ahead ? 'next time' : 'today',
+  lastTime: ahead ? '' : ' last time',
+  sameWeight: ahead ? 'The same weight again' : 'Same weight as last time',
+  same: ahead ? 'The same again' : 'The same as last time',
+  thisTime: ahead ? 'then' : 'this time',
+});
 
 export const workSets = (h: ExerciseHistory): LoggedSet[] => h.sets.filter((s) => s.kind !== 'warmup');
 const final = (h: ExerciseHistory) => workSets(h).at(-1);
@@ -121,12 +132,13 @@ export function nextSmall(i: SmallInput): SmallPlan {
   const plan = (o: Partial<SmallPlan> & { reason: string }): SmallPlan => ({ at, reps, mode: 'normal', ...o });
   const newRange = (last.base ?? last.reps)[1] !== range[1];
   const withIt = here.words ? ` with ${here.words}` : '';
+  const say = tense(i.ahead);
 
   // Too heavy: straight to the lighter one, for the reps that take the same effort.
   const low = done.filter((s) => rungOf(rungs, s) === at && s.reps < last.reps[0]);
   if (low.length) {
     const down = rungs[at - 1];
-    if (!down) return plan({ reps: reps.map((r) => Math.max(r, 1)), reason: `Fewer ${unit} than the range last time. The same again${here.words ? `, ${here.words}` : ''}.` });
+    if (!down) return plan({ reps: reps.map((r) => Math.max(r, 1)), reason: `Fewer ${unit} than the range${say.lastTime}. The same again${here.words ? `, ${here.words}` : ''}.` });
     if (down.weight === undefined || here.weight === undefined || i.seconds) {
       // No formula for these: the reps I did with it before, or the middle of the range.
       const before = history.find((h) => rungOf(rungs, final(h)) === at - 1);
@@ -139,15 +151,15 @@ export function nextSmall(i: SmallInput): SmallPlan {
 
   // Finding goes on until a session ends with fewer than 5 left.
   if (stillFinding(history, rungs)) {
-    if (left === undefined) return plan({ mode: 'find', reason: `Still finding your weight: ${here.words} again, and this time say how many more you had.` });
-    if (up) return plan({ at: at + 1, reps: all(bottom), mode: 'find', reason: `Still finding your weight: 5 or more left with ${here.words}, so ${up.words} today.` });
+    if (left === undefined) return plan({ mode: 'find', reason: `Still finding your weight: ${here.words} again, and ${say.thisTime} say how many more you had.` });
+    if (up) return plan({ at: at + 1, reps: all(bottom), mode: 'find', reason: `Still finding your weight: 5 or more left with ${here.words}, so ${up.words} ${say.today}.` });
     if (end.reps < most) {
       const r = Math.min(most, end.reps + SMALL.atHeaviest * step);
-      return plan({ reps: all(r), mode: 'find', reason: `5 or more left with ${here.words}, the heaviest you have, so ${r} ${unit} today.` });
+      return plan({ reps: all(r), mode: 'find', reason: `5 or more left with ${here.words}, the heaviest you have, so ${r} ${unit} ${say.today}.` });
     }
   }
 
-  if (left === undefined) return plan({ reason: `The same as last time${withIt}.` });
+  if (left === undefined) return plan({ reason: `${say.same}${withIt}.` });
   if (i.assisted && !up && left >= SMALL.nextBandReserve && reps.every((r) => r >= range[1])) return plan({ reason: 'Top of the range on the lightest band: you may be ready to try it without one.' });
 
   // The next dumbbell or band.
@@ -160,9 +172,9 @@ export function nextSmall(i: SmallInput): SmallPlan {
     const could = repsWith(strengthOf(here.weight, end.reps, left), up.weight);
     const easyEnough = Math.max(SMALL.next.reserve, (i.reserve[0] + i.reserve[1]) / 2);
     if (could >= SMALL.next.reps + easyEnough || (full && !wait && (could >= bottom || left >= 5)))
-      return plan({ at: at + 1, reps: all(bottom), reason: `${end.reps} reps${withIt} and ${leftWords(left)}, so ${up.words} for ${bottom} today.` });
+      return plan({ at: at + 1, reps: all(bottom), reason: `${end.reps} reps${withIt} and ${leftWords(left)}, so ${up.words} for ${bottom} ${say.today}.` });
   } else if (up && !newRange && !wait && left >= SMALL.nextBandReserve && reps.every((r) => r >= (ago === undefined ? range[1] : most))) {
-    return plan({ at: at + 1, reps: all(bottom), reason: `${ago === undefined ? 'Top of the range' : `${most} ${unit}`}${withIt}, so ${up.words} for ${bottom} ${unit} today.` });
+    return plan({ at: at + 1, reps: all(bottom), reason: `${ago === undefined ? 'Top of the range' : `${most} ${unit}`}${withIt}, so ${up.words} for ${bottom} ${unit} ${say.today}.` });
   }
 
   // The table: the last answer decides.
@@ -183,7 +195,7 @@ export function nextSmall(i: SmallInput): SmallPlan {
   }
   if (left === 1) return plan({ reps: add(0), reason: `1 left is right where it should be. The same again.` });
   const fewer = add(-1);
-  return plan({ reps: fewer, reason: fewer.some((r, k) => r < reps[k]) ? `Nothing left last time, so ${i.seconds ? `${step} seconds` : 'one rep'} fewer in every set.` : `Nothing left last time, so the same again.` });
+  return plan({ reps: fewer, reason: fewer.some((r, k) => r < reps[k]) ? `Nothing left${say.lastTime}, so ${i.seconds ? `${step} seconds` : 'one rep'} fewer in every set.` : `Nothing left${say.lastTime}, so the same again.` });
 }
 
 export const leftWords = (left: number) => (left >= 5 ? '5 or more left' : `${left} left`);

@@ -57,12 +57,20 @@ describe('calibration (§5.3)', () => {
     expect(p.sets[1]).toMatchObject({ kind: 'calibration', weight: 35 });
   });
 
-  it('5+ left: about 30 % heavier, at least one step; 4 or fewer: found', () => {
+  it('5–9 left: up to 10 % more, at least one step; 10+ left: up to 20 %, at least two; 4 or fewer: found (30 December 2026)', () => {
     const e = ex('bench');
-    expect(calibrationNext(gym, e, [{ kind: 'calibration', weight: 12.5, reps: 8, reserve: 5 }])).toEqual({ next: 17.5 });
-    const n = calibrationNext(gym, e, [{ kind: 'calibration', weight: 30, reps: 8, reserve: 5 }]);
-    expect('next' in n && n.next).toBeGreaterThanOrEqual(37.5);
-    expect('next' in n && n.next).toBeLessThanOrEqual(42.5);
+    const next = (weight: number, reserve: number) => calibrationNext(gym, e, [{ kind: 'calibration', weight, reps: 8, reserve }]);
+    expect(next(12.5, 5)).toEqual({ next: 15 });
+    expect(next(12.5, 10)).toEqual({ next: 17.5 });
+    expect(next(45, 5)).toEqual({ next: 47.5 });
+    expect(next(45, 10)).toEqual({ next: 52.5 });
+    for (let w = 25; w <= 65; w += 2.5)
+      for (const [left, upTo, steps] of [[5, 1.1, 1], [10, 1.2, 2]] as const) {
+        const n = next(w, left);
+        const kg = 'next' in n ? n.next : 0;
+        expect(kg, `${w} kg with ${left} left`).toBeLessThanOrEqual(w * upTo + 0.001);
+        expect(kg).toBeGreaterThanOrEqual(w + 2.5 * steps);
+      }
     const done = calibrationNext(gym, e, [{ kind: 'calibration', weight: 40, reps: 8, reserve: 4 }]);
     expect(done).toMatchObject({ done: true, top: 40 });
     expect('done' in done && done.level).toBeCloseTo(40 * (1 + 12 / 30));
@@ -88,15 +96,38 @@ describe('calibration (§5.3)', () => {
 
   it('still easy after the last test set: not found, the heaviest weight today, and on from there next time', () => {
     const p = prescribe(input({ exercise: ex('bench'), phase: RE(1) }));
-    const tests: LoggedSet[] = [12.5, 17.5, 22.5, 30, 40, 52.5, 67.5].map((weight) => ({ kind: 'calibration', weight, reps: 8, reserve: 5 }));
-    const a = afterCalibration(gym, ex('bench'), p, tests);
-    expect(a.reason).toBe('Not found yet, we go on next time. Today 67.5 kg, the heaviest so far.');
-    expect(a.sets.every((s) => s.weight === 67.5)).toBe(true);
-    const h: ExerciseHistory = { day: '2027-01-13', exerciseId: 'bench', role: 'heavy', reps: p.reps, base: p.base, sets: [...tests, { kind: 'work', weight: 67.5, reps: 8, reserve: 5 }] };
-    const q = prescribe(input({ exercise: ex('bench'), phase: RE(1), history: [h] }));
-    expect(q.mode).toBe('calibrate');
-    expect(q.sets.at(-1)).toMatchObject({ kind: 'calibration', weight: 80 });
-    expect(q.reason).toBe('Not found yet: 67.5 kg was still easy last time. Going on from there with 80 kg.');
+    const tests = (left: number): LoggedSet[] => [12.5, 17.5, 22.5, 27.5, 32.5, 37.5, 45].map((weight, k) => ({ kind: 'calibration', weight, reps: 8, reserve: k < 6 ? 10 : left }));
+    const a = afterCalibration(gym, ex('bench'), p, tests(10));
+    expect(a.reason).toBe('Not found yet, we go on next time. Today 45 kg, the heaviest so far.');
+    expect(a.sets.every((s) => s.weight === 45)).toBe(true);
+    // The answer to the last test set decides the step, also a workout later.
+    for (const [left, kg] of [[10, 52.5], [5, 47.5]] as const) {
+      const h: ExerciseHistory = { day: '2027-01-13', exerciseId: 'bench', role: 'heavy', reps: p.reps, base: p.base, sets: [...tests(left), { kind: 'work', weight: 45, reps: 8, reserve: 5 }] };
+      const q = prescribe(input({ exercise: ex('bench'), phase: RE(1), history: [h] }));
+      expect(q.mode).toBe('calibrate');
+      expect(q.sets.at(-1)).toMatchObject({ kind: 'calibration', weight: kg });
+      expect(q.reason).toBe(`Not found yet: 45 kg was still easy last time. Going on from there with ${kg} kg.`);
+    }
+  });
+
+  /** The honest answer to "how many more?": in a test set up to "10+", else up to "5+". */
+  const answer = (left: number, test: boolean) => Math.max(0, test && left >= 10 ? 10 : Math.min(5, left));
+  it.each([['bench', 45, 100], ['squat', 60, 130]] as const)('%s, a real max of %i to %i kg and an old best 1.15, 1.4 or 1.8 times that: no test set below 8 reps or with 0 left (30 December 2026)', (id, from, to) => {
+    for (const times of [1.15, 1.4, 1.8])
+      for (let max: number = from; max <= to; max += 0.5) {
+        const records = [{ exerciseId: id, weight: (max * times) / (1 + 5 / 30), reps: 5, when: '2023', exact: false }];
+        const done: LoggedSet[] = [];
+        let weight = prescribe(input({ exercise: ex(id), phase: RE(1), records })).sets.at(-1)!.weight!;
+        for (;;) {
+          const can = Math.floor(30 * (max / weight - 1));
+          expect(can, `real max ${max} kg, old best ${times} ×: ${weight} kg`).toBeGreaterThan(8);
+          done.push({ kind: 'calibration', weight, reps: 8, reserve: answer(can - 8, true) });
+          const step = calibrationNext(gym, ex(id), done);
+          if (!('next' in step)) break;
+          weight = step.next;
+        }
+        expect(done.length).toBeLessThanOrEqual(6);
+      }
   });
 
   /** Someone with this real max, once with an old record and once without, for 2 or 3 workouts. `of`: how much of the old strength is left. */
@@ -105,7 +136,7 @@ describe('calibration (§5.3)', () => {
     const does = (s: { kind: LoggedSet['kind']; weight?: number; reps: number; ask: boolean }): LoggedSet => {
       const n = can(s.weight!);
       const reps = Math.max(1, Math.min(s.reps, n));
-      return { kind: s.kind, weight: s.weight, reps, reserve: s.ask ? Math.max(0, Math.min(5, n - reps)) : undefined };
+      return { kind: s.kind, weight: s.weight, reps, reserve: s.ask ? answer(n - reps, s.kind === 'calibration') : undefined };
     };
     const history: ExerciseHistory[] = [];
     const said: string[] = [];
@@ -135,17 +166,16 @@ describe('calibration (§5.3)', () => {
         for (const n of [1, 2]) expect(person(max, record, n).level).toBeLessThanOrEqual(max * 1.05);
         expect(person(max, record).level).toBeGreaterThanOrEqual(max * 0.9);
       });
-  it('with 60 or 70 % of the old strength left: 2 or 3 test sets, and hardly ever one near the limit', () => {
+  it('with 60 or 70 % of the old strength left: about 3 test sets, at most 5', () => {
     for (const of of [0.6, 0.7]) {
-      const people = Array.from({ length: 66 }, (_, k) => person(45 + k, true, 1, of));
-      const tests = people.map((p) => p.history[0].sets.filter((s) => s.kind === 'calibration'));
-      expect(Math.max(...tests.map((t) => t.length))).toBeLessThanOrEqual(3);
-      expect(tests.filter((t) => t.some((s) => s.reps < 5)).length / people.length).toBeLessThan(0.05);
+      const tests = Array.from({ length: 66 }, (_, k) => person(45 + k, true, 1, of).tests);
+      expect(Math.max(...tests)).toBeLessThanOrEqual(5);
+      expect(tests.reduce((a, b) => a + b) / tests.length).toBeLessThan(3.5);
     }
   });
   it('a real max of 140 kg: gets to 80 kg, says that’s all, and claims no max', () => {
     for (const record of [true, false]) {
-      const x = person(140, record);
+      const x = person(140, record, 3);
       expect(x.top).toBe(80);
       expect(x.said.at(-1)).toBe('80 kg is everything you can load, and it was still easy. That’s no estimated max; from here the reps go up.');
       expect(x.said.join(' ')).not.toMatch(/estimated max about/);
@@ -238,7 +268,7 @@ describe('progression rules (§5.4)', () => {
     const inside = (kg: number, reps: number, reserve: number, o: Partial<ExerciseHistory> = {}) => ({ ...session('2027-01-17', { reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[kg, reps, reserve]] }), ...o });
     const next = (h: ExerciseHistory, o: Partial<PrescribeInput> = {}) => prescribe(input({ exercise: ex('bench'), history: [h], ...o }));
 
-    it('5 or more left → up right away, reps from the bottom, and the reason says so', () => {
+    it('5 or more left → up right away with the same reps, and the reason says so', () => {
       const p = next(inside(45, 4, 5));
       expect(work(p)[0]).toMatchObject({ weight: 47.5, reps: 4 });
       expect(p.reason).toBe('5 or more left at 45 kg, so 47.5 kg today.');
@@ -253,14 +283,15 @@ describe('progression rules (§5.4)', () => {
     });
     it('the squat follows the same rule', () => {
       const p = prescribe(input({ exercise: ex('squat'), history: [{ ...inside(60, 5, 5), exerciseId: 'squat' }] }));
-      expect(work(p)[0]).toMatchObject({ weight: 65, reps: 4 });
+      // The reps stay where they were: 65 × 4 could be easier than 60 × 5.
+      expect(work(p)[0]).toMatchObject({ weight: 65, reps: 5 });
     });
     it('the lighter bench on Upper B has its own weight and follows it too, after its last set', () => {
       const light = (reserve: number) => session('2027-01-17', { role: 'light', reps: [8, 12], sets: [[35, 9], [35, 9], [35, 8, reserve]] });
       const heavy = inside(50, 5, 2);
       const up = prescribe(input({ exercise: ex('bench'), role: 'light', history: [light(5), heavy] }));
       expect(up.base).toEqual([8, 12]);
-      expect(work(up).map((s) => [s.weight, s.reps])).toEqual([[37.5, 8], [37.5, 8], [37.5, 8]]);
+      expect(work(up).map((s) => [s.weight, s.reps])).toEqual([[37.5, 9], [37.5, 9], [37.5, 8]]);
       expect(up.reason).toBe('5 or more left at 35 kg, so 37.5 kg today.');
       const same = prescribe(input({ exercise: ex('bench'), role: 'light', history: [light(3), heavy] }));
       expect(work(same)[0].weight).toBe(35);
@@ -360,13 +391,97 @@ describe('progression rules (§5.4)', () => {
     expect(work(l)[0].weight).toBe(42.5);
   });
 
-  it('rule 11: a new rep range starts from the level, at most 5 % above the last 2 weeks', () => {
-    const h = session('2027-01-15', { reps: [8, 10], base: [8, 10], sets: [[40, 10, 3], [40, 10, 3], [40, 10, 3]] });
-    const p = prescribe(input({ exercise: ex('bench'), phase: RE(3), history: [h] }));
-    // Level 40 × (1 + 13/30) = 57.3; for 7 reps at 2.5 left: 57.3 / (1 + 9.5/30) = 43.5 → cap 42 (5 % over 40) → ≤ 42.
-    expect(work(p)[0].weight).toBeLessThanOrEqual(42);
-    expect(work(p)[0].weight).toBeGreaterThanOrEqual(39.5);
-    expect(p.reason).toMatch(/New rep range/);
+  describe('rule 11: a new rep range', () => {
+    const to = (sets: [number, number, number?][], o: Partial<PrescribeInput> = {}) =>
+      prescribe(input({ exercise: ex('bench'), phase: RE(3), history: [session('2027-01-15', { reps: [8, 10], base: [8, 10], sets })], ...o }));
+
+    it('starts from the level, at most 5 % above the last 2 weeks, but at least one step up when the reps go down', () => {
+      // Level 40 × (1 + 12/30) = 56; for 7 reps at 2.5 left: 56 / (1 + 9.5/30) = 42.5. 5 % over 40 is
+      // only 42, less than my smallest step: until 30 December 2026 it stayed at 40 and only the reps dropped.
+      const p = to([[40, 10, 3], [40, 10, 3], [40, 10, 3]]);
+      expect(work(p).map((s) => [s.weight, s.reps])).toEqual([[42.5, 6], [42.5, 6], [42.5, 6]]);
+      expect(p.reason).toBe('New rep range (6–8): 42.5 kg, worked out from your current level.');
+      // Above that the 5 % stays the limit: 60 → 62.5, also with a level that would allow more.
+      expect(work(to([[60, 8, 4], [60, 8, 4]]))[0].weight).toBe(62.5);
+    });
+    it('no step up when the level doesn’t allow it', () => {
+      expect(work(to([[40, 8, 2], [40, 8, 2]]))[0].weight).toBe(40);
+      expect(work(to([[40, 8, 0], [40, 8, 0]]))[0].weight).toBeLessThanOrEqual(40);
+    });
+    it('5 or more left: the reps stay where they were, inside the new range, and it says so', () => {
+      const p = to([[40, 8], [40, 9, 5]]);
+      expect(work(p).map((s) => [s.weight, s.reps])).toEqual([[42.5, 8], [42.5, 8], [42.5, 8]]);
+      expect(p.reason).toBe('New rep range (6–8): 42.5 kg, worked out from your current level. Still 8 reps, because 5 or more were left last time.');
+      // Into the Cut: the heavy set keeps its 6, the lighter sets are the usual ones.
+      const cut = prescribe(input({ exercise: ex('bench'), phase: { type: 'cut' }, history: [session('2027-01-15', { reps: [6, 8], base: [6, 8], sets: [[42.5, 6], [42.5, 6], [42.5, 6, 5]] })] }));
+      expect(work(cut).map((s) => [s.kind, s.weight, s.reps])).toEqual([['heavy', 45, 6], ['lighter', 40, 6], ['lighter', 40, 6]]);
+    });
+    it('a step that’s allowed never gets lost to fewer plate changes', () => {
+      for (let w = 40; w <= 70; w += 2.5) expect(work(to([[w, 8, 5], [w, 8, 5]]))[0].weight, `after ${w} kg`).toBeGreaterThanOrEqual(w + 2.5);
+    });
+    it('after pain or a session below the range the old rules stay: no extra step, reps from the bottom', () => {
+      for (const o of [{ painLately: true }, { painSinceLast: true, painLately: true }]) expect(work(to([[40, 8, 5], [40, 8, 5]], o)).map((s) => [s.weight, s.reps])).toEqual([[40, 6], [40, 6], [40, 6]]);
+      expect(work(to([[40, 8, 5], [40, 7, 5]]))[0]).toMatchObject({ weight: 40, reps: 6 });
+    });
+    it('the person from the review: with a real max of 58 kg, fewer reps always come with more weight', () => {
+      const history: ExerciseHistory[] = [];
+      const first: { kg: number; reps: number; left: number }[] = [];
+      const phases: TrainingPhase[] = [RE(1), RE(2), RE(3), { type: 'cut' }, { type: 'cut' }];
+      phases.forEach((phase, k) => {
+        const today = `2027-01-${String(1 + 7 * k).padStart(2, '0')}`;
+        const p = k ? prescribe(input({ exercise: ex('bench'), phase, history, today, breakDays: 3 })) : undefined;
+        const sets = p ? work(p) : [{ kind: 'work' as const, weight: 40, reps: 8, ask: true }];
+        const does = sets.map((s): LoggedSet => {
+          const can = Math.floor(30 * (58 / s.weight! - 1));
+          return { kind: s.kind, weight: s.weight, reps: Math.min(s.reps, can), reserve: s.ask ? Math.min(5, Math.max(0, can - s.reps)) : undefined };
+        });
+        first.push({ kg: does[0].weight!, reps: does[0].reps, left: Math.floor(30 * (58 / does[0].weight! - 1)) - does[0].reps });
+        history.push({ day: today, exerciseId: 'bench', role: 'heavy', reps: p?.reps ?? [8, 10], base: p?.base ?? [8, 10], lighterOff: p?.lighterOff, sets: does });
+      });
+      // It was 40 × 8, 40 × 6 and 40 × 4, with 7, 8 and then 11 left.
+      const all = first.map((x) => `${x.kg} × ${x.reps}, ${x.left} left`).join('; ');
+      for (let k = 1; k < first.length; k++) if (first[k].reps < first[k - 1].reps) expect(first[k].kg, all).toBeGreaterThan(first[k - 1].kg);
+      for (const x of first) expect(x.left, all).toBeLessThanOrEqual(5);
+    });
+  });
+
+  it('rule 2: nothing left on a barbell lift means the same weight and the same reps (30 December 2026)', () => {
+    const p = prescribe(input({ exercise: ex('bench'), history: [session('2027-01-17', { reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[52.5, 5, 0], [47.5, 7], [47.5, 6, 2]] })] }));
+    expect(work(p)[0]).toMatchObject({ weight: 52.5, reps: 5 });
+    expect(p.reason).toBe('Nothing left last time, so the same again.');
+    // Straight sets and the top of the range too, and never a word about "one more rep".
+    const row = prescribe(input({ exercise: ex('barbell-row'), role: 'accessory', history: [session('2027-01-17', { exerciseId: 'barbell-row', role: 'accessory', reps: [8, 12], sets: [[40, 12], [40, 11], [40, 12, 0]] })] }));
+    expect(work(row).map((s) => [s.weight, s.reps])).toEqual([[40, 12], [40, 11], [40, 12]]);
+    expect(row.reason).toBe('Nothing left last time, so the same again.');
+    // With 1 left it's still one more rep.
+    expect(work(prescribe(input({ exercise: ex('bench'), history: [session('2027-01-17', { reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[52.5, 5, 1]] })] })))[0].reps).toBe(6);
+  });
+
+  it('the end screen talks about next time, never about today or last time (30 December 2026)', () => {
+    const ahead = (id: string, role: Role, phase: TrainingPhase, sets: [number | string, number, number?][], reps: [number, number]) =>
+      prescribe(input({ exercise: ex(id), role, phase, ahead: true, today: '2027-01-17', breakDays: 0, history: [session('2027-01-17', { exerciseId: id, role, reps, base: reps, sets, lighterOff: undefined })] }));
+    expect(ahead('bench', 'heavy', MAINTAIN, [[45, 5, 5]], M).reason).toBe('5 or more left at 45 kg, so 47.5 kg next time.');
+    expect(ahead('bench', 'heavy', MAINTAIN, [[45, 5, 2]], M).reason).toBe('The same weight again. Aim for one more rep.');
+    expect(ahead('bench', 'heavy', MAINTAIN, [[45, 5, 0]], M).reason).toBe('Nothing left, so the same again.');
+    expect(ahead('db-curl', 'accessory', MAINTAIN, [[10, 12, 5], [10, 12, 5], [10, 12, 5]], [10, 20]).reason).toBe('Still finding your weight: 5 or more left with 10 kg, so 12 kg next time.');
+    // Every kind of last workout there is: the reason and the plan stay together, only the words change.
+    for (const [id, role] of [['bench', 'heavy'], ['bench', 'light'], ['barbell-row', 'accessory'], ['db-curl', 'accessory'], ['band-row', 'accessory'], ['assisted-pull-up', 'accessory'], ['push-up', 'accessory'], ['plank', 'accessory']] as const) {
+      if (!libraryExercise(id)) throw new Error(id);
+      const loads = ex(id).load === 'barbell' ? [12.5, 45, 80] : ex(id).load === 'dumbbell' ? [2, 10, 12] : ex(id).load === 'band' || ex(id).load === 'assisted' ? ['green', 'red', 'black'] : [undefined];
+      for (const phase of [RE(3), MAINTAIN])
+        for (const load of loads)
+          for (const n of [3, 6, 12, 25])
+            for (const reserve of [undefined, 0, 1, 2, 3, 5])
+              for (const reps of [[4, 6], [10, 20]] as [number, number][])
+                for (const kind of ['work', 'calibration'] as const) {
+                  const h = session('2027-01-17', { exerciseId: id, role, reps, base: reps, sets: [[load as number, n], [load as number, n, reserve]] });
+                  h.sets = h.sets.map((s) => ({ ...s, kind }));
+                  const one = { exercise: ex(id), role, phase, today: '2027-01-17', breakDays: 0, history: [h] };
+                  const next = prescribe(input({ ...one, ahead: true }));
+                  expect(next.reason, `${id} ${load} × ${n}, ${reserve} left`).not.toMatch(/today|last time|this time/i);
+                  expect({ ...next, reason: '' }).toEqual({ ...prescribe(input(one)), reason: '' });
+                }
+    }
   });
 
   it('rule 12: warm-ups move as few plates as possible', () => {

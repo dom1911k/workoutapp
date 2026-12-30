@@ -2,7 +2,7 @@ import { addDays, daysBetween } from '../lib/day';
 import { fmtChange } from '../lib/num';
 import { PHASE_NAMES, weightBand, type Tracking } from './phases';
 import { round10 } from './targets';
-import { KCAL_PER_KG, REVIEW, SIZE_MINUTES } from './tuning';
+import { KCAL_PER_KG, LIFT_WORD, REVIEW, SIZE_MINUTES } from './tuning';
 import type { PhaseType, Size } from './types';
 
 /**
@@ -105,20 +105,22 @@ export function outsideBand(type: PhaseType, weeks: ReviewWeek[], n: number): 'l
   return undefined;
 }
 
+/** Really less than the week before, not just another weight and other reps. */
+const lower = (a: number, b: number) => b < a * (1 - LIFT_WORD.down);
 /** A lift is falling when its best got lower two weeks running (rule 7). */
 export function falling(l: LiftWeeks, weeks = REVIEW.liftsFallingWeeks): boolean {
   const w = l.weeks.slice(-(weeks + 1));
   if (w.length < weeks + 1 || w.some((x) => x === undefined)) return false;
   const open = l.open?.slice(-(weeks + 1)) ?? [];
-  for (let i = 1; i < w.length; i++) if (!(w[i]! < w[i - 1]!) || open[i]) return false;
+  for (let i = 1; i < w.length; i++) if (!lower(w[i - 1]!, w[i]!) || open[i]) return false;
   return true;
 }
 const liftWord = (l: LiftWeeks): 'up' | 'holding' | 'down' | undefined => {
   const [a, b] = l.weeks.slice(-2);
   if (a === undefined || b === undefined) return undefined;
-  if (b > a * 1.005) return 'up';
+  if (b > a * (1 + LIFT_WORD.up)) return 'up';
   // An easy week isn't a weaker one: with 5 or more left nobody knows what I could have done.
-  if (b < a * 0.995) return l.open?.at(-1) ? undefined : 'down';
+  if (lower(a, b)) return l.open?.at(-1) ? undefined : 'down';
   return 'holding';
 };
 

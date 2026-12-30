@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { heavyStats, reversals, simulateAll, simulationMarkdown } from './simulate';
+import { findingStats, heavyStats, reversals, simulateAll, simulationMarkdown } from './simulate';
 import { heaviestDumbbell, presetGym } from './gym';
 import { libraryExercise } from './library';
 import { LIGHT_EXERCISES, LIGHT_LIMITS, lightMarkdown, lightResult, PEOPLE } from './simulateLight';
@@ -44,11 +44,13 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
     expect(heavyStats(byId('consistent'), 'bench').week16).toBeGreaterThanOrEqual(60);
   });
 
-  it('and stays safe alone: nobody ends a heavy bench with nothing left in more than 10 % of workouts, or below the range in more than 2 %', () => {
-    for (const runs of all) {
-      const h = heavyStats(runs, 'bench');
-      expect(h.empty, `${runs[0].user.name}, 0 left`).toBeLessThanOrEqual(0.1);
-      expect(h.below, `${runs[0].user.name}, below the range`).toBeLessThanOrEqual(0.02);
+  it('the test sets find everyone’s first weight without a failed set, and hardly ever with nothing left (§5.3, 30 December 2026)', () => {
+    for (const lift of ['bench', 'squat'] as const) {
+      const f = findingStats(all, lift);
+      expect(f.tests).toBeGreaterThan(160);
+      expect(f.failed).toBe(0);
+      expect(f.empty / f.tests).toBeLessThanOrEqual(0.01);
+      expect(f.most).toBeLessThanOrEqual(7);
     }
   });
 

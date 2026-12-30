@@ -72,13 +72,15 @@ export const E1RM_MAX_REPS_PLUS_RESERVE = 12;
 export const LEVEL_SESSIONS = 3;
 
 /**
- * §5.3 calibration: sets of 8, building up until about 3–4 are left in reserve.
- * Not in the spec, my choice: with 5+ in reserve the next set is 30 % heavier (at least one
- * step), so a calibration from the empty bar takes about 5 sets instead of 10. At most 7 sets.
+ * §5.3 calibration: sets of 8, building up until about 3–4 are left in reserve, at most 7 sets.
+ * `CALIBRATION_MANY`: in a test set "5 or more" is two answers, 5–9 (stored as 5) and 10+ (stored
+ * as 10), because 5 and 20 left call for very different next weights (30 December 2026).
  */
 export const CALIBRATION_REPS = 8;
 export const CALIBRATION_STOP_RESERVE = 4; // stop once the reserve is this or less
-export const CALIBRATION_JUMP = 0.25; // was 0.3: too often a set near the limit (30 December 2026)
+export const CALIBRATION_MANY = 10;
+/** How much heavier the next test set is: up to this much, but at least this many plate steps. */
+export const CALIBRATION_JUMP = { some: { upTo: 0.1, steps: 1 }, many: { upTo: 0.2, steps: 2 } } as const;
 export const CALIBRATION_MAX_SETS = 7;
 /** Not in the spec: with an old record, calibration starts at this share of the first guess. */
 export const CALIBRATION_START_SHARE = 0.75;
@@ -141,6 +143,8 @@ export const OLD_PRESET_MAX_KG = 24;
 export const TWO_STEPS_MIN_RESERVE = 3;
 /** §5.4 rule 3: below the range twice in a row → take this much off. */
 export const FAIL_TWICE_OFF = 0.1;
+/** §5.4 "5 or more left": from here the weight jumps (rule 4) and the reps stay where they were. */
+export const EASY_RESERVE = 5;
 /** §5.4 rule 4: 5+ in reserve → the jump may be up to this much. */
 export const BIG_JUMP = 0.1;
 /** §5.4 rule 4 (30 December 2026): not within this many days after pain in that movement. */
@@ -151,8 +155,10 @@ export const FULL_BAR = { maxReps: 12, slowReps: 6, tellSteps: 2 } as const;
 export const REENTRY_MIN_RESERVE = 2;
 /** §5.4 rule 9: lighter sets that fall below their range twice get this much lighter. */
 export const LIGHTER_EXTRA_OFF = 0.05;
-/** §5.4 rule 11: a new rep range may go at most this far above the heaviest set of the last 2 weeks. */
+/** §5.4 rule 11: a new rep range may go at most this far above the heaviest set of the last 2 weeks … */
 export const NEW_RANGE_CAP = 0.05;
+/** … but at least this many plate steps up when the reps go down, if my level allows it (30 December 2026). */
+export const FEWER_REPS_STEPS = 1;
 export const NEW_RANGE_CAP_DAYS = 14;
 /** §5.4 rule 12: worked-out weights pick the fewest plate changes within this many kg. */
 export const PLATE_CHANGE_WITHIN_KG = 2.5;
@@ -192,7 +198,7 @@ export const REST_S = { heavy: 180, main: 150, accessory: 75, afterPair: 90, tes
 /** §5.7: rough pace before there is any history, in seconds per set including rest. Easy test sets rest a minute. */
 export const DEFAULT_SET_PACE_S = { main: 210, accessory: 110, test: 120 } as const;
 /** §5.7 (30 December 2026) test sets it usually takes to find a main lift's weight: with an old record or a search to go on from, and from the lightest weight up. */
-export const USUAL_TESTS = { known: 2, none: 5 } as const;
+export const USUAL_TESTS = { known: 3, none: 7 } as const;
 
 /** §5.6 pain levels. */
 export const PAIN = { noteUpTo: 2, swapUpTo: 5, repeatTimes: 3, repeatDays: 21 } as const;
@@ -491,6 +497,11 @@ export const REVIEW = {
   offByKcal: 100,
   maxMoveKcal: 150,
 } as const;
+/**
+ * §8 from one week to the next, as parts of the estimated max: this much more is "up", this much
+ * less "down". One rep is about 2.5 %, so 0.7 % less was only a different weight (30 December 2026).
+ */
+export const LIFT_WORD = { up: 0.005, down: 0.01 } as const;
 /** Not in the spec: a skipped review is offered again the next day, then waits a week. */
 export const REVIEW_OFFER_DAYS = 2;
 

@@ -3,7 +3,7 @@ import { Bandage, Check, CircleAlert, Ellipsis, Info, NotebookPen, Repeat2, Undo
 import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { BigButton, GreenHeader, GreenPage, GreenPill } from '../components/Green';
-import { NumberPanel, ReserveChips } from '../components/inputs';
+import { leftText, NumberPanel, ReserveChips } from '../components/inputs';
 import { BandSwatch, PlateChangeText, Sleeve } from '../components/Plates';
 import { SyncLine } from '../components/SyncLine';
 import { toast } from '../components/Toast';
@@ -270,7 +270,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
           </p>
         )}
       </div>
-      <ReserveChips value={lastAnswered} onChange={(n) => void answer(n)} />
+      <ReserveChips value={lastAnswered} onChange={(n) => void answer(n)} test={lastRow.kind === 'calibration'} />
     </section>
   );
 
@@ -624,7 +624,7 @@ function SessionList({ session, sets, now, bandName }: { session: SessionRow; se
                           {did ? '✓' : next ? '→' : '·'}
                         </span>
                         <span className="min-w-0 flex-1">{did ? setText(i, did.weight, did.reps, bandName(did.band)) : setText(i, p.weight, p.reps, bandName(p.band))}</span>
-                        {p.kind === 'warmup' ? <span className="text-soft">warm-up</span> : did?.reserve !== undefined && <span className="text-soft">{did.reserve} left</span>}
+                        {p.kind === 'warmup' ? <span className="text-soft">warm-up</span> : did?.reserve !== undefined && <span className="text-soft">{leftText(did.reserve, did.kind === 'calibration')} left</span>}
                       </li>
                     );
                   })}

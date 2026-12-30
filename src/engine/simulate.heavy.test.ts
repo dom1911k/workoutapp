@@ -5,16 +5,26 @@ import { prescribe } from './prescribe';
 import { heavyStats, simulate, USERS } from './simulate';
 import type { ExerciseHistory, LoggedSet } from './types';
 
-/** §5.4 rule 4 (30 December 2026) with enough runs to tell chance from the rule. */
+/**
+ * §5.4 rule 4 (30 December 2026) with enough runs to tell chance from the rule. Until then the limit
+ * was 10 % for everyone, but they started from a weight that was too light. From the weight they
+ * really find, 10 % is the limit for the average and 15 % for anyone.
+ */
 describe('how heavy the main lifts get, 60 runs each', () => {
-  it.each(USERS.map((u, k) => [u.name, k] as const))('%s: bench and squat end with 0 left in at most 10 % of workouts, below the range in at most 2 %', (_name, k) => {
+  const empty = { bench: [] as number[], squat: [] as number[] };
+  it.each(USERS.map((u, k) => [u.name, k] as const))('%s: bench and squat end with 0 left in at most 15 % of workouts, below the range in at most 2 %', (_name, k) => {
     const runs = Array.from({ length: 60 }, (_, n) => simulate(USERS[k], 1000 * (k + 1) + n));
     for (const lift of ['bench', 'squat'] as const) {
       const h = heavyStats(runs, lift);
-      expect(h.empty).toBeLessThanOrEqual(0.1);
+      empty[lift].push(h.empty);
+      expect(h.empty).toBeLessThanOrEqual(0.15);
       expect(h.below).toBeLessThanOrEqual(0.02);
     }
   }, 60_000);
+  it.each(['bench', 'squat'] as const)('averaged over everyone, the %s ends with 0 left in at most 10 %', (lift) => {
+    expect(empty[lift]).toHaveLength(USERS.length);
+    expect(empty[lift].reduce((a, b) => a + b) / USERS.length).toBeLessThanOrEqual(0.1);
+  });
 });
 
 describe('the lighter bench on Upper B, 16 weeks, once a week, 100 runs (§5.4 rule 4 and 10)', () => {

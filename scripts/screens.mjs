@@ -1109,7 +1109,7 @@ try {
       await shots(page, 'first-type', scheme, 1);
       await page.getByRole('button', { name: /^Done/ }).click();
       await page.waitForTimeout(400);
-      await tap(page, '5', 'radio');
+      await tap(page, '10+', 'radio');
       await shots(page, 'first-rest', scheme, 1);
       await page.context().close();
       };

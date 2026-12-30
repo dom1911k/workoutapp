@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, Clock, Minus, Plus } from 'lucide-react';
 import { parseNum } from '../lib/num';
+import { CALIBRATION_MANY, EASY_RESERVE } from '../engine/tuning';
+import { Fit } from './ui';
 
 /** The chosen pill in a row is dark (light on the green), the others only text. */
 const pill = (on: boolean) => (on ? 'bg-pick text-on-pick' : 'active:bg-line');
@@ -46,11 +48,14 @@ export const Switch = ({ on }: { on: boolean }) => (
   </span>
 );
 
-/** §5.4: "How many more could you have done?" 0–5+. The chosen one is filled, and named for screen readers. */
-export function ReserveChips({ value, onChange, label = 'How many more could you have done?' }: { value: number | undefined; onChange: (n: number) => void; label?: string }) {
+/** §5.4 an answer in words: "3", "5+"; in a test set "5–9" and "10+" (§5.3). */
+export const leftText = (n: number, test?: boolean) => (test ? (n >= CALIBRATION_MANY ? `${CALIBRATION_MANY}+` : n >= EASY_RESERVE ? `${EASY_RESERVE}–${CALIBRATION_MANY - 1}` : `${n}`) : n >= EASY_RESERVE ? `${EASY_RESERVE}+` : `${n}`);
+
+/** §5.4: "How many more could you have done?" 0–5+, in a test set up to 10+. The chosen one is filled, and named for screen readers. */
+export function ReserveChips({ value, onChange, test, label = 'How many more could you have done?' }: { value: number | undefined; onChange: (n: number) => void; test?: boolean; label?: string }) {
   return (
-    <div className="flex gap-[7px]" role="radiogroup" aria-label={label}>
-      {[0, 1, 2, 3, 4, 5].map((n) => {
+    <div className={`flex ${test ? 'flex-wrap gap-[5px]' : 'gap-[7px]'}`} role="radiogroup" aria-label={label}>
+      {[0, 1, 2, 3, 4, EASY_RESERVE, ...(test ? [CALIBRATION_MANY] : [])].map((n) => {
         const on = value === n;
         return (
           <button
@@ -58,9 +63,9 @@ export function ReserveChips({ value, onChange, label = 'How many more could you
             role="radio"
             aria-checked={on}
             onClick={() => onChange(n)}
-            className={`flex min-h-14 min-w-0 flex-1 items-center justify-center rounded-[28px] text-[19px] font-bold ${on ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}
+            className={`flex min-h-14 items-center justify-center rounded-[28px] font-bold ${test ? 'min-w-[43px] flex-[1_0_auto] px-1 text-[17px] whitespace-nowrap' : 'min-w-0 flex-1 text-[19px]'} ${on ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}
           >
-            {n === 5 ? '5+' : n}
+            {leftText(n, test)}
           </button>
         );
       })}
@@ -184,7 +189,8 @@ function useSteps(onStep: (dir: 1 | -1) => void) {
   return { minus: useHold(() => onStep(-1)), plus: useHold(() => onStep(1)) };
 }
 
-/** A number that can also be typed: tap it. */
+const inBox = (box: HTMLElement) => box.clientWidth;
+/** A number that can also be typed: tap it. Never cut off, also with a large system font. */
 function TapNumber({ value, label, onType, decimal, className }: { value: string; label: string; onType?: (n: number) => void; decimal: boolean; className: string }) {
   const [typing, setTyping] = useState(false);
   if (typing && onType)
@@ -204,8 +210,8 @@ function TapNumber({ value, label, onType, decimal, className }: { value: string
       />
     );
   return (
-    <button onClick={() => onType && setTyping(true)} aria-label={`${label}: ${value}. Tap to type`} className={`max-w-full min-w-16 truncate font-bold ${className}`}>
-      {value}
+    <button onClick={() => onType && setTyping(true)} aria-label={`${label}: ${value}. Tap to type`} className={`flex max-w-full min-w-16 justify-center overflow-hidden font-bold ${className}`}>
+      <Fit width={inBox}>{value}</Fit>
     </button>
   );
 }

@@ -13,7 +13,7 @@ import {
   stepUp,
   type Sleeve,
 } from './plates';
-import { afterFindSet, fromMax, isSmall, ladder, nextSmall, rungOf, workSets, type SmallPlan } from './small';
+import { afterFindSet, fromMax, isSmall, ladder, nextSmall, rungOf, tense, workSets, type SmallPlan } from './small';
 import { bestRecord, currentLevel, firstGuess, notFound, setMaxes, weightFor, type Layoff } from './strength';
 import {
   ACCESSORY_SETS_MAINTAIN,
@@ -21,11 +21,14 @@ import {
   BARBELL_ACCESSORY_REPS,
   BIG_JUMP,
   CALIBRATION_JUMP,
+  CALIBRATION_MANY,
   CALIBRATION_MAX_SETS,
   CALIBRATION_REPS,
   CALIBRATION_START_SHARE,
   CALIBRATION_STOP_RESERVE,
+  EASY_RESERVE,
   FAIL_TWICE_OFF,
+  FEWER_REPS_STEPS,
   FULL_BAR,
   GAP,
   LIGHT_SLOT_MAINTAIN,
@@ -99,6 +102,8 @@ export interface PrescribeInput {
   breakDays?: number;
   /** "3 seconds down, 1 second pause" is on for this exercise: it has reps of its own (§5.4). */
   slow?: boolean;
+  /** For the end screen: the reason is about next time, right after the workout it builds on. */
+  ahead?: boolean;
 }
 
 const weighted = (e: Exercise) => e.load === 'barbell' || e.load === 'dumbbell';
@@ -231,19 +236,20 @@ export type CalibrationStep =
   /** `open`: 5 or more were still left, so it isn't found: after the last test set, or with everything loaded (`all`). */
   | { done: true; level?: number; top: number; open?: boolean; all?: boolean };
 
-/** After a test set of 8 with 5+ left: up to 25 % more, at least one step, two on a barbell. */
-function nextTest(gym: Gym, load: 'barbell' | 'dumbbell', w: number, from?: Sleeve): number {
-  // At least two steps on a barbell (5 kg with my plates), so the empty bar doesn't creep up 2.5 at a time.
-  const min = stepUp(loadsFor(gym, load), w, load === 'barbell' ? 2 : 1);
-  const next = Math.max(w * (1 + CALIBRATION_JUMP), min);
-  // Fewer plate changes, but never for a bigger jump: 60 → 77.5 kg can be a set at the limit.
+/** After a test set of 8 with 5–9 left: up to 10 % more, at least one step. With 10+ left: up to 20 %, at least two. */
+function nextTest(gym: Gym, load: 'barbell' | 'dumbbell', w: number, left: number, from?: Sleeve): number {
+  const jump = left >= CALIBRATION_MANY ? CALIBRATION_JUMP.many : CALIBRATION_JUMP.some;
+  const min = stepUp(loadsFor(gym, load), w, jump.steps);
+  const next = Math.max(w * (1 + jump.upTo), min);
+  // Fewer plate changes, but never for a bigger jump than that.
   return pickWorkedOut(gym, load, next, { from, min, max: next });
 }
 
 /**
- * After each calibration set of 8: with 5+ left, the next set is about 25 % heavier (at least
- * one step, two on a barbell); with 4 or fewer left, or fewer than 8 reps, the weight is found.
- * After 7 sets it stops for today, and goes on next time if it was still easy (30 December 2026).
+ * After each calibration set of 8: with 5–9 left the next set is a little heavier, with 10+ left a
+ * good deal; with 4 or fewer left, or fewer than 8 reps, the weight is found. After 7 sets it
+ * stops for today, and goes on next time if it was still easy: better than a failed set
+ * (30 December 2026).
  */
 export function calibrationNext(gym: Gym, e: Exercise, done: LoggedSet[]): CalibrationStep {
   const cal = done.filter((s) => s.kind === 'calibration');
@@ -259,18 +265,18 @@ export function calibrationNext(gym: Gym, e: Exercise, done: LoggedSet[]): Calib
   if (last.reserve <= CALIBRATION_STOP_RESERVE) return { done: true, level: level(), top: w };
   if (stepSize(loads, w) === 0) return { done: true, level: level(), top: w, open: true, all: true };
   if (cal.length >= CALIBRATION_MAX_SETS) return { done: true, level: level(), top: w, open: true };
-  return { next: nextTest(gym, load, w, load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined) };
+  return { next: nextTest(gym, load, w, last.reserve, load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined) };
 }
 
 /**
  * The last session ended without finding the weight, and there's something heavier to load: the
- * heaviest weight done, to go on from. `easy`: I said so; without an answer it's that weight again.
+ * heaviest weight done, to go on from. `left`: my answer there; without one it's that weight again.
  */
-function unfound(h: ExerciseHistory, loads: number[]): { top: number; easy: boolean } | undefined {
+function unfound(h: ExerciseHistory, loads: number[]): { top: number; left?: number } | undefined {
   if (!notFound(h)) return undefined;
   const tests = h.sets.filter((s) => s.kind === 'calibration');
   const top = Math.max(...tests.map((s) => s.weight ?? 0));
-  return stepSize(loads, top) > 0 ? { top, easy: tests.some((s) => s.weight === top && s.reserve !== undefined) } : undefined;
+  return stepSize(loads, top) > 0 ? { top, left: tests.filter((s) => s.weight === top && s.reserve !== undefined).at(-1)?.reserve } : undefined;
 }
 
 /**
@@ -439,6 +445,7 @@ export function prescribe(i: PrescribeInput): Prescription {
   let back: BackTo | undefined;
   const level = currentLevel(history);
   const gap = gapDays(history, today);
+  const say = tense(i.ahead);
 
   if (!last) {
     if (level !== undefined) {
@@ -465,15 +472,20 @@ export function prescribe(i: PrescribeInput): Prescription {
     // Not found last time (every test set was easy): the test sets go on from there.
     const testedTo = unfound(last, loads);
     if (testedTo !== undefined && !i.painSinceLast && !i.lighterWeek && i.lighten === undefined && (off ?? 0) < GAP.lighterFrom && (gap ?? 0) < GAP.reentryFrom) {
-      const start = testedTo.easy ? nextTest(gym, load, testedTo.top) : testedTo.top;
+      const start = testedTo.left !== undefined ? nextTest(gym, load, testedTo.top, testedTo.left) : testedTo.top;
       return out({
         mode: 'calibrate',
         sets: [...warmups(gym, e, role === 'accessory' ? 'light' : role, start), { kind: 'calibration', weight: start, reps: CALIBRATION_REPS, ask: true, rest: REST_S.test }],
-        reason: testedTo.easy
-          ? `Not found yet: ${fmt(testedTo.top)} kg was still easy last time. Going on from there with ${fmt(start)} kg.`
-          : `Not found yet. ${fmt(start)} kg again, and this time say how many more you had.`,
+        reason: testedTo.left !== undefined
+          ? `Not found yet: ${fmt(testedTo.top)} kg was still easy${say.lastTime}. Going on from there with ${fmt(start)} kg.`
+          : `Not found yet. ${fmt(start)} kg again, and ${say.thisTime} say how many more you had.`,
       });
     }
+    // The reps from last time, for as long as 5 or more are left (30 December 2026).
+    const staying = () => {
+      const r = lastSets.map((s) => Math.min(base[1], Math.max(base[0], s.reps)));
+      return row.lighter ? [Math.min(...r)] : Array.from({ length: setsN }, (_, k) => r[k] ?? r[r.length - 1]);
+    };
     // Every plate is on the bar: the reps go on from where they were, also in a new phase (30 December 2026).
     const allOn = stepSize(loads, lastW) === 0;
     if (slowStart) {
@@ -485,11 +497,19 @@ export function prescribe(i: PrescribeInput): Prescription {
       w = lastW;
       reps = [base[0], Math.max(base[1], FULL_BAR.maxReps)];
       prefill = lastSets.map((s) => Math.max(s.reps, base[0]));
-      reason = `${fmt(w)} kg is everything you can load, so the reps go on from last time.`;
+      reason = `${fmt(w)} kg is everything you can load, so the reps go on from ${i.ahead ? 'here' : 'last time'}.`;
     } else if (!same(last.base ?? last.reps, base)) {
-      // Rule 11: a new rep range (new week of Re-entry, new phase).
-      w = level !== undefined ? fromLevel(i, row, level, history) : lastW;
+      // Rule 11: a new rep range (new week of Re-entry, new phase). Fewer reps must not make it
+      // easier (30 December 2026): then the weight goes up by at least one step, and with 5 or more
+      // left the reps stay. Not after pain or a session below the range.
+      const well = !i.painSinceLast && !i.painLately && !belowRange(last);
+      const fewerReps = base[0] < Math.min(...lastSets.map((s) => s.reps));
+      w = level !== undefined ? fromLevel(i, row, level, history, well && fewerReps ? stepUp(loads, lastW, FEWER_REPS_STEPS) : undefined) : lastW;
       reason = `New rep range (${base[0]}–${base[1]}): ${fmt(w)} kg, worked out from your current level.`;
+      if (well && (lastSets.at(-1)?.reserve ?? 0) >= EASY_RESERVE) {
+        prefill = staying();
+        if (prefill[0] > base[0]) reason += ` Still ${prefill[0]} reps, because 5 or more were left${say.lastTime}.`;
+      }
       // Not in the spec, my addition: after pain or a session below the range, a new rep range
       // never brings a heavier weight either (§12: no weight goes up after a failed session).
       if ((i.painSinceLast || belowRange(last)) && w > lastW) w = lastW;
@@ -499,7 +519,6 @@ export function prescribe(i: PrescribeInput): Prescription {
       const top = lastSets.every((s) => s.reps >= last.reps[1]);
       const lastReserve = lastSets[lastSets.length - 1]?.reserve;
       const below = belowRange(last);
-      prefill = undefined;
       if (lighterOff !== undefined && last.lighterOff !== undefined) {
         lighterOff = last.lighterOff;
         if (prev && lighterBelow(last) && lighterBelow(prev)) lighterOff = kg(last.lighterOff + LIGHTER_EXTRA_OFF);
@@ -514,17 +533,18 @@ export function prescribe(i: PrescribeInput): Prescription {
           reps = base;
           reason = `Below the range twice in a row: ${fmt(w)} kg (about 10 % off) to build back up.`;
         } else {
-          reason = `Fewer reps than the range last time. Same weight again: ${fmt(w)} kg.`;
+          reason = `Fewer reps than the range${say.lastTime}. Same weight again: ${fmt(w)} kg.`;
           prefill = lastSets.map((s) => s.reps);
         }
       } else if (
         // Rule 4 (30 December 2026): "5 or more left" already counts inside the range. Not in a
         // Re-entry and not on the way back after a break: a gradual return matters more there.
-        !top && load === 'barbell' && (lastReserve ?? 0) >= 5 && phase.type !== 'reentry' && !i.painLately && !(last.back && lastW < backGoal(last.back, row, loads)) && stepSize(loads, lastW) > 0
+        !top && load === 'barbell' && (lastReserve ?? 0) >= EASY_RESERVE && phase.type !== 'reentry' && !i.painLately && !(last.back && lastW < backGoal(last.back, row, loads)) && stepSize(loads, lastW) > 0
       ) {
         w = bigJump(loads, lastW);
         reps = base;
-        reason = `5 or more left at ${fmt(lastW)} kg, so ${fmt(w)} kg today.`;
+        prefill = staying();
+        reason = `5 or more left at ${fmt(lastW)} kg, so ${fmt(w)} kg ${say.today}.`;
       } else if (top && (lastReserve ?? row.reserve[0]) >= row.reserve[0]) {
         const step = stepSize(loads, lastW);
         const reentryTooHard = phase.type === 'reentry' && lastReserve !== undefined && lastReserve < REENTRY_MIN_RESERVE;
@@ -534,11 +554,13 @@ export function prescribe(i: PrescribeInput): Prescription {
           reps = [last.reps[0], Math.max(last.reps[1], FULL_BAR.maxReps)];
           prefill = lastSets.map((s) => Math.min(reps[1], s.reps + 1));
           reason = lastSets.every((s) => s.reps >= reps[1]) ? `${reps[1]} reps with ${fmt(w)} kg, everything you can load. The same again.` : `${fmt(w)} kg is everything you can load. Same weight, one more rep.`;
-        } else if ((lastReserve ?? 0) >= 5 && !(load === 'barbell' && i.painLately)) {
-          // Rule 4: 5+ left → up to 10 %.
+        } else if ((lastReserve ?? 0) >= EASY_RESERVE && !(load === 'barbell' && i.painLately)) {
+          // Rule 4: 5+ left → up to 10 %. In a Re-entry from the bottom of the range again, or the
+          // step could leave fewer than the 2 of rule 6.
           w = bigJump(loads, lastW, e.lower && load === 'barbell' ? 2 : 1);
           reps = base;
-          reason = `5 or more left at ${fmt(lastW)} kg, so ${fmt(w)} kg today.`;
+          if (phase.type !== 'reentry') prefill = staying();
+          reason = `5 or more left at ${fmt(lastW)} kg, so ${fmt(w)} kg ${say.today}.`;
         } else if (e.lower && load === 'barbell' && (lastReserve ?? 0) >= TWO_STEPS_MIN_RESERVE) {
           w = stepUp(loads, lastW, 2);
           reps = base;
@@ -549,14 +571,13 @@ export function prescribe(i: PrescribeInput): Prescription {
           reason = `All sets hit ${last.reps[1]} reps with ${lastReserve ?? row.reserve[0]} left, so +${fmt(w - lastW)} kg.`;
         }
       } else {
-        // Rule 2: inside the range.
-        reason = `Same weight as last time. Aim for one more rep.`;
+        // Rule 2: inside the range. Nothing left on a barbell lift: no extra rep (30 December 2026).
         const r = lastSets.map((s) => s.reps);
-        const k = r.findIndex((x) => x < last.reps[1]);
+        const k = lastReserve === 0 ? -1 : r.findIndex((x) => x < last.reps[1]);
         if (k >= 0) r[k] += 1;
         prefill = r;
+        reason = lastReserve === 0 && k < 0 ? `Nothing left${say.lastTime}, so the same again.` : `${say.sameWeight}. ${k >= 0 ? 'Aim for one more rep.' : 'The same reps too.'}`;
       }
-      if (w > lastW) prefill = undefined;
     }
 
     // §5.4 the way back after a break (changed 21 December 2026): faster than normal progress,
@@ -607,7 +628,7 @@ export function prescribe(i: PrescribeInput): Prescription {
       if (same(last.base ?? last.reps, base)) {
         reps = last.reps;
         prefill = deciding(last).map((s) => s.reps);
-      } else prefill = undefined;
+      }
       reason = rested ? `Back in the programme after ${Math.round(gap! / 7)} weeks: your weight from then, ${fmt(w)} kg.` : `After ${off} days off: same weights as last time.`;
     }
   }
@@ -646,15 +667,20 @@ function backGoal(b: BackTo, row: Row, loads: number[]): number {
   return Math.min(b.kg, roundDown(loads, weightFor(b.level, mid, res)));
 }
 
-/** Rule 11: the middle of the range at the target reserve, rounded down, at most 5 % above the last 2 weeks' heaviest set. */
-function fromLevel(i: PrescribeInput, row: Row, level: number, history: ExerciseHistory[]): number {
+/**
+ * Rule 11: the middle of the range at the target reserve, rounded down, at most 5 % above the last
+ * 2 weeks' heaviest set. `atLeast`: one step up from last time, taken when the level allows it,
+ * also past the 5 % and whatever the plate changes.
+ */
+function fromLevel(i: PrescribeInput, row: Row, level: number, history: ExerciseHistory[], atLeast?: number): number {
   const load = i.exercise.load === 'barbell' ? 'barbell' : 'dumbbell';
   const mid = (row.reps[0] + row.reps[1]) / 2;
   const res = (row.reserve[0] + row.reserve[1]) / 2;
   const target = weightFor(level, mid, res);
   const recent = heaviestRecent(history, i.today);
-  const cap = recent !== undefined ? Math.min(target, recent * (1 + NEW_RANGE_CAP)) : target;
-  return pickWorkedOut(i.gym, load, cap, { from: [], max: cap, min: cap - 2.5 });
+  const step = atLeast !== undefined && atLeast <= target ? atLeast : 0;
+  const cap = Math.max(step, recent !== undefined ? Math.min(target, recent * (1 + NEW_RANGE_CAP)) : target);
+  return pickWorkedOut(i.gym, load, cap, { from: [], max: cap, min: Math.max(step, cap - 2.5) });
 }
 
 // ---- Dumbbells, bands and bodyweight (rules 5 and 8, 30 December 2026) ----
@@ -712,7 +738,7 @@ function smallPrescription(i: PrescribeInput, row: Row, h: { all: ExerciseHistor
   let p: SmallPlan;
   if (i.painSinceLast) p = again(kilos ? `Pain was logged in this movement, so the weight stays at ${here}.` : `Pain was logged in this movement, so it stays the same.`);
   else if (h.slowStart) p = { ...again(`Slower now: 3 seconds down, 1 second pause. ${here ? `${here[0].toUpperCase()}${here.slice(1)} again, from` : 'From'} ${SMALL.slowReps} reps.`), reps: [SMALL.slowReps] };
-  else p = nextSmall({ rungs, history: h.sameRole, sets: row.sets, range: row.reps, reserve: row.reserve, seconds: e.seconds, assisted: e.load === 'assisted' });
+  else p = nextSmall({ rungs, history: h.sameRole, sets: row.sets, range: row.reps, reserve: row.reserve, seconds: e.seconds, assisted: e.load === 'assisted', ahead: i.ahead });
 
   // The way back after a break: towards the dumbbell from before, as for the barbell.
   const prevBack = last.back;

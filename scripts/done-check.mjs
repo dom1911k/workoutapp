@@ -27,7 +27,7 @@ const SCREENS = [
   { name: 'font 2', w: 412, h: 915, top: 52, bottom: 24, font: 2 },
 ];
 
-const seen = new Map(SCREENS.map((s) => [s.name, { places: new Set(), hidden: [], scroll: new Set(), wide: new Set(), small: new Set() }]));
+const seen = new Map(SCREENS.map((s) => [s.name, { places: new Set(), hidden: [], scroll: new Set(), wide: new Set(), small: new Set(), cut: new Set() }]));
 let states = 0;
 const endless = [];
 
@@ -71,7 +71,9 @@ try {
               await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: s.top, bottom: s.bottom } });
               await largeFont(page, s.font);
               const m = await page.evaluate(
-                ({ resting, font }) => {
+                async ({ resting, font }) => {
+                  // Text that shrinks to fit does so a frame later.
+                  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
                   const b = [...document.querySelectorAll('button')].find((x) => (resting ? x.textContent.trim() === 'Skip rest' : x.textContent.startsWith('Done')));
                   const r = b.getBoundingClientRect();
                   const at = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 2, r.top + r.height / 2));
@@ -88,6 +90,7 @@ try {
                     shown: r.top >= 0 && r.bottom <= innerHeight && (at === b || b.contains(at)),
                     scroll: box ? box.scrollHeight - box.clientHeight : 0,
                     wide: document.documentElement.scrollWidth - innerWidth,
+                    cut: [...document.querySelectorAll('button[aria-label$="Tap to type"]')].filter((x) => x.firstElementChild.getBoundingClientRect().width > x.clientWidth + 1).map((x) => x.textContent),
                     small: small.map((x) => `${x.getAttribute('aria-label') ?? x.textContent} ${Math.round(x.getBoundingClientRect().width)}×${Math.round(x.getBoundingClientRect().height)}`),
                   };
                 },
@@ -100,6 +103,7 @@ try {
               if (m.scroll > 1) r.scroll.add(`${what}: ${Math.round(m.scroll)} px`);
               if (m.wide > 0) r.wide.add(`${what}: ${m.wide} px`);
               for (const x of m.small) r.small.add(x);
+              for (const x of m.cut) r.cut.add(x);
             }
             await page.setViewportSize({ width: 412, height: 915 });
             await largeFont(page, 1);
@@ -128,6 +132,7 @@ for (const [name, r] of seen) {
   if (r.places.size > 1 || r.hidden.length) bad++;
   if (r.hidden.length) console.log(`  HIDDEN in ${r.hidden.length}: ${r.hidden.slice(0, 4).join('; ')}`);
   if (r.wide.size) (bad++, console.log(`  WIDER than the screen: ${[...r.wide].slice(0, 4).join('; ')}`));
+  if (r.cut.size) (bad++, console.log(`  CUT OFF: ${[...r.cut].join('; ')}`));
   if (r.small.size) (bad++, console.log(`  UNDER 56 dp: ${[...r.small].join('; ')}`));
   console.log(`  the part above scrolls in ${r.scroll.size}${r.scroll.size ? `: ${[...r.scroll].sort((a, b) => parseInt(b.split(': ').at(-1)) - parseInt(a.split(': ').at(-1))).slice(0, process.env.ALL ? 99 : 6).join('; ')}` : ''}`);
 }

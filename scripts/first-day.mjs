@@ -2,7 +2,7 @@
 // foods by search, the first workout with one lift that has an old record and one that hasn't, a
 // pot for two with one serving logged, and the next morning. Then the diary is compared with what
 // was really eaten and lifted. Part of npm run fourweeks; alone: npm run firstday
-import { add, live, num } from './lived.mjs';
+import { add, atTheLimit, live, num } from './lived.mjs';
 
 const DAY = '2027-01-12';
 /** How many more reps there may really be at the end of the first workout. */
@@ -36,6 +36,7 @@ export async function firstDay(browser, url, out) {
     await me.visit(DAY, '17:40');
     const trained = await me.workout({ before: { 'Bench press': [90, 5] } });
     await me.shot('first-day-end');
+    for (const t of atTheLimit(trained.sets)) bad(t);
     for (const [lift, most] of [['Bench press', 4], ['Barbell row', 7]]) {
       const mine = trained.sets.filter((s) => s.name === lift);
       const tests = mine.filter((s) => s.kind === 'calibration');

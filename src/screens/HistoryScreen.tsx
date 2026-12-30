@@ -3,7 +3,7 @@ import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { ask } from '../components/Confirm';
-import { DateField, NumberField, ReserveChips, Seg } from '../components/inputs';
+import { DateField, leftText, NumberField, ReserveChips, Seg } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Button, Empty, Screen, Section, Skeleton } from '../components/ui';
@@ -116,7 +116,7 @@ export function SessionScreen({ nav, id }: { nav: Nav; id: string }) {
                   </span>
                   <span className="flex-1 text-[16px]">
                     {setsLine(item, [{ ...r, kind: 'work' }], bandName)}
-                    {r.reserve !== undefined && <span className="text-soft">, {r.reserve === 5 ? '5+' : r.reserve} left</span>}
+                    {r.reserve !== undefined && <span className="text-soft">, {leftText(r.reserve, r.kind === 'calibration')} left</span>}
                   </span>
                   <span className="text-[15px] font-semibold text-soft">Edit</span>
                 </button>
@@ -153,7 +153,7 @@ function EditSetSheet({ row, weighted, onClose }: { row: SetRow; weighted: boole
     <Sheet title="Correct this set" onClose={onClose}>
       {weighted && <NumberField label="Weight" unit="kg" value={weight} onChange={setWeight} />}
       <NumberField label="Reps" decimal={false} value={reps} onChange={setReps} />
-      <ReserveChips value={reserve} onChange={setReserve} />
+      <ReserveChips value={reserve} onChange={setReserve} test={row.kind === 'calibration'} />
       <div className="flex gap-2">
         <Button
           kind="fill"

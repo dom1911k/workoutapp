@@ -39,7 +39,7 @@ describe('a whole first session (Upper A, Re-entry week 1)', () => {
     expect(bench.safety).toBe(true);
 
     // Calibration: easy until 32.5 kg, then 4 left.
-    s = await doAll(s, (kind, w) => (kind === 'calibration' ? ((w ?? 0) >= 32.5 ? 4 : 5) : 4));
+    s = await doAll(s, (kind, w) => (kind === 'calibration' ? ((w ?? 0) >= 32.5 ? 4 : 10) : 4));
     const sets = await setsOf(s.id);
     const benchSets = sets.filter((x) => x.exerciseId === 'bench');
     expect(benchSets.filter((x) => x.kind === 'calibration').map((x) => x.weight)).toEqual([12.5, 17.5, 22.5, 27.5, 32.5]);
@@ -176,11 +176,13 @@ describe('finding the first weight (§5.3, 30 December 2026)', () => {
     // Not answered yet: the lift isn't over, and the rest is the short one.
     expect(current(r.session, [r.row])!.item.exerciseId).toBe('bench');
     expect(restAfter(r.session, [r.row], x)).toBe(60);
-    const easy = await answerReserve(r.session, r.row, 5);
+    // 5–9 left: one step. 10+ left: two.
+    expect((await answerReserve(r.session, r.row, 5)).session.items[0].sets[1].weight).toBe(15);
+    const easy = await answerReserve(r.session, r.row, 10);
     expect(easy.session.items[0].sets[1].weight).toBe(17.5);
     expect(easy.session.items[0].sets).toHaveLength(2);
     // The answer changed to 3: found, so the rest before the first real set is the long one.
-    s = (await answerReserve(easy.session, { ...r.row, reserve: 5 }, 3)).session;
+    s = (await answerReserve(easy.session, { ...r.row, reserve: 10 }, 3)).session;
     const sets = await setsOf(s.id);
     expect(s.items[0].sets.slice(1).every((p) => p.kind === 'work')).toBe(true);
     expect(restAfter(s, sets, x)).toBe(150);

@@ -627,6 +627,7 @@ export async function nextPrescription(exerciseId: string, role: Role, day = day
     slow: (await slowOn())[e.id],
     phase: c.phase,
     today: day,
+    ahead: true,
     history,
     records: await pastRecords(e.id),
     layoff: s.layoff,

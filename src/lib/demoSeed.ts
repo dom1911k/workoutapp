@@ -92,7 +92,7 @@ export async function session(templateId: string, size: 'full' | 'short' = 'full
     // Dumbbells and bands as planned; the barbell to the top of its range.
     const small = isSmall((await exerciseById(x.item.exerciseId))!);
     const top = x.set.kind === 'warmup' || calib || small ? x.set.reps : x.item.reps[1];
-    const r = await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: top, reserve: x.set.ask || calib ? (calib ? (easy ? 5 : 3) : left(x.item.exerciseId, x.set.weight, top, x.item.reserve[1])) : undefined });
+    const r = await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: top, reserve: x.set.ask || calib ? (calib ? (easy ? 10 : 3) : left(x.item.exerciseId, x.set.weight, top, x.item.reserve[1])) : undefined });
     s = r.session;
   }
   const done = await finishSession(s);

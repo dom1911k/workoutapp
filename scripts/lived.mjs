@@ -36,7 +36,7 @@ export const LIFTS = {
 /** The day their training starts again: from there they get stronger, quicker at first. */
 export const BACK = '2027-01-12';
 
-/** Runs in the page: how many of the planned reps they manage, how many more they really had in them, and what they'd answer (0–5). */
+/** Runs in the page: how many of the planned reps they manage, how many more they really had in them, and what they'd answer (0–5, in a test set also 10 for "10+"). */
 function manage(lifts, back, x) {
   const l = lifts[x.name];
   if (!l) throw new Error(`the made-up person has no strength for “${x.name}”`);
@@ -47,8 +47,12 @@ function manage(lifts, back, x) {
   const load = l.bands ? l.bands[x.band] : x.weight;
   const can = Math.max(1, Math.floor((l.max ? 30 * ((l.max * stronger * form) / load - 1) : l.reps * (2 * stronger - 1) * form) * (1 - 0.05 * x.before)));
   const reps = x.kind === 'warmup' ? x.reps : Math.max(1, Math.min(x.reps, can));
-  return { reps, room: can - reps, left: Math.max(0, Math.min(5, can - reps)), max: l.max && l.max * stronger };
+  return { reps, room: can - reps, left: x.kind === 'calibration' && can - reps >= 10 ? 10 : Math.max(0, Math.min(5, can - reps)), max: l.max && l.max * stronger };
 }
+/** The answer as the button and the history say it: a test set has "5–9" and "10+", every other set "5+". */
+const inWords = (s) => (s.kind === 'calibration' ? { 5: '5–9', 10: '10+' }[s.left] : { 5: '5+' }[s.left]) ?? String(s.left);
+/** §5.3: a set to find the weight must never be a failed one, nor one with nothing left. */
+export const atTheLimit = (sets) => sets.filter((s) => s.kind === 'calibration' && (s.reps < s.planned || s.room <= 0)).map((s) => `${s.name}: a set to find the weight ended at the limit, ${s.weight} kg × ${s.reps} of ${s.planned} with ${s.room} left`);
 
 /** One phone with an empty Rack on it. `quick`: sheets don't slide in (the phone's own "remove animations"). */
 export async function live(browser, url, out, name, { quick = false } = {}) {
@@ -246,7 +250,7 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
       if (s.ask && last && last.left === undefined) {
         // The answer is about the set just done.
         last.left = last.really;
-        const say = last.left === 5 ? '5+' : String(last.left);
+        const say = inWords(last);
         if (s.chosen === say) continue;
         await page.getByRole('radiogroup', { name: /^How many more/ }).getByRole('radio', { name: say, exact: true }).click();
         await page.waitForFunction((n) => document.querySelector('[role=radiogroup][aria-label^="How many more"] [aria-checked=true]')?.innerText.trim() === n, say);
@@ -298,7 +302,7 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
     await page.waitForTimeout(300);
     const end = await look('End');
     say(`workout by hand, ${taps} steps, ${took} min (Get ready said ${says}): ${end.slice(0, 400)}`);
-    for (const n of new Set(sets.map((q) => q.name))) say(`   ${n}: ${sets.filter((q) => q.name === n).map((q) => `${q.kind === 'warmup' ? 'warm-up ' : q.kind === 'calibration' ? 'finding ' : ''}${q.weight ?? q.band ?? ''}${q.weight ?? q.band ? ' × ' : ''}${q.reps}${q.reps < q.planned ? ` of ${q.planned}` : ''}${q.left === undefined ? '' : ` (${q.left === 5 ? '5+' : q.left} left)`}`).join(', ')}`);
+    for (const n of new Set(sets.map((q) => q.name))) say(`   ${n}: ${sets.filter((q) => q.name === n).map((q) => `${q.kind === 'warmup' ? 'warm-up ' : q.kind === 'calibration' ? 'finding ' : ''}${q.weight ?? q.band ?? ''}${q.weight ?? q.band ? ' × ' : ''}${q.reps}${q.reps < q.planned ? ` of ${q.planned}` : ''}${q.left === undefined ? '' : ` (${inWords(q)} left)`}`).join(', ')}`);
     return { sets, took, says, end };
   }
 
@@ -333,7 +337,7 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
   const written = (s) => {
     const kind = { warmup: 'warm-up ', calibration: 'finding ', heavy: 'heavy ', lighter: 'lighter ' }[s.kind] ?? '';
     const load = s.weight ?? s.band;
-    return `${kind}${load === undefined ? '' : `${load} × `}${s.reps}${LIFTS[s.name].seconds ? ' s' : ''}${s.left === undefined ? '' : `, ${s.left === 5 ? '5+' : s.left} left`}`;
+    return `${kind}${load === undefined ? '' : `${load} × `}${s.reps}${LIFTS[s.name].seconds ? ' s' : ''}${s.left === undefined ? '' : `, ${inWords(s)} left`}`;
   };
   /** The history against every set that was really done. */
   async function sameSets(sets) {

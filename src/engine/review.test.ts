@@ -137,6 +137,10 @@ describe('§8 the cards', () => {
     // Lower than last week, but with 5 or more left: that isn't "down".
     const easy = base({ lifts: [{ name: 'Bench press', weeks: [63, 59.5], open: [false, true] }, { name: 'Squat', weeks: [90, 84], open: [true, false] }] });
     expect(reviewCards(easy).training).toBe('4 sessions this week. Squat down.');
+    // 70 kg × 6 with 5 left, then 75 kg × 6 with 2 left: 0.7 % less on paper, and nobody got weaker.
+    const same = base({ lifts: [{ name: 'Squat', weeks: [95.67, 95], open: [false, false] }] });
+    expect(reviewCards(same).training).toBe('4 sessions this week. Squat holding.');
+    expect(falling({ name: 'x', weeks: [96, 95.4, 94.9] })).toBe(false);
     expect(c.food).toBe('About 2,200 kcal and 165 g protein on 6 complete days. No long gaps between meals.');
     expect(c.weight).toBe('Trend −0.50 % this week (−0.4 kg). Inside the expected band.');
   });

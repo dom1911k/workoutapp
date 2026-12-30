@@ -1,4 +1,4 @@
-import { CALIBRATION_REPS, CALIBRATION_STOP_RESERVE, E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, FIRST_GUESS_SHARE, LEVEL_SESSIONS } from './tuning';
+import { CALIBRATION_REPS, CALIBRATION_STOP_RESERVE, E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, EASY_RESERVE, FIRST_GUESS_SHARE, LEVEL_SESSIONS } from './tuning';
 import type { ExerciseHistory, LoggedSet, PastRecord } from './types';
 
 /** How long ago I last trained regularly (§4 step 3). */
@@ -40,14 +40,14 @@ export function setMaxes(sets: LoggedSet[]): (number | undefined)[] {
     return estimatedMax(s.weight, s.reps, Math.min(leftAfter(sets, i) ?? 0, E1RM_MAX_REPS_PLUS_RESERVE - s.reps));
   });
 }
-/** How many more after this set: my answer, or what a later one says about it. */
+/** How many more after this set: my answer, or what a later one says about it. "10+" in a test set counts like "5+" (§5.3). */
 function leftAfter(sets: LoggedSet[], i: number): number | undefined {
   const s = sets[i];
   let left = s.reserve;
   if (left === undefined)
     for (const l of sets.slice(i + 1))
       if (l.kind !== 'warmup' && l.reserve !== undefined && (l.weight ?? 0) >= (s.weight ?? 0) && l.reps >= s.reps) left = Math.min(left ?? Infinity, l.reserve);
-  return left;
+  return left === undefined ? undefined : Math.min(left, EASY_RESERVE);
 }
 /**
  * §8 a lift's best estimated max over a week's sessions. `open`: it's only "at least this much",
@@ -60,7 +60,7 @@ export function weekBest(sessions: LoggedSet[][]): { best?: number; open: boolea
     setMaxes(sets).forEach((m, i) => {
       if (m === undefined || m < (best ?? 0)) return;
       best = m;
-      open = (leftAfter(sets, i) ?? 0) >= 5;
+      open = (leftAfter(sets, i) ?? 0) >= EASY_RESERVE;
     });
   return { best, open };
 }
