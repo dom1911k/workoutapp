@@ -98,7 +98,7 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
     queue: queueFrom(p, next),
     dots,
     exercises: planned.length,
-    phase: st.label,
+    phase: st.line,
     workout: trainedToday || restToday ? 'none' : dots.filled >= p.sessions.length ? 'rest' : 'open',
     active,
     stale: !!active && now - active.touchedAt > STALE_MS,

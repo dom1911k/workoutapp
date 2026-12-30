@@ -480,8 +480,15 @@ try {
       await page.waitForSelector('main h1');
       await tap(page, /^The Re-entry ends/);
       await shots(page, 'today-phase-end', scheme, 1);
+      // Breakfast is in, so the Cut starts tomorrow: Today and the Phase page say so.
+      await page.evaluate(() => window.rackDemo.meal('2026-12-22', 'breakfast', 'Oats with skyr', 520, 29));
       await tap(page, /^On to/);
-      await page.waitForTimeout(3200);
+      await page.waitForTimeout(400);
+      await shots(page, 'today-phase-booked', scheme, 1);
+      await page.waitForTimeout(5200);
+      await tap(page, /^Settings$/);
+      await tap(page, /^Phase/);
+      await shots(page, 'phase-booked', scheme, 1);
 
       // Away from Wednesday to the 30th: Today on a pause, then back home.
       await page.evaluate(() => window.rackDemo.vacation('2026-12-23', '2026-12-30'));

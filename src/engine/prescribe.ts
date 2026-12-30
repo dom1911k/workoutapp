@@ -89,6 +89,8 @@ export interface PrescribeInput {
   layoff: Layoff;
   /** Pain of 3 or more in this movement since it was last done: no progress (§5.6). */
   painSinceLast?: boolean;
+  /** The same within the last BIG_JUMP_PAIN_DAYS: progress goes on, but without the big jump of rule 4. */
+  painLately?: boolean;
   lighterWeek?: boolean;
   /** Weekly review (§8 rule 7, during a Cut): one accessory set fewer. */
   fewerAccessories?: boolean;
@@ -469,6 +471,14 @@ export function prescribe(i: PrescribeInput): Prescription {
           reason = `Fewer reps than the range last time. Same weight again: ${fmt(w)} kg.`;
           prefill = lastSets.map((s) => s.reps);
         }
+      } else if (
+        // Rule 4 (30 December 2026): "5 or more left" already counts inside the range. Not in a
+        // Re-entry and not on the way back after a break: a gradual return matters more there.
+        !top && load === 'barbell' && (lastReserve ?? 0) >= 5 && phase.type !== 'reentry' && !i.painLately && !(last.back && lastW < backGoal(last.back, row, loads)) && stepSize(loads, lastW) > 0
+      ) {
+        w = bigJump(loads, lastW);
+        reps = base;
+        reason = `5 or more left at ${fmt(lastW)} kg, so ${fmt(w)} kg today.`;
       } else if (top && (lastReserve ?? row.reserve[0]) >= row.reserve[0]) {
         const step = stepSize(loads, lastW);
         const reentryTooHard = phase.type === 'reentry' && lastReserve !== undefined && lastReserve < REENTRY_MIN_RESERVE;
@@ -482,13 +492,11 @@ export function prescribe(i: PrescribeInput): Prescription {
           reps = [last.reps[0], base[1] + WIDEN_REPS];
           reason = `The next dumbbell is a big jump, so first more reps: up to ${reps[1]} with ${fmt(w)} kg.`;
           prefill = lastSets.map((s) => Math.min(s.reps + 1, reps[1]));
-        } else if ((lastReserve ?? 0) >= 5) {
+        } else if ((lastReserve ?? 0) >= 5 && !(load === 'barbell' && i.painLately)) {
           // Rule 4: 5+ left → up to 10 %.
-          const big = roundDown(loads, lastW * (1 + BIG_JUMP));
-          const two = e.lower && load === 'barbell' ? stepUp(loads, lastW, 2) : stepUp(loads, lastW);
-          w = Math.max(big, two);
+          w = bigJump(loads, lastW, e.lower && load === 'barbell' ? 2 : 1);
           reps = base;
-          reason = `5 or more left last time, so a bigger jump: +${fmt(w - lastW)} kg.`;
+          reason = `5 or more left at ${fmt(lastW)} kg, so ${fmt(w)} kg today.`;
         } else if (e.lower && load === 'barbell' && (lastReserve ?? 0) >= TWO_STEPS_MIN_RESERVE) {
           w = stepUp(loads, lastW, 2);
           reps = base;
@@ -581,6 +589,9 @@ export function prescribe(i: PrescribeInput): Prescription {
   if (load === 'barbell') work = withSleeves(gym, work, warm.work);
   return out({ sets: [...warm.sets, ...work], reps, lighterOff, reason, back });
 }
+
+/** Rule 4: up to 10 % more, and at least this many steps. */
+const bigJump = (loads: number[], w: number, steps = 1) => Math.max(roundDown(loads, w * (1 + BIG_JUMP)), stepUp(loads, w, steps));
 
 /** §5.4 the weight to climb back to today: the one from before the break at the same reps; at
  *  other reps the same strength, never more than that weight. */

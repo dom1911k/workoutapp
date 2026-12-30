@@ -46,6 +46,11 @@ export interface Phase {
   fewerAccessories?: boolean;
   /** The end question was answered with "ask again later" up to this day. */
   askAfter?: string;
+  /**
+   * What starting this phase moved: where the phases it ended would have ended, the goals it
+   * parked, and its own place in the plan. Changing my mind before its first day puts it back.
+   */
+  before?: { ends: Record<string, string | null>; goals: { id: string; role: string; main?: boolean }[]; order?: number; proposal?: boolean };
   createdAt: number;
 }
 
@@ -158,6 +163,13 @@ export function phaseText(n: PhaseNow): string {
   return `${name}, week ${n.week} of ${n.weeks}`;
 }
 
+/** The phase line on Today: "Cut, week 3 of 8", or "Re-entry, last day. Cut from tomorrow." once that's settled. */
+export function phaseLine(n: PhaseNow, next: Phase | undefined): string {
+  if (!next) return phaseText(n);
+  // An inserted phase only holds the one I'm in: that isn't its last day.
+  return `${next.resumes ? phaseText(n) : `${PHASE_NAMES[n.phase.type]}, last day`}. ${PHASE_NAMES[next.type]} from tomorrow.`;
+}
+
 /** What the training rules need (§5.4): Re-entry by week, the others by type. */
 export function trainingPhaseOf(n: PhaseNow | undefined): TrainingPhase {
   if (!n) return { type: 'maintain' };
@@ -227,10 +239,13 @@ export function cutWeeks(p: Phase, phases: Phase[], pauses: Pause[], today: stri
   return Math.floor(n / 7);
 }
 
-/** The end question, if it's due today. Planned phases in plan order. */
+/** The phase that's already chosen and starts after today (usually tomorrow morning). */
+export const bookedPhase = (phases: Phase[], today: string) => phases.find((p) => p.start !== undefined && p.start > today);
+
+/** The end question, if it's due today and not answered yet. Planned phases in plan order. */
 export function endQuestion(phases: Phase[], pauses: Pause[], today: string): EndQuestion | undefined {
   const n = phaseNow(phases, pauses, today);
-  if (!n || n.paused) return undefined;
+  if (!n || n.paused || bookedPhase(phases, today)) return undefined;
   if (n.phase.askAfter && today < n.phase.askAfter) return undefined;
   const plan = planned(phases);
   const next = n.then ?? plan[0];
@@ -244,6 +259,15 @@ export function endQuestion(phases: Phase[], pauses: Pause[], today: string): En
 /** The plan: phases not started yet, in order. */
 export const planned = (phases: Phase[]) => phases.filter((p) => !p.start).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
+/** A phase that hasn't had a day yet, back in the plan: at the front unless `order` says where. */
+export const backToPlan = (p: Phase, phases: Phase[], order = Math.min(1, ...planned(phases).map((x) => x.order ?? 0)) - 1): Phase => ({
+  ...p,
+  start: undefined,
+  end: undefined,
+  before: undefined,
+  proposal: p.before?.proposal,
+  order,
+});
 
 /**
  * The day a change starts: today if nothing of today depends on the old phase yet (no food

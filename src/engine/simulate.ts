@@ -7,7 +7,7 @@ import { prescribe } from './prescribe';
 import { suggest, weekTrendPct, type ReviewWeek, type Suggestion } from './review';
 import { bestOf } from './strength';
 import { burnOf, dayTargets, tooLittle, type Body, type DayIntake, type Targets } from './targets';
-import { AFTER_PAUSE_NOT_JUDGED_DAYS, GAP, LEARN, REENTRY_WEEKS_BY_GAP_DAYS, REVIEW, SNACK_SHARE } from './tuning';
+import { AFTER_PAUSE_NOT_JUDGED_DAYS, BIG_JUMP_PAIN_DAYS, GAP, LEARN, REENTRY_WEEKS_BY_GAP_DAYS, REVIEW, SNACK_SHARE } from './tuning';
 import type { ExerciseHistory, LoggedSet } from './types';
 
 /**
@@ -96,6 +96,8 @@ export interface SimWeek {
   used: number;
   bench?: string;
   squat?: string;
+  /** The heavy weight each lift is at by the end of the week, also when it didn't come up in it. */
+  kg: Record<Lift['id'], number>;
   suggestion?: string;
   notes: string[];
 }
@@ -114,6 +116,8 @@ export interface SimRun {
   kcalChanges: { week: number; kcal: number }[];
   /** After a vacation or a stop: in which week back each lift reached its weight from before (§5.4). */
   backIn?: { bench?: number; squat?: number };
+  /** Workouts with this lift heavy: how many, how many ended it with nothing left, and in how many it fell below the range. */
+  heavy: Record<Lift['id'], { workouts: number; empty: number; below: number }>;
 }
 
 interface Lift {
@@ -193,7 +197,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
     const today = day(i);
     const wd = i % 7;
     if (wd === 0) {
-      week = { week: i / 7 + 1, phase: '', sessions: 0, complete: 0, weighIns: 0, realBurn: 0, used: 0, notes: [] };
+      week = { week: i / 7 + 1, phase: '', sessions: 0, complete: 0, weighIns: 0, realBurn: 0, used: 0, kg: { bench: 0, squat: 0 }, notes: [] };
       weeks.push(week);
       changesThisWeek = 0;
     }
@@ -310,6 +314,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       week!.ate = done.length ? Math.round(done.reduce((s, f) => s + f.kcal, 0) / done.length / 10) * 10 : undefined;
       week!.bench = liftWords(lifts[0], day(i - 6), today);
       week!.squat = liftWords(lifts[1], day(i - 6), today);
+      week!.kg = { bench: lifts[0].history.at(-1)!.sets[0].weight!, squat: lifts[1].history.at(-1)!.sets[0].weight! };
       if (!paused && !away) review(i, now, t);
       week!.learned = learned;
       week!.used = Math.round(burnOf(bodyNow(), burnAdjust) / 10) * 10;
@@ -331,7 +336,12 @@ export function simulate(user: SimUser, seed: number): SimRun {
     }
   }
 
-  return { user, seed, weeks, tooLittleDay, week12: learnedAt12, violations, suggestions, backIn, kcalChanges };
+  const heavyOf = (l: Lift) => {
+    // The set that decides: the heavy one, in the Re-entry the last one. Not the one before the start.
+    const hs = l.history.slice(1).map((h) => ({ h, sets: h.sets.some((s) => s.kind === 'heavy') ? h.sets.filter((s) => s.kind === 'heavy') : h.sets }));
+    return { workouts: hs.length, empty: hs.filter((x) => x.sets.at(-1)!.reserve === 0).length, below: hs.filter((x) => x.sets.some((s) => s.reps < x.h.reps[0])).length };
+  };
+  return { user, seed, weeks, tooLittleDay, week12: learnedAt12, violations, suggestions, backIn, kcalChanges, heavy: { bench: heavyOf(lifts[0]), squat: heavyOf(lifts[1]) } };
 
   // ---- Helpers that use the run's state ----
 
@@ -361,6 +371,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       records: [],
       layoff: 'longer',
       painSinceLast: painSince,
+      painLately: pain.some((p) => p.lift === l.id && daysBetween(p.day, today) <= BIG_JUMP_PAIN_DAYS),
       fewerAccessories: n.phase.fewerAccessories,
       lighten: lighten && l.id === 'bench' && today < lighten.until ? lighten.kg : undefined,
       breakDays: breakSince(last.day, today),
@@ -516,7 +527,8 @@ export function simulateAll(runs = 10, users = USERS): SimRun[][] {
 
 const n0 = (x?: number) => (x === undefined ? '–' : x.toLocaleString('en-GB'));
 
-export function simulationMarkdown(all: SimRun[][]): string {
+/** `many`: more runs of the same people, for how heavy the lifts get (10 runs are too few to judge that). */
+export function simulationMarkdown(all: SimRun[][], many = all): string {
   const out: string[] = [];
   out.push('# Simulation: 16 weeks, 8 made-up people');
   out.push('');
@@ -528,7 +540,22 @@ export function simulationMarkdown(all: SimRun[][]): string {
   out.push('');
   out.push('## What it proves (all runs)');
   out.push('');
-  for (const line of checks(all)) out.push(`- ${line}`);
+  for (const line of checks(all, many)) out.push(`- ${line}`);
+  out.push('');
+  out.push('## How heavy the main lifts get');
+  out.push('');
+  out.push(`The heavy set in kg, averaged over ${many[0].length} runs, and in how many workouts it was too much: nothing left, or fewer reps than the range.`);
+  for (const [lift, name] of [['bench', 'Bench press'], ['squat', 'Back squat']] as const) {
+    out.push('');
+    out.push(`| ${name} | Week 8 | Week 12 | Week 16 | 0 left | Below the range |`);
+    out.push('|---|---|---|---|---|---|');
+    for (const runs of many) {
+      const h = heavyStats(runs, lift);
+      const kg = (x: number) => (Math.round(x * 10) / 10).toString();
+      const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+      out.push(`| ${runs[0].user.name} | ${kg(h.week8)} | ${kg(h.week12)} | ${kg(h.week16)} | ${pct(h.empty)} | ${pct(h.below)} |`);
+    }
+  }
   for (const runs of all) {
     const run = runs[0];
     out.push('');
@@ -562,6 +589,13 @@ function describe(u: SimUser, run: SimRun): string {
   return `${base[u.id]}${off !== undefined && u.id !== 'consistent' ? ` (Really burns about ${off > 0 ? '+' : ''}${off} kcal compared with the formula.)` : ''} First of ${10} runs shown.`;
 }
 
+/** How heavy a lift gets, averaged over the runs, and how often its heavy set was too much. */
+export function heavyStats(runs: SimRun[], lift: 'bench' | 'squat') {
+  const at = (week: number) => runs.reduce((s, r) => s + r.weeks[week - 1].kg[lift], 0) / runs.length;
+  const sum = (k: 'workouts' | 'empty' | 'below') => runs.reduce((s, r) => s + r.heavy[lift][k], 0);
+  return { week8: at(8), week12: at(12), week16: at(16), empty: sum('empty') / Math.max(1, sum('workouts')), below: sum('below') / Math.max(1, sum('workouts')) };
+}
+
 /** Calorie changes taken back (the other way) within this many weeks. */
 export function reversals(r: SimRun, weeks = 3): { from: number; to: number }[] {
   const out: { from: number; to: number }[] = [];
@@ -573,7 +607,7 @@ export function reversals(r: SimRun, weeks = 3): { from: number; to: number }[] 
 }
 
 /** The §12 properties across all runs, as sentences with the numbers. */
-export function checks(all: SimRun[][]): string[] {
+export function checks(all: SimRun[][], many = all): string[] {
   const flat = all.flat();
   const v = flat.flatMap((r) => r.violations.map((x) => `${r.user.name}: ${x}`));
   const lines: string[] = [];
@@ -601,5 +635,14 @@ export function checks(all: SimRun[][]): string[] {
   lines.push(`2-week vacation in a Cut: bench and squat were back at their weights from before the vacation by the 2nd week back in ${vacOk} of ${vac.length} runs (must be all). Week back, bench: ${vac.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${vac.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
   const stop = all.find((x) => x[0].user.id === 'stops')!;
   lines.push(`Stops for 5 weeks: week back in which the weight from before was reached, bench: ${stop.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${stop.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
+  // §5.4 rule 4, changed 30 December 2026: fast enough when it's too light, and still safe alone.
+  const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+  lines.push(`Consistent person: the heavy bench is at ${Math.round(heavyStats(con, 'bench').week16 * 10) / 10} kg in week 16, averaged over the ${con.length} runs (must be 60 or more).`);
+  for (const [lift, name] of [['bench', 'bench'], ['squat', 'squat']] as const) {
+    const s = many.map((runs) => ({ who: runs[0].user.name, ...heavyStats(runs, lift) }));
+    const e = s.reduce((a, b) => (b.empty > a.empty ? b : a));
+    const b = s.reduce((x, y) => (y.below > x.below ? y : x));
+    lines.push(`Over ${many[0].length} runs per person, the heavy ${name} never ended with nothing left in more than ${pct(e.empty)} of anyone’s workouts (${e.who}; at most 10% allowed), and never fell below the range in more than ${pct(b.below)} (${b.who}; at most 2% allowed).`);
+  }
   return lines;
 }

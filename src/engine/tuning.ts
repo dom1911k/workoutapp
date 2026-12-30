@@ -106,6 +106,8 @@ export const TWO_STEPS_MIN_RESERVE = 3;
 export const FAIL_TWICE_OFF = 0.1;
 /** §5.4 rule 4: 5+ in reserve → the jump may be up to this much. */
 export const BIG_JUMP = 0.1;
+/** §5.4 rule 4 (30 December 2026): not within this many days after pain in that movement. */
+export const BIG_JUMP_PAIN_DAYS = 14;
 /** §5.4 rule 5: a step bigger than this share of the weight widens the rep range first … */
 export const STEP_TOO_BIG = 0.1;
 /** … by this many reps at the top. */
@@ -497,8 +499,10 @@ export const AI_SERVER_FALLBACK = true;
  * §6.6 "only if nothing fits, use the AI's own number": a food from my foods or the database fits
  * when its calories per 100 g are within ×1.6 of the AI's, or within 60 kcal. Beyond that the match
  * is wrong (often raw against cooked) and the AI's own number is used, marked. My choice.
+ * Protein has to fit as well (30 December 2026): within 3 g per 100 g or within 25 % of the AI's
+ * number, whichever is more. By calories alone, bulgogi became canned beef with 10 g more protein.
  */
-export const AI_MATCH_FIT = { ratio: 1.6, kcal: 60 } as const;
+export const AI_MATCH_FIT = { ratio: 1.6, kcal: 60, protein: 3, proteinShare: 0.25 } as const;
 /** How many search results are tried per food before using the AI's own number. */
 export const AI_MATCH_TRIES = 6;
 /** §6.6 the − and + next to the grams: 5 g steps below 100 g, 10 g below 300 g, 25 g above. */

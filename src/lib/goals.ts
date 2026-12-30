@@ -32,11 +32,11 @@ async function benchLevels() {
   return { now, best };
 }
 
-/** The new phase's preset goals, unless it has goals already. Old phases' goals are parked. */
+/** The new phase's preset goals, unless it has some running already. Old phases' goals are parked. */
 export async function goalsForPhase(p: Phase, today = dayKey()) {
   if (p.resumes) return;
   const goals = await allGoals();
-  if (goals.some((g) => g.phaseId === p.id)) return;
+  if (goals.some((g) => g.phaseId === p.id && g.role !== 'parked')) return;
   for (const g of active(goals)) await saveGoal({ ...g, role: 'parked', main: false });
   const { ensureDayTargets } = await import('./targets');
   const [t, settings] = [await ensureDayTargets(today), await getSettings()];

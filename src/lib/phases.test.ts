@@ -2,10 +2,12 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { presetGym } from '../engine/gym';
 import { db, setMeta } from './db';
-import { allPauses, allPhases, answerEnd, answerGap, changePhase, endPause, endQuestionNow, ensurePhases, gapNow, insertPhase, planOf, startPause, startPhases, steer, updatePhase, usedToday } from './phases';
+import { allPauses, allPhases, answerEnd, answerGap, cancelBooked, changePhase, endPause, endQuestionNow, ensurePhases, gapNow, insertPhase, planOf, startPause, startPhases, steer, updatePhase, usedToday } from './phases';
 import { addEntry } from './food';
 import { defaultSettings, saveGym, saveSettings } from './training';
-import { endQuestion } from '../engine/phases';
+import { endQuestion, type EndQuestion, type Phase } from '../engine/phases';
+import { active } from '../engine/goals';
+import { allGoals, ensureGoals } from './goals';
 
 const START = '2027-01-04';
 
@@ -98,6 +100,133 @@ describe('§2 phases in storage', () => {
     expect(q.reason).toBe('end');
     await answerEnd('next', q, day);
     expect((await steer(day)).label).toBe('Maintain, week 1 of 2');
+  });
+});
+
+describe('§2 what I chose for tomorrow is safe (30 December 2026)', () => {
+  /** The last evening of the Re-entry: dinner is logged, so changes start tomorrow. */
+  const last = '2027-01-24';
+  const next = '2027-01-25';
+  /** The card as it was before I answered, still open on another device. */
+  let old: EndQuestion;
+  const plan = async () => planOf(await allPhases()).map((p) => `${p.type} ${p.weeks}`);
+  const label = async (day: string) => (await steer(day)).label;
+  /** Without the times of writing, which an undo may change. */
+  const rows = async () => ({ phases: await db.phases.toArray(), goals: await db.goals.toArray(), changes: await db.changes.toArray() });
+  beforeEach(async () => {
+    await ensurePhases(START);
+    await ensureGoals(START);
+    await addEntry({ day: last, meal: 'dinner', kind: 'food', name: 'Chili', kcal: 700, protein: 40 });
+    old = (await endQuestionNow(last))!;
+  });
+  const cutTomorrow = async () => answerEnd('next', old, last);
+
+  it('after “On to Cut” the card is gone, and Today and the message say what happens', async () => {
+    expect((old.next as Phase).type).toBe('cut');
+    expect((await cutTomorrow())!.text).toBe('Cut starts tomorrow.');
+    expect(await endQuestionNow(last)).toBeUndefined();
+    const st = await steer(last);
+    expect(st.line).toBe('Re-entry, last day. Cut from tomorrow.');
+    expect(st.label).toBe('Re-entry, week 3 of 3');
+    expect((await steer(next)).line).toBe('Cut, week 1 of 8');
+  });
+
+  it('“On to Maintain” the same evening: the Cut goes back to the front of the plan', async () => {
+    await cutTomorrow();
+    const maintain = planOf(await allPhases())[0];
+    const r = await answerEnd('next', { reason: 'end', breakFirst: false, next: maintain }, last);
+    expect(r!.text).toBe('Maintain starts tomorrow.');
+    expect(await label(next)).toBe('Maintain, week 1 of 2');
+    expect(await plan()).toEqual(['cut 8']);
+  });
+
+  it('“2 weeks maintain” the same evening: the Cut goes back to the front of the plan', async () => {
+    await cutTomorrow();
+    const r = await answerEnd('break', { reason: 'end', breakFirst: false }, last);
+    expect(r!.text).toBe('Maintain starts tomorrow, for 2 weeks.');
+    expect(await label(next)).toBe('Maintain, week 1 of 2');
+    expect(await plan()).toEqual(['cut 8', 'maintain 2']);
+  });
+
+  it('“2 weeks longer” the same evening: the Cut waits in the plan, the Re-entry really goes on', async () => {
+    await cutTomorrow();
+    const r = await answerEnd('extend', old, last);
+    expect(r!.text).toBe('Re-entry is 2 weeks longer, until Sun 7 Feb.');
+    expect(await label(next)).toBe('Re-entry, week 4 of 5');
+    expect(await label('2027-02-07')).toBe('Re-entry, week 5 of 5');
+    expect(await plan()).toEqual(['cut 8', 'maintain 2']);
+    expect((await endQuestionNow('2027-02-07'))?.reason).toBe('end');
+  });
+
+  it('Undo puts everything back, after the first answer and after a second one', async () => {
+    const start = await rows();
+    const first = (await cutTomorrow())!;
+    const chosen = await rows();
+    expect(chosen).not.toEqual(start);
+    const second = (await answerEnd('break', { reason: 'end', breakFirst: false }, last))!;
+    await second.undo();
+    expect(await rows()).toEqual(chosen);
+    await first.undo();
+    expect(await rows()).toEqual(start);
+    expect((await endQuestionNow(last))?.reason).toBe('end');
+    for (const a of ['extend', 'later'] as const) {
+      await (await answerEnd(a, old, last))!.undo();
+      expect(await rows()).toEqual(start);
+    }
+  });
+
+  it('on the Phase page I can stay after all, also after changing my mind twice', async () => {
+    const goals = active(await allGoals()).map((g) => g.id);
+    expect(goals.length).toBeGreaterThan(0);
+    await cutTomorrow();
+    await changePhase({ type: 'maintain', weeks: 3 }, last);
+    await cancelBooked(last);
+    expect(await label(next)).toBe('Re-entry, week 4, planned 3');
+    expect((await endQuestionNow(last))?.reason).toBe('end');
+    expect(await plan()).toEqual(['cut 8', 'maintain 2']);
+    expect(active(await allGoals()).map((g) => g.id)).toEqual(goals);
+  });
+
+  it('choosing the same phase again changes its weeks, not the plan', async () => {
+    await cutTomorrow();
+    await changePhase({ type: 'cut', weeks: 6 }, last);
+    expect(await label(next)).toBe('Cut, week 1 of 6');
+    expect(await plan()).toEqual(['maintain 2']);
+    await cancelBooked(last);
+    expect(await plan()).toEqual(['cut 6', 'maintain 2']);
+  });
+
+  it('a Cut that went back to the plan still brings its goals when it starts', async () => {
+    await cutTomorrow();
+    await answerEnd('break', { reason: 'end', breakFirst: false }, last);
+    const cut = planOf(await allPhases())[0];
+    await changePhase({ type: 'cut', plannedId: cut.id }, '2027-02-08');
+    const mine = active(await allGoals());
+    expect(mine.map((g) => g.phaseId)).toEqual(mine.map(() => cut.id));
+    expect(mine.length).toBeGreaterThan(0);
+  });
+
+  it('dinner taken back out: the other phase starts today and nothing takes over tomorrow', async () => {
+    await cutTomorrow();
+    await db.foodLog.clear();
+    await changePhase({ type: 'build' }, last);
+    expect(await label(last)).toMatch(/^Build, week 1/);
+    expect(await label(next)).toMatch(/^Build, week 1/);
+    expect(await plan()).toEqual(['cut 8', 'maintain 2']);
+  });
+
+  it('a break in a long Cut: the Cut only waits, and the card is gone too', async () => {
+    await changePhase({ type: 'cut', weeks: 12 }, '2027-02-01');
+    const day = '2027-04-11';
+    await addEntry({ day, meal: 'dinner', kind: 'food', name: 'Chili', kcal: 700, protein: 40 });
+    const q = (await endQuestionNow(day))!;
+    expect(q.reason).toBe('long-cut');
+    expect((await answerEnd('break', q, day))!.text).toBe('2 weeks of Maintain start tomorrow. The Cut waits.');
+    expect(await endQuestionNow(day)).toBeUndefined();
+    expect((await steer(day)).line).toBe('Cut, week 10 of 12. Maintain from tomorrow.');
+    // “Keep cutting” on a card that was still open: the break doesn't start.
+    await answerEnd('keep-cutting', q, day);
+    expect(await label('2027-04-12')).toBe('Cut, week 11 of 12');
   });
 });
 

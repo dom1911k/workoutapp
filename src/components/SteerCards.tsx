@@ -98,7 +98,7 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
   const n = st.now!;
   const name = PHASE_NAMES[n.phase.type];
   const next = nextName(q.next);
-  const go = (a: Parameters<typeof answerEnd>[0]) => () => void answerEnd(a, q).then(() => toast('Done. Changes start now, or tomorrow morning if today is under way.', 3000));
+  const go = (a: Parameters<typeof answerEnd>[0]) => () => void answerEnd(a, q).then((r) => r && toast(r.text, { undo: r.undo }));
   if (q.reason === 'long-cut')
     return (
       <div className="space-y-3">

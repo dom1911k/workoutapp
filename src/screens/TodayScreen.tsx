@@ -204,7 +204,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
     <Screen
       title={weekday(today)}
       meta={
-        <button onClick={() => nav.open('phase')} className="-mb-2 block max-w-full truncate pb-2 text-left active:opacity-60">
+        <button onClick={() => nav.open('phase')} className={`-mb-2 block max-w-full pb-2 text-left active:opacity-60 ${s.st.booked ? 'leading-snug' : 'truncate'}`}>
           {afterMidnight(now) ? 'after midnight, the day before still counts' : o.phase}
         </button>
       }

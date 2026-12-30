@@ -22,6 +22,8 @@ export interface Goal {
   main?: boolean;
   /** The phase it came with (or was set in). */
   phaseId?: string;
+  /** The phase brought it by itself; I didn't set it up. */
+  preset?: boolean;
   /** When it was set: progress counts from here. */
   since: string;
   /** Lift: the exercise and weight × reps (or an estimated max when reps is missing). */
@@ -85,7 +87,7 @@ export interface PresetContext {
  * The others are my choice in the same spirit.
  */
 export function presetGoals(type: PhaseType, c: PresetContext, newId: () => string): Goal[] {
-  const g = (o: Omit<Goal, 'id' | 'since' | 'phaseId' | 'createdAt'>): Goal => ({ id: newId(), since: c.today, phaseId: c.phaseId, createdAt: Date.now(), ...o });
+  const g = (o: Omit<Goal, 'id' | 'since' | 'phaseId' | 'createdAt'>): Goal => ({ id: newId(), since: c.today, phaseId: c.phaseId, preset: true, createdAt: Date.now(), ...o });
   const benchNow = c.bench?.now;
   const sessions = (role: GoalRole, main = false) => g({ kind: 'sessions', role, main, target: c.perWeek ?? SESSIONS_PER_WEEK });
   const weight = (t: PhaseType, role: GoalRole, main = false) => {

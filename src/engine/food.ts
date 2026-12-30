@@ -36,8 +36,8 @@ export interface MealItem extends Macros {
   prep?: 'raw' | 'cooked';
   /** §6.6 nothing in my foods or the database fitted, so these are the AI helper's own numbers. */
   guess?: boolean;
-  /** §6.6 what the AI helper called it, when the food it was matched to has another name. */
-  said?: string;
+  /** §6.6 the AI helper's food keeps its own name; this is the food its numbers come from. */
+  from?: string;
 }
 
 export type EntryKind = 'food' | 'skipped' | 'unknown';

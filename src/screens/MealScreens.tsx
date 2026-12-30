@@ -7,7 +7,7 @@ import { ask } from '../components/Confirm';
 import { FoodFlow, per100Line, PrepTag, type FoodTarget } from '../components/FoodFlow';
 import { numbers } from '../components/FoodSheets';
 import { PotSheet } from '../components/PotSheet';
-import { DescribeSheet } from '../components/AiSheets';
+import { DescribeSheet, NumbersFrom } from '../components/AiSheets';
 import { useAi } from '../lib/ai';
 import { NumberField, Seg, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
@@ -410,6 +410,7 @@ function ItemSheet({ item, onChange, onRemove, onSwap, onClose }: { item: MealIt
         <>
           <p className="text-[15px] text-soft">
             {item.prep && <PrepTag prep={item.prep} />} {per100Line(item.per100 as Per100)}
+            <NumbersFrom item={item} />
           </p>
           <NumberField label="Amount" unit="g" decimal={false} autoFocus={item.grams === undefined} value={item.grams} onChange={(g) => onChange(g ? regram(item, g) : { ...item, grams: undefined, kcal: undefined, protein: undefined, carbs: undefined, fat: undefined })} />
           <p className="text-[15px]">{item.grams ? numbers(item) : 'Type the grams.'}</p>

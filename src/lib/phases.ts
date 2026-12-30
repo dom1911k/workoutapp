@@ -1,10 +1,13 @@
 import {
   backHomeDue,
+  backToPlan,
+  bookedPhase,
   defaultTracking,
   defaultWeeks,
   endQuestion,
   gapQuestion,
   PHASE_NAMES,
+  phaseLine,
   phaseNow,
   phaseText,
   planned,
@@ -17,6 +20,7 @@ import {
   type Tracking,
 } from '../engine/phases';
 import { BREAK_WEEKS, EXTEND_WEEKS, FIRST_PLAN, GAP } from '../engine/tuning';
+import type { Goal } from '../engine/goals';
 import type { PhaseType, TrainingPhase } from '../engine/types';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta, newId, setMeta } from './db';
@@ -48,6 +52,10 @@ export interface Steer {
   now?: PhaseNow;
   /** "Cut, week 3 of 8", "Paused, away until 10 Jan". */
   label: string;
+  /** The same for Today, with what's settled for tomorrow: "Re-entry, last day. Cut from tomorrow." */
+  line: string;
+  /** Already chosen, starts tomorrow morning. */
+  booked?: Phase;
   training: TrainingPhase;
   lighterWeek: boolean;
 }
@@ -68,7 +76,9 @@ export async function steer(today = dayKey()): Promise<Steer> {
   const now = phaseNow(phases, pauses, today);
   const lighterWeek = !!settings && inLighterWeek(settings, today);
   const label = !now ? 'Maintain' : now.paused ? pauseText(now.paused) : phaseText(now) + (lighterWeek ? ', lighter week' : '');
-  return { today, phases, pauses, now, label, training: trainingPhaseOf(now), lighterWeek };
+  const booked = bookedPhase(phases, today);
+  const line = now && !now.paused && booked ? phaseLine(now, booked) : label;
+  return { today, phases, pauses, now, label, line, booked, training: trainingPhaseOf(now), lighterWeek };
 }
 
 /** A meal that's only planned (§6.2) isn't something I logged. */
@@ -150,22 +160,38 @@ export interface PhaseChoice {
 /**
  * Change phase (§2). Starts today if nothing of today depends on the old one yet, otherwise
  * tomorrow morning. The old phase ends; an inserted phase it was holding for ends with it.
+ * A phase that hasn't had a single day is never lost: it goes back to the front of the plan.
  * Returns the first day.
  */
 export async function changePhase(c: PhaseChoice, today = dayKey()): Promise<string> {
   const from = startDay(today, await usedToday(today));
   const phases = await allPhases();
-  const base = c.plannedId ? phases.find((p) => p.id === c.plannedId) : undefined;
+  const goals = (await db.goals.toArray()) as unknown as Goal[];
+  /** Chosen earlier, but without a day so far. */
+  const unused = phases.filter((p) => p.start !== undefined && p.start >= from);
+  // The planned one, or the same kind already chosen for tomorrow: then only its weeks change.
+  const base = c.plannedId ? phases.find((p) => p.id === c.plannedId) : unused.find((p) => p.type === c.type && !p.resumes);
+  // What my first change of mind moved counts: "stay" goes back to before that one.
+  const first = unused.find((p) => p.before)?.before;
+  const ends: Record<string, string | null> = {};
+  for (const p of phases) if (p.start && p.start < from && (p.end === undefined || p.end > from)) ends[p.id] = p.end ?? null;
+  const before: Phase['before'] = {
+    ends: { ...ends, ...first?.ends },
+    goals: first?.goals ?? goals.filter((g) => g.role !== 'parked').map((g) => ({ id: g.id, role: g.role, main: g.main })),
+    ...(base && !base.start ? { order: base.order, proposal: base.proposal } : { order: base?.before?.order, proposal: base?.before?.proposal }),
+  };
   const next: Phase = base
-    ? { ...base, start: from, order: undefined, proposal: false, weeks: c.weeks ?? base.weeks, why: c.why ?? base.why, tracking: c.tracking ?? base.tracking }
-    : make(c.type, { start: from, weeks: c.weeks ?? defaultWeeks(c.type), why: c.why, tracking: c.tracking ?? defaultTracking(c.type) });
-  await db.transaction('rw', db.phases, async () => {
+    ? { ...base, start: from, before, order: undefined, proposal: false, weeks: c.weeks ?? base.weeks, why: c.why ?? base.why, tracking: c.tracking ?? base.tracking }
+    : make(c.type, { start: from, before, weeks: c.weeks ?? defaultWeeks(c.type), why: c.why, tracking: c.tracking ?? defaultTracking(c.type) });
+  await db.transaction('rw', db.phases, db.goals, async () => {
     // Everything that covers the new start ends there: the current phase and what it was holding.
-    // One that would be left with no days at all (it started that same day) goes.
-    for (const p of phases) {
-      if (p.id === next.id || !p.start || p.start > from || (p.end !== undefined && p.end <= from)) continue;
-      if (p.start === from) await db.phases.delete(p.id);
-      else await putPhase({ ...p, end: from });
+    for (const p of phases) if (p.id !== next.id && p.id in ends) await putPhase({ ...p, end: from });
+    for (const p of unused) {
+      if (p.id === next.id) continue;
+      await dropPresets(p.id, goals);
+      // One put in between only makes sense inside the phase it held.
+      if (p.resumes) await db.phases.delete(p.id);
+      else await putPhase(backToPlan(p, phases));
     }
     await putPhase(next);
   });
@@ -174,6 +200,52 @@ export async function changePhase(c: PhaseChoice, today = dayKey()): Promise<str
   await logChange('phase', undefined, PHASE_NAMES[next.type], c.why ?? 'phase changed');
   await (await import('./goals')).goalsForPhase(next, today);
   return from;
+}
+
+/** The goals a phase brought by itself. They come back when it starts. */
+async function dropPresets(phaseId: string, goals: Goal[]) {
+  for (const g of goals) if (g.phaseId === phaseId && g.preset) await db.goals.delete(g.id);
+}
+
+/**
+ * §2 I changed my mind: what was chosen for tomorrow doesn't start, and the phase I'm in carries
+ * on with its goals. A phase from the plan goes back to its place there.
+ */
+export async function cancelBooked(today = dayKey()) {
+  const phases = await allPhases();
+  const b = bookedPhase(phases, today);
+  if (!b) return;
+  const goals = (await db.goals.toArray()) as unknown as Goal[];
+  await db.transaction('rw', db.phases, db.goals, async () => {
+    for (const p of phases) if (b.before && p.id in b.before.ends) await putPhase({ ...p, end: b.before.ends[p.id] ?? undefined });
+    if (b.before?.order === undefined) await db.phases.delete(b.id);
+    else await putPhase(backToPlan(b, phases, b.before.order));
+    await dropPresets(b.id, goals);
+    for (const was of b.before?.goals ?? []) {
+      const g = goals.find((x) => x.id === was.id);
+      if (g) await db.goals.put({ ...g, role: was.role, main: was.main } as never);
+    }
+  });
+}
+
+/**
+ * For Undo right after a change: everything about phases as it is now, put back exactly when the
+ * function it returns is called.
+ */
+export async function rememberPhases(): Promise<() => Promise<void>> {
+  const tables = [db.phases, db.goals, db.changes] as const;
+  const was = await Promise.all(tables.map((t) => t.toArray() as Promise<{ id: string }[]>));
+  return async () => {
+    await db.transaction('rw', [...tables], async () => {
+      for (const [k, t] of tables.entries()) {
+        const now = (await t.toArray()) as unknown as { id: string }[];
+        for (const r of now) if (!was[k].some((x) => x.id === r.id)) await t.delete(r.id);
+        // Only rows that changed: every write is sent to the laptop.
+        for (const r of was[k]) if (JSON.stringify(now.find((x) => x.id === r.id)) !== JSON.stringify(r)) await t.put(r as never);
+      }
+    });
+    await retargetToday();
+  };
 }
 
 /**
@@ -204,26 +276,50 @@ export async function endQuestionNow(today = dayKey()): Promise<EndQuestion | un
 
 export type EndAnswer = 'extend' | 'next' | 'break' | 'later' | 'keep-cutting';
 
-export async function answerEnd(a: EndAnswer, q: EndQuestion, today = dayKey()) {
+/**
+ * Answers the end question and says exactly what happens now, with an undo. Also right if the
+ * card was still open somewhere after I'd answered it elsewhere: nothing I chose is lost.
+ */
+export async function answerEnd(a: EndAnswer, q: EndQuestion, today = dayKey()): Promise<{ text: string; undo: () => Promise<void> } | undefined> {
   const s = await steer(today);
   const cur = s.now?.phase;
-  if (!cur) return;
-  if (a === 'extend') return putPhase({ ...cur, weeks: (s.now!.weeks ?? 0) + EXTEND_WEEKS, askAfter: undefined, end: cur.end && addDays(cur.end, EXTEND_WEEKS * 7) });
-  if (a === 'later') return putPhase({ ...cur, askAfter: addDays(today, 3) });
-  if (a === 'keep-cutting') return putPhase({ ...cur, askAfter: addDays(today, 14) });
+  if (!cur) return undefined;
+  const undo = await rememberPhases();
+  const name = PHASE_NAMES[cur.type];
+  const when = (from: string) => (from === today ? 'today' : 'tomorrow');
+  const say = (text: string) => ({ text, undo });
+  if (a === 'extend' || a === 'later' || a === 'keep-cutting') {
+    // I'm staying, so nothing starts tomorrow.
+    await cancelBooked(today);
+    const n = (await steer(today)).now!;
+    if (a !== 'extend') {
+      const askAfter = addDays(today, a === 'later' ? 3 : 14);
+      await putPhase({ ...n.phase, askAfter });
+      return say(`${name} carries on. I’ll ask again on ${dayName(askAfter)}.`);
+    }
+    // Two weeks from the planned end; if that's long gone, from the last full week.
+    const weeks = Math.max(n.weeks ?? 0, n.week - 1) + EXTEND_WEEKS;
+    await putPhase({ ...n.phase, weeks, askAfter: undefined, end: n.phase.end && addDays(n.phase.end, EXTEND_WEEKS * 7) });
+    return say(`${name} is ${EXTEND_WEEKS} weeks longer, until ${dayName(addDays(today, weeks * 7 - n.day))}.`);
+  }
   if (a === 'break') {
     // In a long Cut: the Cut waits. At its planned end: Maintain for 2 weeks, then I choose again.
-    if (q.reason === 'long-cut') return insertPhase('maintain', BREAK_WEEKS, today);
-    return changePhase({ type: 'maintain', weeks: BREAK_WEEKS }, today);
+    if (q.reason === 'long-cut') {
+      await cancelBooked(today);
+      return say(`${BREAK_WEEKS} weeks of Maintain start ${when(await insertPhase('maintain', BREAK_WEEKS, today))}. The ${name} waits.`);
+    }
+    return say(`Maintain starts ${when(await changePhase({ type: 'maintain', weeks: BREAK_WEEKS }, today))}, for ${BREAK_WEEKS} weeks.`);
   }
   // Move on: an inserted phase hands back to the one it held; otherwise the plan's next.
   const next = q.next;
-  if (next && typeof next !== 'string' && next.start) {
-    await putPhase({ ...cur, end: startDay(today, await usedToday(today)) });
-    return retargetToday();
+  const type = typeof next === 'object' ? next.type : (next ?? 'maintain');
+  if (typeof next === 'object' && next.start && next.id === cur.resumes) {
+    const from = startDay(today, await usedToday(today));
+    await putPhase({ ...cur, end: from });
+    await retargetToday();
+    return say(`${PHASE_NAMES[type]} carries on ${when(from)}.`);
   }
-  if (next && typeof next !== 'string') return changePhase({ type: next.type, plannedId: next.id }, today);
-  return changePhase({ type: (next as PhaseType | undefined) ?? 'maintain' }, today);
+  return say(`${PHASE_NAMES[type]} starts ${when(await changePhase({ type, plannedId: typeof next === 'object' ? next.id : undefined }, today))}.`);
 }
 
 export async function updatePhase(id: string, patch: Partial<Phase>) {
@@ -348,7 +444,7 @@ export async function todaySteer(now = Date.now()): Promise<TodaySteer> {
     backHome: backHomeDue(paused, today),
     end: paused ? undefined : await endQuestionNow(today),
     review: await reviewDue(now),
-    proposal: !paused && planned(st.phases).some((p) => p.proposal) && !(await getMeta<boolean>('proposalSeen', false)),
+    proposal: !paused && !st.booked && planned(st.phases).some((p) => p.proposal) && !(await getMeta<boolean>('proposalSeen', false)),
     shortNext: await getMeta<boolean>('shortNext', false),
   };
 }

@@ -100,10 +100,11 @@ describe('matching to the database (§6.6 "calories come from my foods or the BL
   const p = proposalFrom(a, find, { photo: false, model: 'claude-sonnet-5-5', meals: [] });
 
   it('cooked rice gets the cooked rice, not the dry one', () => {
-    expect(p.items[0]).toMatchObject({ name: 'Reis poliert, gekocht', grams: 200, foodId: 'bls:C352032', prep: 'cooked', kcal: 234 });
+    expect(p.items[0]).toMatchObject({ name: 'Cooked rice', from: 'Reis poliert, gekocht', grams: 200, foodId: 'bls:C352032', prep: 'cooked', kcal: 234 });
   });
   it('cooked salmon skips "Lachs roh" even without a raw/cooked pair', () => {
-    expect(p.items[1].name).not.toBe('Lachs roh');
+    expect(p.items[1].name).toBe('Salmon');
+    expect(p.items[1].from).not.toBe('Lachs roh');
     expect(p.items[1].guess).toBeUndefined();
   });
   it('the diary name uses the plain names from the answer', () => {
@@ -113,10 +114,10 @@ describe('matching to the database (§6.6 "calories come from my foods or the BL
     expect(p.items[2]).toMatchObject({ foodId: 'bls:Q630000', grams: 10, kcal: 75 });
   });
   it('a food the database doesn\'t have keeps the AI number, marked', () => {
-    expect(p.items[4]).toMatchObject({ name: 'gochujang', grams: 15, kcal: 35, guess: true });
+    expect(p.items[4]).toMatchObject({ name: 'Gochujang', grams: 15, kcal: 35, guess: true });
   });
   it('"some cucumber" makes the whole list an estimate', () => {
-    expect(p.items[3].name).toBe('Gurke roh');
+    expect(p.items[3]).toMatchObject({ name: 'Cucumber', from: 'Gurke roh' });
     expect(p.estimate).toBe(true);
     const exact = proposalFrom({ ...a, items: a.items.slice(0, 2) }, find, { photo: false, model: 'x', meals: [] });
     expect(exact.estimate).toBe(false);

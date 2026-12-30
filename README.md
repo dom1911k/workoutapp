@@ -21,6 +21,7 @@ later: [`docs/IDEAS.md`](docs/IDEAS.md).
 | 6 | Leftovers, shopping list, other activities, home screen widget | done |
 | 7 | The laptop: Rack as a website, synced through Google Drive | done |
 | 8 | One thing now: a new look and a calmer Today ([`docs/REDESIGN_PROMPT.md`](docs/REDESIGN_PROMPT.md)) | done |
+| 9 | Fixes, a calmer end of the day, and the last features before the 4 weeks | part A done |
 
 ## Install on the phone
 

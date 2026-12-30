@@ -275,7 +275,7 @@ export async function summaryInput(today = dayKey()): Promise<SummaryInput> {
   const pain = await Promise.all([...byEx.entries()].map(async ([id, days]) => ({ name: (await exerciseById(id))?.name ?? id, days: days.size })));
 
   const n = st.now;
-  const next = planned(st.phases)[0];
+  const next = st.booked ?? planned(st.phases)[0];
   const ANSWER = { accepted: 'accepted', adjusted: 'accepted, changed to', declined: 'declined', seen: 'seen' } as const;
   return {
     today,

@@ -1,15 +1,15 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { reversals, simulateAll, simulationMarkdown } from './simulate';
+import { heavyStats, reversals, simulateAll, simulationMarkdown } from './simulate';
 
 describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
   const all = simulateAll(10);
   const byId = (id: string) => all.find((runs) => runs[0].user.id === id)!;
 
   it('writes the readable table when asked (npm run simulation)', () => {
-    if (process.env.SIMULATION_TABLE) writeFileSync(process.env.SIMULATION_TABLE, simulationMarkdown(all));
+    if (process.env.SIMULATION_TABLE) writeFileSync(process.env.SIMULATION_TABLE, simulationMarkdown(all, simulateAll(60)));
     expect(all).toHaveLength(8);
-  });
+  }, 60_000);
 
   it('the calorie target never goes below the floor, never changes without enough data, at most one change a week; no weight goes up after a failed session or pain, nobody pushed harder after missed sessions', () => {
     expect(all.flat().flatMap((r) => r.violations.map((v) => `${r.user.name} (seed ${r.seed}): ${v}`))).toEqual([]);
@@ -33,6 +33,18 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
     for (const r of byId('vacation')) {
       expect(r.backIn?.bench).toBeLessThanOrEqual(2);
       expect(r.backIn?.squat).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('“5 or more left” gets the consistent person’s bench to 60 kg or more in week 16 (§5.4 rule 4, changed 30 December 2026)', () => {
+    expect(heavyStats(byId('consistent'), 'bench').week16).toBeGreaterThanOrEqual(60);
+  });
+
+  it('and stays safe alone: nobody ends a heavy bench with nothing left in more than 10 % of workouts, or below the range in more than 2 %', () => {
+    for (const runs of all) {
+      const h = heavyStats(runs, 'bench');
+      expect(h.empty, `${runs[0].user.name}, 0 left`).toBeLessThanOrEqual(0.1);
+      expect(h.below, `${runs[0].user.name}, below the range`).toBeLessThanOrEqual(0.02);
     }
   });
 

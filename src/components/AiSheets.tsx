@@ -83,6 +83,9 @@ function Grams({ g, onChange, label }: { g: number; onChange: (g: number) => voi
   );
 }
 
+/** §6.6 the food whose numbers an AI item uses. The item itself is called what I ate. */
+export const NumbersFrom = ({ item }: { item: MealItem }) => (item.from ? <span className="block text-[14px] leading-snug text-soft">Numbers from: {item.from}</span> : null);
+
 /**
  * The list to check (§6.6): each food with its grams, where the numbers come from, and a way to
  * take it out or pick another food. Tapping a food's name opens search to swap it.
@@ -100,13 +103,12 @@ export function ProposalList({ items, estimate, onChange }: { items: MealItem[];
             <button className="min-h-12 min-w-0 flex-1 text-left active:opacity-60" onClick={() => setFlow({ swap: k })} aria-label={`${it.name}. Tap to pick another food`}>
               <span className="block text-[16px] leading-snug font-bold tracking-[-0.012em]">
                 {it.name}
-                <PrepTag prep={it.prep} />
+                {/* "Cooked rice" says it already. */}
+                {!/\b(cooked|raw|dry|boiled|fried|grilled|baked)\b/i.test(it.name) && <PrepTag prep={it.prep} />}
                 {it.guess && <span className="ml-1.5 inline-block rounded-full bg-fill px-2 align-[1px] text-[14px] font-semibold">AI numbers</span>}
               </span>
-              <span className="block text-[15px] text-soft">
-                {numbers({ ...it, estimate })}
-                {it.said ? `, AI said “${it.said}”` : ''}
-              </span>
+              <span className="block text-[15px] text-soft">{numbers({ ...it, estimate })}</span>
+              <NumbersFrom item={it} />
             </button>
             <button aria-label={`Take out ${it.name}`} className="-mr-3 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-soft active:bg-fill" onClick={() => onChange(items.filter((_, j) => j !== k))}>
               <X size={21} strokeWidth={2} />

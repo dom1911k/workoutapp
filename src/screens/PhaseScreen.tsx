@@ -15,7 +15,7 @@ import type { PhaseType } from '../engine/types';
 import { addDays, dayKey, daysBetween } from '../lib/day';
 import { getMeta, newId, setMeta } from '../lib/db';
 import { fmtNum, fmtWeight } from '../lib/num';
-import { changePhase, confirmPlan, dayName, endPause, planOf, savePlan, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
+import { cancelBooked, changePhase, confirmPlan, dayName, endPause, planOf, rememberPhases, savePlan, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
 import { bodyNow, burnAdjust, targetsFor } from '../lib/targets';
 
 const TYPES: PhaseType[] = ['reentry', 'cut', 'maintain', 'build', 'peak'];
@@ -61,6 +61,12 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
     void savePlan(next);
   };
 
+  const stay = async () => {
+    const undo = await rememberPhases();
+    await cancelBooked();
+    toast(`You stay in ${PHASE_NAMES[ph!.type]}.`, { undo });
+  };
+
   return (
     <Screen title="Phase" meta={st.label} onBack={nav.back}>
       {ph && n && (
@@ -84,9 +90,21 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
               </Button>
             </Box>
           )}
+          {st.booked && !n.paused && (
+            <Box className="space-y-2.5">
+              <p>
+                {PHASE_NAMES[st.booked.type]} starts tomorrow{st.booked.weeks ? `, for ${weeksWord(st.booked.weeks)}` : ''}.{st.booked.resumes ? ` The ${PHASE_NAMES[ph.type]} waits.` : ''}
+              </p>
+              <Button kind="fill" className="w-full" onClick={() => void stay()}>
+                Stay in {PHASE_NAMES[ph.type]}
+              </Button>
+            </Box>
+          )}
           <div>
-            <KV k="Length" center={!ph.resumes}>
-              {ph.resumes ? (
+            <KV k="Length" center={!ph.resumes && !st.booked}>
+              {st.booked && !st.booked.resumes ? (
+                'last day today'
+              ) : ph.resumes ? (
                 `${weeksWord(ph.weeks)}, ends by itself`
               ) : (
                 <span className="flex items-center gap-2">
@@ -318,8 +336,9 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
         className="w-full"
         disabled={cur?.type === type && !planned}
         onClick={async () => {
+          const undo = await rememberPhases();
           const from = await changePhase({ type, weeks, why: why.trim() || undefined, plannedId: planned?.id }, dayKey());
-          toast(from === dayKey() ? `${PHASE_NAMES[type]} from today.` : `${PHASE_NAMES[type]} from tomorrow morning.`);
+          toast(`${PHASE_NAMES[type]} starts ${from === dayKey() ? 'today' : 'tomorrow'}.`, { undo });
           onClose();
         }}
       >

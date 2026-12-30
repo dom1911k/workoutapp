@@ -4,7 +4,7 @@ import { AREA_JOINTS, type Area } from '../engine/pain';
 import { programme, type FillContext } from '../engine/programme';
 import type { DoneSession } from '../engine/queue';
 import type { Layoff } from '../engine/strength';
-import { REENTRY_WEEKS_BY_GAP_DAYS, REENTRY_WEEKS_BY_LAYOFF } from '../engine/tuning';
+import { BIG_JUMP_PAIN_DAYS, REENTRY_WEEKS_BY_GAP_DAYS, REENTRY_WEEKS_BY_LAYOFF } from '../engine/tuning';
 import type { Exercise, ExerciseHistory, Gym, Joint, LoggedSet, PastRecord, Pref, Role, Size } from '../engine/types';
 import { addDays, dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
@@ -229,6 +229,14 @@ export async function painSinceLast(e: Exercise, history: ExerciseHistory[], rol
   if (last?.pain) return true;
   const since = last?.day ?? '0000';
   const logs = (await db.painLogs.where('day').aboveOrEqual(since).toArray()) as unknown as { exerciseId?: string; level: number; pattern?: string }[];
+  return logs.some((l) => l.level >= 3 && (l.exerciseId === e.id || l.pattern === e.pattern));
+}
+
+/** §5.4 rule 4: pain in this movement in the last 2 weeks. */
+export async function painLately(e: Exercise, history: ExerciseHistory[], today: string): Promise<boolean> {
+  const from = addDays(today, -BIG_JUMP_PAIN_DAYS);
+  if (history.some((h) => h.pain && h.day >= from)) return true;
+  const logs = (await db.painLogs.where('day').aboveOrEqual(from).toArray()) as unknown as { exerciseId?: string; level: number; pattern?: string }[];
   return logs.some((l) => l.level >= 3 && (l.exerciseId === e.id || l.pattern === e.pattern));
 }
 

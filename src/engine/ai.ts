@@ -1,5 +1,5 @@
 import type { Entry, Macros, MealItem, Proposal, SavedMeal } from './food';
-import { forAmount, type Food, type Per100 } from './foods';
+import { forAmount, titleOf, type Food, type Per100 } from './foods';
 import { checkLabel } from './label';
 import { fold, type Prep } from './search';
 import { AI_COMPARE, AI_GRAM_STEPS, AI_LIMITS, AI_MATCH_FIT, AI_MAX_ITEMS, AI_PRICE_PER_M, AI_RANGE_PCT, AI_SAVED_MEALS_SENT } from './tuning';
@@ -183,16 +183,22 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** A search result to try: a food, and whether it's the raw or cooked one of a pair. */
 export interface Candidate {
-  food: Pick<Food, 'id' | 'name' | 'per100' | 'unit'>;
+  food: Pick<Food, 'id' | 'name' | 'en' | 'per100' | 'unit'>;
   prep?: Prep;
 }
 
-/** §6.6 a found food fits when its calories are close to what the AI expects (see AI_MATCH_FIT). */
+/** §6.6 a found food fits when its calories and its protein are close to what the AI expects (see AI_MATCH_FIT). */
 export function fits(found: Macros, ai: Macros): boolean {
   if (found.kcal === undefined || ai.kcal === undefined) return false;
   const a = Math.max(found.kcal, 1);
   const b = Math.max(ai.kcal, 1);
-  return Math.abs(found.kcal - ai.kcal) <= AI_MATCH_FIT.kcal || Math.max(a / b, b / a) <= AI_MATCH_FIT.ratio;
+  return (Math.abs(found.kcal - ai.kcal) <= AI_MATCH_FIT.kcal || Math.max(a / b, b / a) <= AI_MATCH_FIT.ratio) && proteinFits(found, ai);
+}
+
+/** Unknown protein counts as none: a food of mine without it must not turn 40 g into nothing. */
+export function proteinFits(found: Macros, ai: Macros): boolean {
+  const want = ai.protein ?? 0;
+  return Math.abs((found.protein ?? 0) - want) <= Math.max(AI_MATCH_FIT.protein, want * AI_MATCH_FIT.proteinShare);
 }
 
 const COOKED_WORDS = /(gekocht|gebraten|gegart|gedünstet|gedampft|gedämpft|pochiert|gebacken|gegrillt|geschmort|frittiert|blanchiert)/i;
@@ -215,14 +221,18 @@ export function pickFood(item: AiItem, candidates: Candidate[]): Candidate | und
   });
 }
 
-/** One food from the answer as a meal item: with the found food's numbers, or the AI's own, marked. */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * One food from the answer as a meal item: called what I ate, with the found food's numbers (and
+ * which food that is), or the AI's own, marked.
+ */
 export function itemFrom(item: AiItem, found?: Candidate): MealItem {
   if (found) {
     const per100: Macros = { kcal: found.food.per100.kcal, protein: found.food.per100.protein, carbs: found.food.per100.carbs, fat: found.food.per100.fat };
-    const said = fold(found.food.name).includes(fold(item.de)) ? undefined : item.name;
-    return { name: found.food.name, grams: item.grams, foodId: found.food.id, per100, ...forAmount(per100, item.grams), ...(found.prep ? { prep: found.prep } : {}), ...(said ? { said } : {}) };
+    return { name: cap(item.name), grams: item.grams, foodId: found.food.id, per100, ...forAmount(per100, item.grams), ...(found.prep ? { prep: found.prep } : {}), from: titleOf(found.food) };
   }
-  return { name: item.name, grams: item.grams, per100: item.per100, ...forAmount(item.per100, item.grams), ...(item.prep ? { prep: item.prep } : {}), guess: true };
+  return { name: cap(item.name), grams: item.grams, per100: item.per100, ...forAmount(item.per100, item.grams), ...(item.prep ? { prep: item.prep } : {}), guess: true };
 }
 
 /** My saved meal with the name the AI gave, if there is one ("This looks like your Korean beef"). */

@@ -162,6 +162,63 @@ describe('progression rules (§5.4)', () => {
     expect(work(p)[0].weight).toBe(55);
   });
 
+  describe('rule 4 inside the range (30 December 2026)', () => {
+    const inside = (kg: number, reps: number, reserve: number, o: Partial<ExerciseHistory> = {}) => ({ ...session('2027-01-17', { reps: M, kind: 'heavy', lighterOff: 0.1, sets: [[kg, reps, reserve]] }), ...o });
+    const next = (h: ExerciseHistory, o: Partial<PrescribeInput> = {}) => prescribe(input({ exercise: ex('bench'), history: [h], ...o }));
+
+    it('5 or more left → up right away, reps from the bottom, and the reason says so', () => {
+      const p = next(inside(45, 4, 5));
+      expect(work(p)[0]).toMatchObject({ weight: 47.5, reps: 4 });
+      expect(p.reason).toBe('5 or more left at 45 kg, so 47.5 kg today.');
+    });
+    it('up to 10 %, at least one step', () => {
+      expect(work(next(inside(55, 5, 5)))[0].weight).toBe(60);
+      expect(work(next(inside(15, 5, 5)))[0].weight).toBe(17.5);
+    });
+    it('4 left is still “one more rep”', () => {
+      const p = next(inside(45, 4, 4));
+      expect(work(p)[0]).toMatchObject({ weight: 45, reps: 5 });
+    });
+    it('the squat follows the same rule', () => {
+      const p = prescribe(input({ exercise: ex('squat'), history: [{ ...inside(60, 5, 5), exerciseId: 'squat' }] }));
+      expect(work(p)[0]).toMatchObject({ weight: 65, reps: 4 });
+    });
+    it('the lighter bench on Upper B has its own weight and follows it too, after its last set', () => {
+      const light = (reserve: number) => session('2027-01-17', { role: 'light', reps: [6, 10], sets: [[35, 7], [35, 7], [35, 6, reserve]] });
+      const heavy = inside(50, 5, 2);
+      const up = prescribe(input({ exercise: ex('bench'), role: 'light', history: [light(5), heavy] }));
+      expect(up.base).toEqual([6, 10]);
+      expect(work(up).map((s) => [s.weight, s.reps])).toEqual([[37.5, 6], [37.5, 6], [37.5, 6]]);
+      expect(up.reason).toBe('5 or more left at 35 kg, so 37.5 kg today.');
+      const same = prescribe(input({ exercise: ex('bench'), role: 'light', history: [light(3), heavy] }));
+      expect(work(same)[0].weight).toBe(35);
+      // The heavy bench doesn't move because the lighter one was easy.
+      expect(work(prescribe(input({ exercise: ex('bench'), history: [light(5), heavy] })))[0].weight).toBe(50);
+    });
+    it('not in a Re-entry', () => {
+      const h = session('2027-01-17', { reps: [8, 10], sets: [[30, 8, 5], [30, 8, 5]] });
+      expect(work(prescribe(input({ exercise: ex('bench'), phase: RE(2), history: [h] })))[0].weight).toBe(30);
+    });
+    it('not on the way back after a break: there the two-step rule decides', () => {
+      const back = { kg: 60, base: M, kind: 'reentry' as const, first: false };
+      const p = next(inside(45, 4, 5, { back }));
+      expect(work(p)[0].weight).toBe(50);
+      expect(p.reason).toMatch(/closer to your weight from before the break/);
+      // Once the old weight is reached, the normal rules are back.
+      expect(next(inside(60, 4, 5, { back })).reason).toMatch(/^5 or more left at 60 kg/);
+    });
+    it('not after pain in the last 2 weeks: one step from the top of the range, nothing extra', () => {
+      expect(work(next(inside(45, 4, 5), { painLately: true }))[0]).toMatchObject({ weight: 45, reps: 5 });
+      expect(work(next(inside(55, 6, 5), { painLately: true }))[0].weight).toBe(57.5);
+      expect(work(next(inside(45, 4, 5), { painSinceLast: true, painLately: true }))[0].weight).toBe(45);
+    });
+    it('not after a session below the range, and a week off keeps the weight', () => {
+      expect(work(next(inside(45, 3, 5)))[0].weight).toBe(45);
+      expect(work(next(inside(45, 4, 5), { today: '2027-01-26', breakDays: 9 }))[0].weight).toBe(45);
+      expect(work(next(inside(45, 4, 5), { today: '2027-02-04', breakDays: 18 }))[0].weight).toBeLessThan(45);
+    });
+  });
+
   it('rule 5: the next dumbbell is a big jump → widen the reps first, then step up and go back', () => {
     const e = ex('db-curl');
     const h1 = session('2027-01-17', { exerciseId: 'db-curl', role: 'accessory', reps: [8, 15], sets: [[6, 15, 2], [6, 15, 2], [6, 15, 2]] });

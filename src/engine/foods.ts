@@ -45,6 +45,9 @@ export interface Food {
   fromLabel?: boolean;
 }
 
+/** What a food is called on screen: the food database's English name, or the name it has. */
+export const titleOf = (f: Pick<Food, 'name' | 'en'>) => f.en ?? f.name;
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** The numbers for an amount: kcal to 1, the rest to 0.1 g. Unknown stays unknown. */

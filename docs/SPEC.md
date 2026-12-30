@@ -58,7 +58,8 @@ Exactly one phase is active at a time. It sets the calorie and protein targets, 
 - **Tracking depth per phase:** *Full* (calories, protein, carbs, fat), *Light* (meals eaten and protein only), *Off* (weigh-ins only). Cut, Build and Re-entry default to Full, Maintain to Light. I can change it per phase.
 - With Light or Off there are no calorie averages, so the learned maintenance (section 7) stays frozen. If the weight trend then leaves its band for 3 weeks, the review suggests 2 weeks of Full tracking instead of guessing a new target.
 - **Changing phase** shows a before/after of what changes (calories, protein, sets, rep ranges) and asks once. Nothing is lost; old phases stay in a timeline.
-- **At the planned end** the app asks: extend, move on, or take 2 weeks at maintenance first. It suggests a maintenance break after 10 weeks of cutting.
+- **At the planned end** the app asks: extend, move on, or take 2 weeks at maintenance first. It suggests a maintenance break after 10 weeks of cutting. Once I've answered, the question is gone, and the answer says exactly what happens ("Cut starts tomorrow."), with Undo. If the next phase starts tomorrow, the line on Today says so: "Re-entry, last day. Cut from tomorrow." I can still change my mind on the Phase page: "Stay in Re-entry", or another phase (added 30 December 2026).
+- **A phase that hasn't had a single day is never lost** (added 30 December 2026): if I choose another one before it has started, it goes back to the front of the plan. Only a phase put in between (an easier Re-entry, a maintenance break) goes away, because it belongs to the phase it held.
 - **Suggested first plan:** Re-entry 3 weeks → Cut 8 weeks → Maintain 2 weeks → I choose. Show this as a proposal I can edit. The weeks of the first Re-entry count from the first workout (added 24 December 2026), so they can't run out between setting Rack up and training.
 
 ## 3. Goals
@@ -151,7 +152,7 @@ Rules, checked per exercise after every session:
 1. **All sets reach the top of the range, and the last one with the target reserve or more** → next time, add the smallest step my plates or dumbbells allow. Lower-body barbell lifts may take two steps.
 2. **Inside the range** → same weight, try for one more rep somewhere.
 3. **Below the range once** → repeat the same weight. **Twice in a row** → take 10% off and build back up.
-4. **Last set logged as 5+ in reserve** → the jump may be bigger, up to 10%.
+4. **Last set logged as 5+ in reserve** → the jump may be bigger, up to 10%. On barbell lifts this counts **inside the range too** (changed 30 December 2026): the next weight goes up right away, by up to 10% and at least one step, and the reps start at the bottom of the range again. "5 or more left at 45 kg, so 47.5 kg today." Inside the range it doesn't apply during Re-entry (there it stays as rule 6 says, from the top of the range) or on the way back after a break: a gradual return matters more than speed. It never applies within 14 days after pain in that movement (then rule 1's normal step is the most), after a session below the range, or after a gap (the table below wins).
 5. If the next plate step is too big (light dumbbells), widen the rep range first.
 6. **During Re-entry:** no set with fewer than 2 in reserve. Rule 4 still applies, because the first guess may be too low.
 7. **During a Cut:** don't lower the weights because I'm cutting. If performance drops, cut accessory sets first, not the main lift.
@@ -330,6 +331,8 @@ The whole app must work without either. With no key, "Ask in the Claude app" is 
 
 **How it must behave**
 - The AI only says **what** is there and **how many grams**. Calories and protein then come from my own foods or the BLS. Only if nothing fits, use the AI's own number and mark it.
+- **A food fits when its calories and its protein do** (protein added 30 December 2026): calories within 60 kcal or a factor of 1.6 per 100 g, protein within 3 g or 25% of the AI's number, whichever is more. By calories alone, bulgogi got canned beef with 10 g more protein.
+- **The name is what I ate** (changed 30 December 2026): the list and the diary show the AI's name ("Beef bulgogi"), with one small line below for where the numbers come from ("Numbers from: Fried egg"). If I pick another food myself, its name counts.
 - Always show an editable list before saving, never save by itself. Everything from a photo is marked *estimate*.
 - **Portion size is the weak spot of photo estimates, and big portions tend to come out too low.** So show the grams large with − and +, and offer two optional hints before sending: "total weight on the plate" and a short note ("cooked in a lot of oil").
 - Send the names of my saved meals along, so it can answer "This looks like your Korean beef" and use that instead.
@@ -616,6 +619,8 @@ Leave out everything about app blocking, quests and the trip.
   - for the consistent user, a starting estimate that is 300 kcal wrong ends up within 150 kcal of the truth by week 12 in at least 9 of 10 random runs, with realistic daily weight noise (about 0.6 kg) and a 1 kg water shift at each phase change
   - for the consistent user and the one who eats exactly on target, no calorie change is reversed within 3 weeks (added 21 December 2026)
   - after the 2-week vacation, bench and squat are back at their weights from before it by the second week back (added 21 December 2026)
+  - averaged over the 10 runs, the consistent user's heavy bench is at 60 kg or more in week 16 (added 30 December 2026)
+  - for every user, the heavy bench ends with 0 left in at most 10% of workouts and falls below the range in at most 2%; the same goes for the squat, over 60 runs (added 30 December 2026)
 - Show me the simulation as a readable table per user, week by week, so I can judge whether it feels sensible.
 
 ---
@@ -649,6 +654,8 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 **Stage 7: the laptop.** Rack as a website, with training and food logging, synced with the phone through my Google Drive (11.1). Asked for on 22 December 2026, still before the 4 weeks start.
 
 **Stage 8: one thing now.** The new look and a calmer Today, from `docs/REDESIGN_PROMPT.md`, asked for on 24 December 2026. In three steps, with a stop after each: A, the look and the workout screens (10.6). B, Today without a clock. C, the rest: the note, the widget, Progress, Settings, the laptop, the quick start. (B and C were done without the stop in between, because I asked on 28 December 2026 for a full app to come back to.) The 4 weeks without new features still start when I'm back in mid January.
+
+**Stage 9: fixes, a calmer end of the day, and the last features before the 4 weeks.** Asked for on 30 December 2026, after a review of version 0.12.0. In three parts, each with its own release: A, wrong behaviour (a chosen phase that got lost, AI foods with the wrong protein, "5 or more left" that didn't raise the weight). B, flow and polish. C, features.
 
 ## 14. Not in scope
 

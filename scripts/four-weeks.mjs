@@ -122,6 +122,8 @@ try {
   const back = '2027-01-18';
   let sessions = 0;
   let phase = '';
+  /** The phase I chose the evening before. */
+  let ended = '';
   for (let i = 0; i < Number(process.env.DAYS ?? 28); i++) {
     day = add(back, i);
     const weekday = i % 7;
@@ -133,6 +135,8 @@ try {
       say(`after the answer: ${(await look('Today')).slice(0, 260)}`);
     }
     const now = t.split(' | ').find((x) => /week \d|paused/i.test(x)) ?? '';
+    if (ended && !now.startsWith(`${ended}, week 1`)) bad(`${ended} was chosen last night, but this morning says “${now}”`);
+    ended = '';
     if (now !== phase) say(`phase: ${(phase = now)}`);
     // Weigh-in: a slow loss, with the scale's daily noise; two mornings a week forgotten.
     const kg = Math.round((88.4 - Math.max(0, i - 21) * 0.07 + [0.3, -0.4, 0.1, 0.5, -0.2, -0.5, 0.2][(i * 3) % 7]) * 10) / 10;
@@ -179,9 +183,17 @@ try {
       say(`END OF PHASE: ${(await look('Today')).slice(0, 420)}`);
       await press(/^On to /);
       await page.waitForTimeout(250);
+      // Answered: the question is gone the same evening, and Today says what's settled.
+      const after = await look('Today');
+      ended = /([A-Z][a-z-]+) from tomorrow/.exec(after)?.[1] ?? '';
+      if (await has(/^The .* ends/)) bad('the end of the phase is asked again right after the answer');
+      if (!ended) bad(`nothing says what starts tomorrow: ${after.slice(0, 200)}`);
+      const said = await words('[role=status]');
+      if (!said.startsWith(`${ended} starts tomorrow.`) || !said.includes('Undo')) bad(`the answer's message doesn't say what happens: ${said.slice(0, 200)}`);
     }
     if (weekday !== 6) await page.evaluate(([d, k]) => window.rackDemo.meal(d, 'dinner', 'Salmon rice', 900 + (k % 4) * 60, 48), [day, i]);
     t = await visit('22:15');
+    if (ended && (await has(/^The .* ends/))) bad('the end of the phase is asked again later the same evening');
     say(t.slice(0, 330));
     // Once a week, every main screen.
     if (weekday === 6) {

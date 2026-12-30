@@ -10,7 +10,7 @@ import { copyLinks, openPots, potsFor, type OpenPot } from '../lib/pots';
 import { lightTap } from '../lib/haptics';
 import { addDays, atOn, dayKey } from '../lib/day';
 import { FoodFlow } from './FoodFlow';
-import { DescribeSheet, FillSheet, PhotoView } from './AiSheets';
+import { DescribeSheet, FillSheet, NumbersFrom, PhotoView } from './AiSheets';
 import { isNative } from '../lib/native';
 import { demo } from '../lib/demo';
 import { photoFirst, removePhoto, takePhoto } from '../lib/photos';
@@ -439,7 +439,18 @@ export function EntrySheet({ entry, anchors, onClose }: { entry: Entry; anchors:
               {[e.carbs !== undefined && `carbs ${fmtNum(e.carbs, 1)} g`, e.fat !== undefined && `fat ${fmtNum(e.fat, 1)} g`].filter(Boolean).join(', ')}
             </p>
           )}
-          {e.items && e.items.length > 1 && <p className="text-[15px] text-soft">{e.items.map((i) => (i.grams ? `${i.name} ${i.grams} g` : i.name)).join(', ')}</p>}
+          {e.items?.some((i) => i.from) ? (
+            <div className="space-y-1.5 text-[15px]">
+              {e.items.map((i, k) => (
+                <p key={k}>
+                  {i.grams ? `${i.name} ${fmtNum(i.grams)} g` : i.name}
+                  <NumbersFrom item={i} />
+                </p>
+              ))}
+            </div>
+          ) : (
+            e.items && e.items.length > 1 && <p className="text-[15px] text-soft">{e.items.map((i) => (i.grams ? `${i.name} ${i.grams} g` : i.name)).join(', ')}</p>
+          )}
           {entry.photoId && (
             <div className="space-y-1">
               <PhotoView id={entry.photoId} small />
