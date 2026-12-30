@@ -9,6 +9,7 @@ import { toast } from '../components/Toast';
 import { Button, Empty, KV, Screen, Section, Skeleton, Tick } from '../components/ui';
 import { canDo } from '../engine/gym';
 import { PATTERN_NAMES, videoSearchUrl } from '../engine/library';
+import { phaseRow } from '../engine/prescribe';
 import { fill, programme } from '../engine/programme';
 import { bests } from '../engine/records';
 import type { Exercise, LoadType, Need, Pattern, Pref } from '../engine/types';
@@ -200,6 +201,8 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
   if (data === undefined) return <Screen title="" onBack={nav.back}><Skeleton /></Screen>;
   if (data === null) return <Screen title="Not found" onBack={nav.back}><p className="py-6">This exercise no longer exists.</p></Screen>;
   const { e, pref, history, b } = data;
+  // The range outside Re-entry and Peak (§5.4), not the library's own.
+  const reps = phaseRow({ type: 'maintain' }, 'accessory', e).reps;
   return (
     <Screen title={e.name} meta={PATTERN_NAMES[e.pattern]} onBack={nav.back}>
       <Section label="How do you feel about it?">
@@ -239,9 +242,10 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
           {e.muscles.length > 0 && <KV k="Works">{[...e.muscles, ...e.secondary].join(', ')}</KV>}
           <KV k="Needs">{equipment(e)}</KV>
           <KV k="Reps">
-            {e.reps[0]}–{e.reps[1]}
+            {reps[0]}–{reps[1]}
             {e.seconds ? ' seconds' : ''}
             {e.perSide ? ' each side' : ''}
+            {e.load === 'barbell' ? ', heavier as the main lift' : ''}
           </KV>
           {e.joints.length > 0 && <KV k="Loads">{e.joints.join(', ')}</KV>}
         </div>

@@ -1133,6 +1133,12 @@ try {
       await shots(page, 'light-slow', scheme, 1);
       await tap(page, /^Swap$/);
       await shots(page, 'light-swap', scheme, 1);
+      await closeSheets(page);
+      await tap(page, 'More');
+      await page.locator('[role=dialog]').last().getByRole('button', { name: 'Band row' }).click();
+      await page.waitForTimeout(400);
+      await tap(page, /^Swap$/);
+      await shots(page, 'light-last', scheme, 1);
       await page.context().close();
       };
 

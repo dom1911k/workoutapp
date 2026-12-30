@@ -19,7 +19,7 @@ Columns: **Sess** sessions, **Compl** complete days, **Weigh** weigh-ins, **Ate*
 - Stops for 5 weeks: week back in which the weight from before was reached, bench: 4, 4, 4, 4, 4, 4, 4, 4, 4, 4; squat: 5, 5, 5, 5, 5, 5, 5, 5, 5, 5.
 - Consistent person: the heavy bench is at 67 kg in week 16, averaged over the 10 runs (must be 60 or more).
 - Over 60 runs per person, the heavy bench never ended with nothing left in more than 6.4% of anyone’s workouts (Consistent; at most 10% allowed), and never fell below the range in more than 0.6% (Eats exactly on target in a Cut; at most 2% allowed).
-- Over 60 runs per person, the heavy squat never ended with nothing left in more than 6.0% of anyone’s workouts (Consistent; at most 10% allowed), and never fell below the range in more than 0.6% (Eats exactly on target in a Cut; at most 2% allowed).
+- Over 60 runs per person, the heavy squat never ended with nothing left in more than 8.3% of anyone’s workouts (Eats exactly on target in a Cut; at most 10% allowed), and never fell below the range in more than 0.6% (Eats exactly on target in a Cut; at most 2% allowed).
 
 ## How heavy the main lifts get
 
@@ -38,14 +38,14 @@ The heavy set in kg, averaged over 60 runs, and in how many workouts it was too 
 
 | Back squat | Week 8 | Week 12 | Week 16 | 0 left | Below the range |
 |---|---|---|---|---|---|
-| Consistent | 72.9 | 77.4 | 79.9 | 6.0% | 0.4% |
+| Consistent | 72.9 | 77.4 | 79.9 | 7.0% | 0.4% |
 | Trains twice a week | 65 | 74.8 | 79.6 | 0.5% | 0.0% |
-| Forgets to log | 73.1 | 77.9 | 79.9 | 5.5% | 0.4% |
-| Eats too little | 73 | 77.5 | 79.9 | 4.9% | 0.2% |
-| Shoulder pain | 73.4 | 77.7 | 80 | 5.8% | 0.0% |
+| Forgets to log | 73.1 | 77.9 | 79.9 | 8.1% | 0.4% |
+| Eats too little | 73 | 77.5 | 79.9 | 5.7% | 0.2% |
+| Shoulder pain | 73.4 | 77.7 | 80 | 7.6% | 0.0% |
 | Stops for 5 weeks | 60 | 47.5 | 65 | 0.0% | 0.0% |
-| 2-week vacation in a Cut | 65 | 74.7 | 79.7 | 1.7% | 0.0% |
-| Eats exactly on target in a Cut | 72.9 | 77.7 | 79.8 | 6.0% | 0.6% |
+| 2-week vacation in a Cut | 65 | 74.7 | 79.7 | 2.0% | 0.0% |
+| Eats exactly on target in a Cut | 72.9 | 77.7 | 79.8 | 8.3% | 0.6% |
 
 ## Consistent
 
@@ -113,8 +113,8 @@ Logs about one day in three, weighs in about twice a week. (Really burns about -
 | 12 | Maintain 1 | 4 | 1 | 2 | 2,660 | 2,730 | 81.9 | 2,680 / – / 2,730 | 65×6 | 80×4 | 4: weigh in more | Maintain starts |
 | 13 | Maintain 2 | 4 | 4 | 1 | 2,670 | 2,730 | 82.2 | 2,680 / – / 2,730 | 67.5×4 | 80×5 | 4: weigh in more |  |
 | 14 | Maintain 3 | 4 | 1 | 1 | 2,600 | 2,730 | 82.3 | 2,680 / – / 2,730 | 67.5×4 | 80×6 | 4: weigh in more |  |
-| 15 | Maintain 4 | 4 | 2 | 0 | 2,730 | 2,730 | 82.3 | 2,680 / – / 2,730 | 67.5×5 | 80×4 | 4: weigh in more |  |
-| 16 | Maintain 5 | 4 | 2 | 3 | 2,760 | 2,740 | 82.6 | 2,680 / – / 2,740 | 67.5×6 | 80×5 | 10: on track, nothing |  |
+| 15 | Maintain 4 | 4 | 2 | 0 | 2,730 | 2,730 | 82.3 | 2,680 / – / 2,730 | 67.5×5 | 80×7 | 4: weigh in more |  |
+| 16 | Maintain 5 | 4 | 2 | 3 | 2,760 | 2,740 | 82.6 | 2,680 / – / 2,740 | 67.5×6 | 80×8 | 10: on track, nothing |  |
 
 ## Eats too little
 

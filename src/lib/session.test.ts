@@ -132,6 +132,25 @@ describe('finding the first weight (§5.3, 30 December 2026)', () => {
     expect(restAfter(s, sets, x)).toBe(150);
   });
 
+  it('never answering ends the test sets, and next time starts with the same weight', async () => {
+    let s = await planSession(template('upper-a')!, 'full');
+    await startSession(s);
+    let n = 0;
+    for (; n < 60; n++) {
+      const x = current(s, await setsOf(s.id));
+      if (!x) break;
+      s = (await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: x.set.reps })).session;
+    }
+    expect(n).toBeLessThan(30);
+    const bench = (await setsOf(s.id)).filter((r) => r.exerciseId === 'bench');
+    expect(bench.map((r) => r.weight)).toEqual([12.5, 12.5]);
+    await finishSession(s);
+    const next = (await planSession(template('upper-a')!, 'full')).items[0];
+    expect(next.mode).toBe('calibrate');
+    expect(next.sets.at(-1)!.weight).toBe(12.5);
+    expect(next.reason).toBe('Not found yet. 12.5 kg again, and this time say how many more you had.');
+  });
+
   it('asks once: an old record or "I don’t know" ends the question', async () => {
     expect((await plan('upper-a')).items[0].askFirst).toBe(true);
     await setNoRecord('bench');

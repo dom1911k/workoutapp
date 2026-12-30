@@ -269,11 +269,15 @@ export function calibrationNext(gym: Gym, e: Exercise, done: LoggedSet[]): Calib
   return { next: nextTest(gym, load, w, load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined) };
 }
 
-/** The last session ended without finding the weight, and there's something heavier to load: the heaviest weight done, to go on from. */
-function unfound(h: ExerciseHistory, loads: number[]): number | undefined {
+/**
+ * The last session ended without finding the weight, and there's something heavier to load: the
+ * heaviest weight done, to go on from. `easy`: I said so; without an answer it's that weight again.
+ */
+function unfound(h: ExerciseHistory, loads: number[]): { top: number; easy: boolean } | undefined {
   if (!notFound(h)) return undefined;
-  const top = Math.max(...h.sets.filter((s) => s.kind === 'calibration').map((s) => s.weight ?? 0));
-  return stepSize(loads, top) > 0 ? top : undefined;
+  const tests = h.sets.filter((s) => s.kind === 'calibration');
+  const top = Math.max(...tests.map((s) => s.weight ?? 0));
+  return stepSize(loads, top) > 0 ? { top, easy: tests.some((s) => s.weight === top && s.reserve !== undefined) } : undefined;
 }
 
 /**
@@ -468,11 +472,13 @@ export function prescribe(i: PrescribeInput): Prescription {
     // Not found last time (every test set was easy): the test sets go on from there.
     const testedTo = unfound(last, loads);
     if (testedTo !== undefined && !i.painSinceLast && !i.lighterWeek && i.lighten === undefined && (off ?? 0) < GAP.lighterFrom && (gap ?? 0) < GAP.reentryFrom) {
-      const start = nextTest(gym, load, testedTo);
+      const start = testedTo.easy ? nextTest(gym, load, testedTo.top) : testedTo.top;
       return out({
         mode: 'calibrate',
         sets: [...warmups(gym, e, role === 'accessory' ? 'light' : role, start), { kind: 'calibration', weight: start, reps: CALIBRATION_REPS, ask: true, rest: REST_S.test }],
-        reason: `Not found yet: ${fmt(testedTo)} kg was still easy last time. Going on from there with ${fmt(start)} kg.`,
+        reason: testedTo.easy
+          ? `Not found yet: ${fmt(testedTo.top)} kg was still easy last time. Going on from there with ${fmt(start)} kg.`
+          : `Not found yet. ${fmt(start)} kg again, and this time say how many more you had.`,
       });
     }
     // Every plate is on the bar: the reps go on from where they were, also in a new phase (30 December 2026).

@@ -416,7 +416,10 @@ async function react(s: SessionRow, x: Slotted, row: SetRow, all: SetRow[]): Pro
   if (x.item.mode === 'calibrate' && row.kind === 'calibration') {
     const step = calibrationNext(gym, e, mine);
     const kept = x.item.sets.slice(0, x.idx + 1);
-    // The answer decides; until then the same set again stands in for the next one.
+    // The answer decides; until then the same set again stands in for the next one. Twice without
+    // an answer is enough for today: the test sets would never end.
+    if ('needAnswer' in step && mine.filter((r) => r.kind === 'calibration').slice(-2).filter((r) => r.reserve === undefined).length === 2)
+      return { session: setItem({ ...x.item, sets: kept }), note: `Without an answer that’s enough for today. Next time ${row.weight} kg again.` };
     if ('needAnswer' in step) return { session: setItem({ ...x.item, sets: [...kept, { ...x.item.sets[x.idx], weight: row.weight, sleeve: undefined }] }) };
     if ('next' in step) {
       const next: PlannedSet = { kind: 'calibration', weight: step.next, reps: 8, ask: true, rest: REST_S.test };

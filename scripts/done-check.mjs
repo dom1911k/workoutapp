@@ -29,6 +29,7 @@ const SCREENS = [
 
 const seen = new Map(SCREENS.map((s) => [s.name, { places: new Set(), hidden: [], scroll: new Set(), wide: new Set(), small: new Set() }]));
 let states = 0;
+const endless = [];
 
 try {
   await Promise.all(
@@ -51,12 +52,16 @@ try {
           await page.evaluate((t) => window.rackDemo.openSession(t), t);
           await page.evaluate((on) => window.rackDemo.notes(on ? 'Rack pin 7, safety bars on hole 4, bench on the third line.' : ''), round === 1);
           await page.goto(url);
+          let over = false;
           for (let i = 0; i < 90; i++) {
             const done = page.getByRole('button', { name: /^Done/ });
             const skip = page.getByRole('button', { name: 'Skip rest' });
             await done.or(skip).or(page.getByText('That was the last set')).first().waitFor({ timeout: 8000 });
             const resting = await skip.count();
-            if (!resting && !(await done.count())) break;
+            if (!resting && !(await done.count())) {
+              over = true;
+              break;
+            }
             states++;
             const kind = resting ? 'rest' : await page.locator('[data-kind]').first().getAttribute('data-kind');
             const pair = (await page.locator('[aria-current=step]').count()) > 0;
@@ -102,6 +107,7 @@ try {
             else await done.click();
             await page.waitForTimeout(380);
           }
+          if (!over) endless.push(`${t} ${round + 1}`);
           await page.getByRole('button', { name: 'Finish' }).last().click();
           await page.waitForTimeout(300);
         }
@@ -113,7 +119,8 @@ try {
   await server.close();
 }
 
-let bad = 0;
+let bad = endless.length;
+if (bad) console.log(`NEVER ENDS: ${endless.join(', ')}`);
 console.log(`${states} states`);
 for (const [name, r] of seen) {
   console.log(`\n${name}`);
