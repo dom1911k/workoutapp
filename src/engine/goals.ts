@@ -24,6 +24,8 @@ export interface Goal {
   phaseId?: string;
   /** The phase brought it by itself; I didn't set it up. */
   preset?: boolean;
+  /** …but I changed it since, so it's mine now (§11.2). */
+  edited?: boolean;
   /** When it was set: progress counts from here. */
   since: string;
   /** Lift: the exercise and weight × reps (or an estimated max when reps is missing). */

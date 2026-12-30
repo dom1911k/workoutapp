@@ -791,6 +791,16 @@ try {
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${out}/app-look-data-${scheme}.png` });
       if (!order.includes('look-data')) order.push('look-data');
+      // §11.2 the clean start: what goes and what stays, then the first Today after it.
+      await tap(page, /^Clean start…$/);
+      await shots(page, 'clean-ask', scheme, 1);
+      await page.getByRole('radio', { name: 'Go too' }).click();
+      await shots(page, 'clean-ask-photos', scheme, 1);
+      await tap(page, /^Back up, then start$/);
+      await page.getByText(/before-clean-start/).waitFor();
+      await shots(page, 'clean-done', scheme, 1);
+      await tap(page, /^To Today$/);
+      await shots(page, 'clean-today', scheme, 2);
       await ctx.close();
     }),
   );

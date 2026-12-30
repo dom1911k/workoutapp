@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileUp, RotateCcw, Send } from 'lucide-react';
 import type { Nav } from '../App';
+import { CleanStart } from '../components/CleanStart';
 import { ask } from '../components/Confirm';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, Screen, Section } from '../components/ui';
@@ -178,6 +179,7 @@ export function DataScreen({ nav }: { nav: Nav }) {
         </Button>
       </Section>
       <PhotosInBackups />
+      <CleanStart nav={nav} />
     </Screen>
   );
 }

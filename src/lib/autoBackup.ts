@@ -1,8 +1,8 @@
 import { App as CapApp } from '@capacitor/app';
 import { db } from './db';
-import { exportAll } from './backup';
+import { exportAll, parseBackup, rowCount } from './backup';
 import { dayKey } from './day';
-import { isNative, Rack, type BackupInfo } from './native';
+import { isNative, Rack, type BackupInfo, type BackupKind } from './native';
 import { currentVersion } from './update';
 import { BACKUPS_KEPT } from '../engine/tuning';
 
@@ -13,13 +13,28 @@ let lastWritten = '';
  * Written when the app opens and again whenever it goes to the background (if anything
  * changed), so today's file always holds the day as you left it.
  */
-export async function backupNow(kind: 'daily' | 'before-restore' = 'daily', force = false): Promise<BackupInfo | null> {
+export async function backupNow(kind: BackupKind = 'daily', force = false): Promise<BackupInfo | null> {
   if (!isNative) return null;
   const text = JSON.stringify(await exportAll(db, await currentVersion()));
   if (kind === 'daily' && !force && text === lastWritten) return null;
   const info = await Rack.writeBackup({ text, kind, day: dayKey(), keep: BACKUPS_KEPT });
   if (kind === 'daily') lastWritten = text;
   return info;
+}
+
+/** §11.2 the copy before a clean start, read back from the folder to be sure it's there. Returns its name. */
+export async function backupBeforeCleanStart(): Promise<string> {
+  try {
+    const all = rowCount(await exportAll(db));
+    const info = await backupNow('before-clean-start');
+    const file = info?.files.find((f) => f.name === info.written);
+    if (!file) throw new Error('the file isn’t in the folder');
+    const saved = parseBackup((await Rack.readFile({ uri: file.uri })).text);
+    if (rowCount(saved) < all) throw new Error('something is missing in it');
+    return file.name;
+  } catch (e) {
+    throw new Error(`The backup didn’t work (${(e as Error).message}). Nothing was deleted.`);
+  }
 }
 
 /** Starts the automatic backup. Returns the cleanup. */

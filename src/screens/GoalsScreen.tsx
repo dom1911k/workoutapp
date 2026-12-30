@@ -129,7 +129,7 @@ export function GoalScreen({ nav, id, kind: k }: { nav: Nav; id?: string; kind?:
       const c = await checkGoal(g);
       if (c.length) return setWarn(c);
     }
-    await saveGoal(g);
+    await saveGoal(existing?.preset ? { ...g, edited: true } : g);
     toast(existing ? 'Saved.' : 'Goal set.');
     nav.back();
   };

@@ -2,7 +2,7 @@
 // app with a pretend Android, the laptop runs the real website build with its address list. Google
 // is played by a small server on this machine: sign-in window, Drive, run-out sign-ins, no internet.
 // What it can't show: whether the real Google behaves like this. Run: npm run synccheck
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer as createHttp } from 'node:http';
@@ -15,7 +15,24 @@ import { build, createServer, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
-const tmp = `${root}.cache/sync-check`;
+
+// Three parts that don't need each other, at the same time: using both devices, a new phone and what
+// sync costs the battery, and a clean start.
+const PART = process.env.PART;
+if (!PART) {
+  const run = (part) =>
+    new Promise((ok) => {
+      let out = '';
+      const p = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, PART: part } });
+      for (const o of [p.stdout, p.stderr]) o.on('data', (d) => (out += d));
+      p.on('close', (code) => (console.log(`---- ${part} ----\n${out}`), ok(code)));
+    });
+  process.exit(Math.max(...(await Promise.all([run('use'), run('phones'), run('clean')]))));
+}
+const PORT = { use: 5300, phones: 5310, clean: 5320 }[PART];
+const PHONE = `http://localhost:${PORT}/`;
+const LAPTOP = `http://localhost:${PORT + 1}/`;
+const tmp = `${root}.cache/sync-check-${PART}`;
 const shotsTo = `${root}.cache/screens`;
 mkdirSync(tmp, { recursive: true });
 mkdirSync(shotsTo, { recursive: true });
@@ -86,8 +103,8 @@ await new Promise((ok) => gate.listen(0, '127.0.0.1', ok));
 
 process.env.VITE_GOOGLE_CLIENT = 'pretend.apps.googleusercontent.com';
 await build({ root, mode: 'web', logLevel: 'error', build: { outDir: `${tmp}/site`, emptyOutDir: true } });
-const site = await preview({ root, logLevel: 'error', build: { outDir: `${tmp}/site` }, preview: { port: 5301 } });
-const dev = await createServer({ root, logLevel: 'error', server: { port: 5300, forwardConsole: false } });
+const site = await preview({ root, logLevel: 'error', build: { outDir: `${tmp}/site` }, preview: { port: PORT + 1, strictPort: true } });
+const dev = await createServer({ root, logLevel: 'error', cacheDir: `node_modules/.vite-${PART}`, server: { port: PORT, strictPort: true, forwardConsole: false } });
 await dev.listen();
 const browser = await chromium.launch({ proxy: { server: `http://127.0.0.1:${gate.address().port}`, bypass: 'localhost' } });
 const CTX = { timezoneId: 'Europe/Berlin', locale: 'en-GB', ignoreHTTPSErrors: true };
@@ -122,7 +139,7 @@ async function android(who) {
       getInfo: { name: 'Rack', id: 'io.github.dom1911k.rack', version: '0.8.0', build: '1' },
     };
     window.native = [];
-    const methods = ['systemDark', 'keepAwake', 'writeBackup', 'backups', 'startTimer', 'extendTimer', 'skipTimer', 'timer', 'notificationsAllowed', 'askNotifications', 'scannerReady', 'prepareScanner', 'aiKeyStatus', 'claudeInstalled', 'claudeCleanup', 'setNote', 'takeNoteAnswers', 'takeShortcutScan', 'setWidget', 'addWidget', 'driveToken'];
+    const methods = ['systemDark', 'keepAwake', 'writeBackup', 'readFile', 'backups', 'startTimer', 'extendTimer', 'skipTimer', 'timer', 'notificationsAllowed', 'askNotifications', 'scannerReady', 'prepareScanner', 'aiKeyStatus', 'claudeInstalled', 'claudeCleanup', 'setNote', 'takeNoteAnswers', 'takeShortcutScan', 'setWidget', 'addWidget', 'driveToken'];
     window.CapacitorCustomPlatform = { name: 'android', plugins: {} };
     window.Capacitor = {
       PluginHeaders: [
@@ -130,7 +147,7 @@ async function android(who) {
         { name: 'Rack', methods: [...methods.map((name) => ({ name, rtype: 'promise' })), { name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }] },
         { name: 'Updater', methods: ['check', 'current', 'download', 'install', 'state'].map((name) => ({ name, rtype: 'promise' })).concat([{ name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }]) },
       ],
-      nativePromise: async (plugin, method, o) => (window.native.push([method, o]), method === 'driveToken' ? window.pretendDriveToken(o) : (answers[method] ?? {})),
+      nativePromise: async (plugin, method, o) => (window.native.push([method, o]), method === 'driveToken' ? window.pretendDriveToken(o) : (window.disk?.(method, o) ?? answers[method] ?? {})),
       nativeCallback: (_plugin, _method, o, heard) => ((window.heard ??= {})[o?.eventName] = heard, 'id'),
     };
   });
@@ -208,45 +225,7 @@ const inWorkout = (page) => page.getByRole('button', { name: 'Finish', exact: tr
 const shot = (page, name) => page.screenshot({ path: `${shotsTo}/app-check-${name}.png` });
 const TABLES = ['sessions', 'sets', 'foodLog', 'meals', 'usualMeals', 'weighIns', 'phases', 'goals', 'equipmentProfiles', 'pastRecords', 'foods'];
 
-try {
-  // The phone, with some data, switches sync on.
-  await phone.goto('http://localhost:5300/');
-  await phone.evaluate(async () => {
-    const m = await import('/src/lib/demoSeed.ts');
-    const day = m.today();
-    await m.setup(day);
-    await m.weigh(day, 86.4);
-    await m.session('upper-a');
-    await m.food(day, { lunch: 'wrap' });
-    await m.eatSetup(day, day);
-  });
-  errors.length = 0; // filling in days of data within a second sets off the guard in lib/live.ts
-  await phone.reload();
-  await phone.waitForSelector('main h1');
-  await click(phone, 'Settings');
-  await click(phone, /^Laptop/);
-  await click(phone, 'Connect Google Drive');
-  await until('Phone: sync is on', () => phone.getByText('Last sync').count(), { must: true });
-  const names = () => [...google.files.values()].map((f) => f.name.replace(/^(phone|laptop)-\w+\./, '$1-….')).sort();
-  check('Drive holds one folder and the phone’s file', JSON.stringify(names()) === JSON.stringify(['Rack', 'phone-….json.gz']), names().join(', '));
-  const sent = () => [...google.files.values()].map((f) => (f.data ? gunzipSync(f.data).toString() : '')).join('');
-  check('No photos or key in what’s sent', !/"photos"|"progressPhotos"|aiKey|sk-ant/.test(sent()));
-
-  // The laptop, for the first time.
-  await lap.goto('http://localhost:5301/');
-  await lap.waitForSelector('h1');
-  check('Laptop: shows only the sign-in page', (await lap.getByRole('button').count()) === 1);
-  await lap.waitForTimeout(400);
-  await shot(lap, 'signin');
-  google.refuse = true;
-  await click(lap, 'Sign in with Google');
-  await until('Laptop: a closed Google window is explained', () => lap.getByRole('alert').count());
-  google.refuse = false;
-  await click(lap, 'Sign in with Google');
-  await until('Laptop: opens with the phone’s data', () => lap.getByRole('button', { name: 'Today' }).count(), { must: true });
-  for (const t of TABLES) check(`Same ${t} on both`, (await same(t)) && (await table(lap, t)).length > 0, `${(await table(phone, t)).length} and ${(await table(lap, t)).length}`);
-  await shot(lap, 'today');
-
+async function everyday() {
   // Food logged on the laptop.
   const before = (await table(phone, 'foodLog')).length;
   const notes = await phone.evaluate(() => window.native.filter(([m]) => m === 'setNote').length);
@@ -365,7 +344,7 @@ try {
   await lap.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => undefined), new Promise((ok) => setTimeout(ok, 4000))]));
   await lapCtx.setOffline(true);
   await lap.goto('about:blank');
-  await lap.goto('http://localhost:5301/').catch(() => undefined);
+  await lap.goto(LAPTOP).catch(() => undefined);
   await until('Laptop: opens without internet, with the workout', async () => (await inWorkout(lap).count()) + (await lap.getByRole('button', { name: /Back to your workout/ }).count()) > 0);
   await until('Laptop: says it isn’t synced', () => lap.getByText(/Not synced/).count());
   await shot(lap, 'opened-offline');
@@ -403,9 +382,14 @@ try {
   await click(lap, 'Sign in with Google');
   await until('Laptop: signing in brings it all back, the open workout included', async () => (await inWorkout(lap).count()) && (await same('sets')) && (await same('foodLog')), { nudged: [phone] });
 
+}
+
+async function phones() {
+  await phone.evaluate(async () => (await import('/src/lib/food.ts')).saveWeighIn(new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10), 86.9));
+  await until('Laptop: has the second weigh-in too', async () => (await same('weighIns')) && (await table(lap, 'weighIns')).length === 2, { nudged: [phone, lap] });
   // A new phone, with a quick start and a weigh-in of its own, joins later.
   const [newCtx, fresh] = await android('new phone');
-  await fresh.goto('http://localhost:5300/');
+  await fresh.goto(PHONE);
   await fresh.evaluate(async () => {
     const m = await import('/src/lib/demoSeed.ts');
     await m.setup(m.today());
@@ -470,6 +454,137 @@ try {
   await new Promise((r) => setTimeout(r, 500));
   check(`Back on screen: looks once (${looks})`, looks === 1);
   await newCtx.close();
+}
+
+async function cleanStart() {
+  // §11.2 a clean start on the phone, while the laptop is offline with things nobody has heard of.
+  const page = async () => {
+    await phoneTab(phone, 'Today');
+    await click(phone, 'Settings');
+    await click(phone, 'Backup');
+    await click(phone, 'Clean start…');
+  };
+  const goButton = phone.getByRole('button', { name: 'Back up, then start' });
+  await phoneTab(phone, 'Train');
+  await click(phone, 'Get ready');
+  await phone.waitForSelector('text=Feeling ok today');
+  await click(phone, /^Start /);
+  await inWorkout(phone).waitFor();
+  await click(phone, /^Done/);
+  await page();
+  check('Clean start: not while a workout is open', (await goButton.isDisabled()) && (await phone.getByRole('alert').getByText('still open').count()));
+  await click(phone, 'Cancel');
+  await phone.evaluate(async () => {
+    const s = await import('/src/lib/session.ts');
+    await s.finishSession(await s.activeSession());
+  });
+  await until('Laptop: that workout arrived, finished', async () => (await same('sessions')) && (await same('sets')), { nudged: [phone, lap] });
+  /** Straight into the browser's database: the website has no way in for the check. The stamp is what the app would write. */
+  const lapWrites = (table, row, key) =>
+    lap.evaluate(
+      ([table, row, key]) =>
+        new Promise((ok, no) => {
+          const r = indexedDB.open('rack');
+          r.onsuccess = () => {
+            const t = r.result.transaction([table, 'stamps'], 'readwrite');
+            t.objectStore(table).put(row);
+            t.objectStore('stamps').put({ id: `${table}/${key}`, at: Date.now(), dev: localStorage.getItem('rack.device') });
+            t.oncomplete = () => (r.result.close(), ok());
+            t.onerror = () => no(t.error);
+          };
+        }),
+      [table, row, key],
+    );
+  const today = await phone.evaluate(async () => (await import('/src/lib/day.ts')).dayKey());
+  const meal = (id, kcal) => ({ id, day: today, meal: 'lunch', at: Date.now(), kind: 'food', name: 'Bread', kcal, protein: 5, carbs: 50, fat: 5, createdAt: Date.now() });
+  await lapCtx.setOffline(true);
+  await lapWrites('foodLog', meal('old-unsent', 500), 'old-unsent');
+  const had = Object.fromEntries(await Promise.all(TABLES.map(async (t) => [t, (await table(phone, t)).length])));
+  await phoneTab(phone, 'Today');
+  await page();
+  await phone.waitForTimeout(500);
+  await shot(phone, 'clean-ask');
+  await goButton.click();
+  await phone.getByText('Nothing was deleted').waitFor();
+  check('Clean start: the backup isn’t in the folder, so nothing is deleted', (await Promise.all(TABLES.map(async (t) => (await table(phone, t)).length === had[t]))).every(Boolean));
+  await phone.evaluate(() => {
+    const files = [];
+    window.disk = (method, o) => {
+      if (method === 'writeBackup') files.unshift({ name: `${o.kind}-${o.day}-0740.json`, uri: `u${files.length}`, at: Date.now(), size: o.text.length, text: o.text });
+      if (method === 'readFile') return { text: files.find((f) => f.uri === o.uri).text };
+      if (method === 'writeBackup' || method === 'backups') return { folder: 'Documents/Rack/Backups', files, lastAt: Date.now(), lastName: files[0]?.name ?? null, lastError: null, lastSentAt: 0, written: files[0]?.name };
+    };
+  });
+  await goButton.click();
+  await phone.getByText(/before-clean-start-/).waitFor();
+  await shot(phone, 'clean-done');
+  await click(phone, 'To Today');
+  const LOGS = ['sessions', 'sets', 'foodLog', 'weighIns', 'readiness', 'reviews', 'activities', 'pots'];
+  const SETUP = ['meals', 'usualMeals', 'equipmentProfiles', 'pastRecords', 'foods'];
+  check('Phone: the diary, workouts and weigh-ins are gone', (await Promise.all(LOGS.map(async (t) => (await table(phone, t)).length))).every((n) => n === 0));
+  check('Phone: what I set up is still there', (await Promise.all(SETUP.map(async (t) => (await table(phone, t)).length === had[t]))).every(Boolean));
+  // Still offline and unaware: an old set corrected, a snack logged now.
+  const oldSet = (await table(lap, 'sets'))[0];
+  await lapWrites('sets', { ...oldSet, reps: 12 }, oldSet.id);
+  await lapWrites('foodLog', meal('snack-now', 150), 'snack-now');
+  await nudge(phone);
+  await phone.waitForTimeout(1500);
+  await lapCtx.setOffline(false);
+  await until('Laptop back online: only the snack from after the clean start is left, on both', async () => {
+    const food = await Promise.all([phone, lap].map(async (p) => (await table(p, 'foodLog')).map((e) => e.id).join()));
+    const others = await Promise.all([phone, lap].flatMap((p) => LOGS.filter((t) => t !== 'foodLog').map(async (t) => (await table(p, t)).length)));
+    last = `${food.join(' / ')}; ${others.join()}`;
+    return food.every((f) => f === 'snack-now') && others.every((n) => n === 0);
+  }, { nudged: [lap, phone] });
+  for (const t of [...SETUP, 'phases', 'goals']) check(`After the clean start: same ${t} on both`, (await same(t)) && (await table(lap, t)).length > 0, last);
+  const training = await Promise.all([phone, lap].map(async (p) => (await table(p, 'meta')).find((m) => m.key === 'training').value.returnDay));
+  check('“Since your return” counts from today on both', training.every((d) => d === today), training.join());
+  await lap.reload();
+  await lap.waitForSelector('main h1');
+  await lap.waitForTimeout(1200);
+  await shot(lap, 'clean-today');
+}
+
+try {
+  // The phone, with some data, switches sync on.
+  await phone.goto(PHONE);
+  await phone.evaluate(async () => {
+    const m = await import('/src/lib/demoSeed.ts');
+    const day = m.today();
+    await m.setup(day);
+    await m.weigh(day, 86.4);
+    await m.session('upper-a');
+    await m.food(day, { lunch: 'wrap' });
+    await m.eatSetup(day, day);
+  });
+  errors.length = 0; // filling in days of data within a second sets off the guard in lib/live.ts
+  await phone.reload();
+  await phone.waitForSelector('main h1');
+  await click(phone, 'Settings');
+  await click(phone, /^Laptop/);
+  await click(phone, 'Connect Google Drive');
+  await until('Phone: sync is on', () => phone.getByText('Last sync').count(), { must: true });
+  const names = () => [...google.files.values()].map((f) => f.name.replace(/^(phone|laptop)-\w+\./, '$1-….')).sort();
+  check('Drive holds one folder and the phone’s file', JSON.stringify(names()) === JSON.stringify(['Rack', 'phone-….json.gz']), names().join(', '));
+  const sent = () => [...google.files.values()].map((f) => (f.data ? gunzipSync(f.data).toString() : '')).join('');
+  check('No photos or key in what’s sent', !/"photos"|"progressPhotos"|aiKey|sk-ant/.test(sent()));
+
+  // The laptop, for the first time.
+  await lap.goto(LAPTOP);
+  await lap.waitForSelector('h1');
+  check('Laptop: shows only the sign-in page', (await lap.getByRole('button').count()) === 1);
+  await lap.waitForTimeout(400);
+  await shot(lap, 'signin');
+  google.refuse = true;
+  await click(lap, 'Sign in with Google');
+  await until('Laptop: a closed Google window is explained', () => lap.getByRole('alert').count());
+  google.refuse = false;
+  await click(lap, 'Sign in with Google');
+  await until('Laptop: opens with the phone’s data', () => lap.getByRole('button', { name: 'Today' }).count(), { must: true });
+  for (const t of TABLES) check(`Same ${t} on both`, (await same(t)) && (await table(lap, t)).length > 0, `${(await table(phone, t)).length} and ${(await table(lap, t)).length}`);
+  await shot(lap, 'today');
+
+  await { use: everyday, phones, clean: cleanStart }[PART]();
   check('No errors in either browser', !errors.length, errors.join(' | '));
 } catch (e) {
   failed++;

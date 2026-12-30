@@ -18,18 +18,23 @@ object BackupPlan {
     /** Written just before a restore replaces everything: the way back. The newest 3 are kept. */
     const val BEFORE_RESTORE = "before-restore-"
     const val BEFORE_RESTORE_KEEP = 3
-    val PREFIXES = listOf(DAILY, BEFORE_RESTORE)
+    /** Written just before a clean start (§11.2). The newest 3 are kept, apart from the others. */
+    const val BEFORE_CLEAN_START = "before-clean-start-"
+    val PREFIXES = listOf(DAILY, BEFORE_RESTORE, BEFORE_CLEAN_START)
 
     data class File(val id: Long, val name: String, val at: Long)
 
     fun fileName(kind: String, day: String, now: Long, zone: ZoneId): String =
-        if (kind == "before-restore") {
-            BEFORE_RESTORE + day + "-" + DateTimeFormatter.ofPattern("HHmm").withZone(zone).format(Instant.ofEpochMilli(now)) + ".json"
-        } else {
-            "$DAILY$day.json"
+        when (kind) {
+            "before-restore" -> BEFORE_RESTORE + withTime(day, now, zone)
+            "before-clean-start" -> BEFORE_CLEAN_START + withTime(day, now, zone)
+            else -> "$DAILY$day.json"
         }
 
-    /** Everything but the newest [keep] daily files and the newest 3 before-restore files. */
+    private fun withTime(day: String, now: Long, zone: ZoneId) =
+        day + "-" + DateTimeFormatter.ofPattern("HHmm").withZone(zone).format(Instant.ofEpochMilli(now)) + ".json"
+
+    /** Everything but the newest [keep] daily files and the newest 3 of each other kind. */
     fun toDelete(files: List<File>, keep: Int): List<File> = PREFIXES.flatMap { prefix ->
         files.filter { it.name.startsWith(prefix) }
             .sortedWith(compareByDescending<File> { it.name }.thenByDescending { it.at })

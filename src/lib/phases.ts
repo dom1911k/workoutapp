@@ -109,8 +109,9 @@ export const firstPlan = (): Phase[] => FIRST_PLAN.map((x, k) => make(x.type, { 
  */
 export async function startPhases(reentryWeeks: number, today = dayKey()) {
   if ((await db.phases.count()) > 0) return;
-  await db.phases.bulkPut([make('reentry', { start: today, weeks: reentryWeeks }), ...firstPlan()] as never[]);
+  await db.phases.bulkPut(freshPhases(reentryWeeks, today) as never[]);
 }
+export const freshPhases = (reentryWeeks: number, today: string): Phase[] => [make('reentry', { start: today, weeks: reentryWeeks }), ...firstPlan()];
 
 /**
  * Stage 2 kept the Re-entry in the training settings and Maintain or Cut in the eating settings.

@@ -80,12 +80,15 @@ export interface OcrResult {
   ms?: number;
 }
 
+/** Every day; just before a restore; just before a clean start (§11.2). */
+export type BackupKind = 'daily' | 'before-restore' | 'before-clean-start';
+
 export interface RackPlugin {
   systemDark(): Promise<{ dark: boolean }>;
   /** Keeps the screen on while true (the workout screen). */
   keepAwake(o: { on: boolean }): Promise<void>;
 
-  writeBackup(o: { text: string; kind: 'daily' | 'before-restore'; day: string; keep: number }): Promise<BackupInfo>;
+  writeBackup(o: { text: string; kind: BackupKind; day: string; keep: number }): Promise<BackupInfo>;
   backups(): Promise<BackupInfo>;
   readFile(o: { uri: string }): Promise<{ text: string }>;
   pickFile(): Promise<{ text?: string; name?: string; cancelled?: boolean }>;
