@@ -840,6 +840,7 @@ try {
       await tap(page, /^Swap 2$/);
       await page.getByText('2 new exercises from your next workout.').waitFor();
       await shots(page, 'train-fresh-done', scheme, 1);
+      await tap(page, /^Today$/);
       await tap(page, /^Settings$/);
       await tap(page, /^Backup$/);
       // §11.2 the clean start: what goes and what stays, then the first Today after it.
