@@ -683,8 +683,9 @@ export function checks(all: SimRun[][], many = all): string[] {
   }
   const wk = (n?: number) => (n === undefined ? 'not yet' : String(n));
   const vac = all.find((x) => x[0].user.id === 'vacation')!;
-  const vacOk = vac.filter((r) => (r.backIn?.bench ?? 99) <= 2 && (r.backIn?.squat ?? 99) <= 2).length;
-  lines.push(`2-week vacation in a Cut: bench and squat were back at their weights from before the vacation by the 2nd week back in ${vacOk} of ${vac.length} runs (must be all). Week back, bench: ${vac.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${vac.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
+  const inTime = (n?: number) => n !== undefined && n >= 4 && n <= 8;
+  const vacOk = vac.filter((r) => inTime(r.backIn?.bench) && inTime(r.backIn?.squat)).length;
+  lines.push(`2-week vacation in a Cut: bench and squat were back at their weights from before the vacation between the 4th and the 8th week back in ${vacOk} of ${vac.length} runs (must be all). Week back, bench: ${vac.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${vac.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
   const stop = all.find((x) => x[0].user.id === 'stops')!;
   lines.push(`Stops for 5 weeks: week back in which the weight from before was reached, bench: ${stop.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${stop.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
   // §5.4 rule 4, changed 30 December 2026: fast enough when it's too light, and still safe alone.

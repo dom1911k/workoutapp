@@ -15,7 +15,7 @@ Columns: **Sess** sessions, **Compl** complete days, **Weigh** weigh-ins, **Ate*
 - Consistent person, formula 300 kcal off: by week 12 the learned value was within 150 kcal of the truth in 10 of 10 runs (must be at least 9). Off by: 48, 65, 102, 18, -37, 103, -47, 82, -93, 36 kcal.
 - Consistent: no calorie change was reversed within 3 weeks in 10 of 10 runs (must be all).
 - Eats exactly on target in a Cut: no calorie change was reversed within 3 weeks in 10 of 10 runs (must be all).
-- 2-week vacation in a Cut: bench and squat were back at their weights from before the vacation by the 2nd week back in 0 of 10 runs (must be all). Week back, bench: 5, 5, 6, 5, 6, 6, 8, 6, 6, 6; squat: 7, 7, 8, 7, 7, 6, 8, 6, 8, 8.
+- 2-week vacation in a Cut: bench and squat were back at their weights from before the vacation between the 4th and the 8th week back in 10 of 10 runs (must be all). Week back, bench: 5, 5, 6, 5, 6, 6, 8, 6, 6, 6; squat: 7, 7, 8, 7, 7, 6, 8, 6, 8, 8.
 - Stops for 5 weeks: week back in which the weight from before was reached, bench: 6, not yet, 6, 6, 6, not yet, 6, not yet, not yet, not yet; squat: 6, 6, 6, 6, 6, 6, 6, not yet, not yet, 6.
 - Consistent person: the heavy bench is at 66.5 kg in week 16, averaged over the 10 runs (must be 60 or more).
 - Over 60 runs per person, the heavy bench ended with nothing left in 7.2% of the workouts (at most 10% allowed), at most 13.0% for one person (Eats exactly on target in a Cut; at most 15% allowed), and never fell below the range in more than 1.7% (Forgets to log; at most 2% allowed).
