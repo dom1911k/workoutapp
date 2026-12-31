@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDays } from '../lib/day';
 import type { EasyStep } from './easy';
 import { presetGym } from './gym';
 import { libraryExercise } from './library';
@@ -286,8 +287,8 @@ describe('progression rules (§5.4)', () => {
       // The heavy bench doesn't move because the lighter one was easy.
       expect(work(prescribe(input({ exercise: ex('bench'), history: [light(5), heavy] })))[0].weight).toBe(50);
     });
-    it('not on the way back after a break: one step a session, whatever is left (31 December 2026)', () => {
-      const back = { kg: 60, base: M };
+    it('not on the way back after a break of over 8 weeks: one step a session, whatever is left (31 December 2026)', () => {
+      const back = { kg: 60, base: M, days: 57 };
       const p = next(inside(45, 4, 5, { back }));
       expect(work(p)[0].weight).toBe(47.5);
       expect(p.reason).toMatch(/closer to your weight from before the break/);
@@ -549,20 +550,54 @@ describe('the way back after a break, with the easy weeks skipped (§5.4, change
     }
   });
 
-  it('then one plate step a session, however easy it was, until the old weight is back: never straight there', () => {
-    let last = first('2027-01-17', 16);
-    let day = 17;
+  /** The heavy weights from the first session back until the old weight, each time with this many left. */
+  const climb = (daysOff: number, reserve: number) => {
+    let today = addDays(before.day, daysOff);
+    let last = first(today, daysOff);
     const history = [before];
-    while (last.back && history.length < 12) {
-      history.push(done(last, `2027-01-${day}`, { reserve: 5 }));
-      day += 1;
-      const p = prescribe(input({ exercise: ex('bench'), history, today: `2027-01-${day}`, breakDays: 1 }));
-      expect(work(p)[0].weight! - work(last)[0].weight!).toBeLessThanOrEqual(2.5);
-      expect(work(p)[0].weight!).toBeLessThanOrEqual(60);
-      last = p;
+    const out = [last];
+    while (last.back && out.length < 12) {
+      history.push(done(last, today, { reserve }));
+      today = addDays(today, 1);
+      last = prescribe(input({ exercise: ex('bench'), history, today, breakDays: 1 }));
+      out.push(last);
     }
-    expect(work(last)[0].weight).toBe(60);
-    expect(last.back).toBeUndefined();
+    return out;
+  };
+  const kilos = (ps: ReturnType<typeof prescribe>[]) => ps.map((p) => work(p)[0].weight);
+
+  it('up to 8 weeks off: about 5 % under the old weight, then the old weight (0.22.1)', () => {
+    for (const days of [16, 56]) {
+      const way = climb(days, 3);
+      expect(kilos(way).slice(1), `${days} days`).toEqual([55, 60]);
+      expect(way[1].reason).toBe('Close to your weight from before the break (60 kg): 55 kg.');
+      expect(way[2].reason).toBe('Back to your weight from before the break: 60 kg.');
+      expect(way.at(-1)!.back).toBeUndefined();
+    }
+  });
+
+  it('over 8 weeks off: one plate step a session, however easy it was', () => {
+    const w = kilos(climb(57, 5));
+    expect(w.at(-1)).toBe(60);
+    for (let k = 1; k < w.length; k++) expect(w[k]! - w[k - 1]!).toBeLessThanOrEqual(2.5);
+  });
+
+  it('a second, longer break on the way back counts, not the short one', () => {
+    const start = first('2027-01-17', 16);
+    const again = prescribe(input({ exercise: ex('bench'), history: [before, done(start, '2027-01-17')], today: '2027-03-20', breakDays: 62 }));
+    expect(again.back).toMatchObject({ kg: 60, days: 62 });
+  });
+
+  it('the second step waits too: with fewer than 3 left the weight close to the old one stays', () => {
+    const start = first('2027-01-17', 16);
+    const near = prescribe(input({ exercise: ex('bench'), history: [before, done(start, '2027-01-17', { reserve: 3 })], today: '2027-01-21', breakDays: 4 }));
+    const next = (o: { reserve?: number; heavyReps?: number }, p: Partial<PrescribeInput> = {}) =>
+      work(prescribe(input({ exercise: ex('bench'), history: [before, done(start, '2027-01-17', { reserve: 3 }), done(near, '2027-01-21', o)], today: '2027-01-25', breakDays: 4, ...p })))[0].weight;
+    expect(work(near)[0].weight).toBe(55);
+    expect(next({ reserve: 3 })).toBe(60);
+    expect(next({ reserve: 2 })).toBe(55);
+    expect(next({ reserve: 3, heavyReps: 3 })).toBe(55);
+    expect(next({ reserve: 3 }, { painSinceLast: true })).toBe(55);
   });
 
   it('fewer than 3 left, missed reps or pain → no step up', () => {

@@ -4,7 +4,7 @@ import { presetGym } from './gym';
 import { libraryExercise } from './library';
 import { easyLine, easyNow, type Phase } from './phases';
 import { calibrationNext, prescribe, type PrescribeInput } from './prescribe';
-import { EASY_PEOPLE, setsIn, simulateEasy, type EasyRun, type EasySet } from './simulateEasy';
+import { backStats, EASY_PEOPLE, setsIn, simulateEasy, type EasyRun, type EasySet } from './simulateEasy';
 import type { ExerciseHistory, LoggedSet, TrainingPhase } from './types';
 
 /** §5.4 easy weeks after a break (31 December 2026), with the user's own list of checks. */
@@ -120,7 +120,7 @@ describe('training, then a break of 9, 12, 16, 24, 35 or 60 days', () => {
         }
       }
   });
-  it('5 weeks off: about 30, 15–20 and 5–10 % lighter, then one plate step at a time until the old weight is back', () => {
+  it('5 weeks off: about 30, 15–20 and 5–10 % lighter, then about 5 % under the old weight, then the old weight (0.22.1; it was one plate step at a time)', () => {
     for (const p of EASY_PEOPLE)
       for (let seed = 1; seed <= 6; seed++) {
         const r = simulateEasy({ of: p.of, seed, daysOff: 35, form: 0, weeksAfter: 6 });
@@ -133,9 +133,32 @@ describe('training, then a break of 9, 12, 16, 24, 35 or 60 days', () => {
           expect(off[0], words).toBeGreaterThanOrEqual(0.29);
           expect(off[1], words).toBeGreaterThanOrEqual(0.14);
           expect(off[2], words).toBeGreaterThanOrEqual(0.04);
-          for (let k = 3; k < now.length && now[k - 1] < old; k++) expect(now[k] - now[k - 1], words).toBeLessThanOrEqual(2.5);
+          // The first normal week: about 5 % under, at least a plate step more than the last easy one.
+          expect(off[3], words).toBeLessThanOrEqual(0.1);
+          expect(now[3], words).toBeGreaterThan(now[2]);
+          expect(now[4], words).toBeGreaterThanOrEqual(old);
         }
       }
+  });
+});
+
+// The table from the request, 31 December 2026: it was week 5 to 8, with one plate step a session.
+describe('the week in which bench and squat are back at their weights from before the break (§5.4, 0.22.1)', () => {
+  it.each([[12, 3], [16, 3], [24, 4], [35, 5]])('%i days off: week %i', (daysOff, week) => {
+    const r = backStats(daysOff, 45);
+    for (const x of [r.bench, r.squat]) {
+      expect(x.week).toBe(week);
+      expect(x.latest).toBeLessThanOrEqual(week + 1);
+      expect(x.empty / x.workouts).toBeLessThanOrEqual(0.01);
+      expect(x.below / x.workouts).toBeLessThanOrEqual(0.01);
+    }
+  }, 30_000);
+  it('over 8 weeks off it stays one plate step a session', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const r = simulateEasy({ of: 1, seed, daysOff: 60, form: 0, weeksAfter: 6 });
+      const tops = r.after.map((w) => Math.max(...w.workouts.flat().filter((s) => s.exerciseId === 'bench' && s.role === 'heavy').map((s) => s.weight!)));
+      for (let k = 4; k < tops.length; k++) expect(tops[k] - tops[k - 1], tops.join(', ')).toBeLessThanOrEqual(2.5);
+    }
   });
 });
 

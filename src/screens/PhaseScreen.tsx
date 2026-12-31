@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import type { Nav } from '../App';
 import { DateField, Seg, Stepper, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
-import { PacePicker } from '../components/SteerCards';
+import { burnWords, PacePicker } from '../components/SteerCards';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, List, Screen, Section, Skeleton } from '../components/ui';
 import { defaultTracking, defaultWeeks, expectedWords, easyLine, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, type CutPace, type Pause, type Phase, type Tracking } from '../engine/phases';
@@ -18,6 +18,7 @@ import { addDays, dayKey, daysBetween } from '../lib/day';
 import { getMeta, newId, setMeta } from '../lib/db';
 import { fmtNum, fmtWeight } from '../lib/num';
 import { cancelBooked, changePhase, confirmPlan, dayName, endPause, planOf, oneMoreEasyWeek, rememberPhases, savePlan, setPace, skipEasyWeeks, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
+import { burnNews } from '../lib/review';
 import { bodyNow, burnAdjust, targetsFor } from '../lib/targets';
 
 const TYPES: PhaseType[] = ['reentry', 'cut', 'maintain', 'build', 'peak'];
@@ -314,9 +315,12 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
   const [weeks, setWeeks] = useState<number | undefined>(plan.find((p) => p.id === choice.plannedId)?.weeks ?? defaultWeeks(choice.type));
   const [why, setWhy] = useState('');
   const [pace, setPicked] = useState<CutPace>('gentle');
-  const data = useLiveQuery(async () => ({ st: await steer(), body: await bodyNow(), now: await targetsFor(), adjust: await burnAdjust(), used: await usedToday() }), []);
+  const data = useLiveQuery(async () => ({ st: await steer(), body: await bodyNow(), now: await targetsFor(), adjust: await burnAdjust(), news: await burnNews(), used: await usedToday() }), []);
   if (!data) return null;
-  const { st, body, now, adjust, used } = data;
+  const { st, body, now, used } = data;
+  // §7 learned in the easy weeks: the next phase starts with it.
+  const news = type === 'reentry' ? undefined : data.news;
+  const adjust = data.adjust + (news ? news.learned - news.used : 0);
   const cur = st.now?.phase;
   const planned = plan.find((p) => p.type === type && p.id === choice.plannedId) ?? (plan[0]?.type === type ? plan[0] : undefined);
   const next = body.body ? dayTargets(body.body, type, { burnAdjust: adjust, pace, tracking: defaultTracking(type) }) : undefined;
@@ -359,6 +363,7 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
         </tbody>
       </table>
       </div>
+      {news && <p className="text-[15px] leading-snug">{burnWords(news)}</p>}
       <TextField label="Why I’m doing this" value={why} placeholder="Optional, one line" onChange={setWhy} />
       <p className="text-[15px] leading-snug text-soft">Nothing is lost: the {cur ? PHASE_NAMES[cur.type] : 'old phase'} stays in the list below. {used ? 'Starts tomorrow morning; today keeps its numbers.' : 'Starts today.'}</p>
       <Button

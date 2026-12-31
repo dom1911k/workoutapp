@@ -67,6 +67,8 @@ export interface ReviewInput {
   /** What you burn: the value in use, what the data says (§7), and what it said at the weekly
    *  check before, when both checks could learn (rule 9 needs two in a row). */
   burn?: { used: number; learned?: number; before?: number };
+  /** The calorie changes of the last 3 weeks (`REVIEW.keepMoveDays`): rule 9 doesn't take them back yet. */
+  moved?: number[];
   kg?: number;
 }
 
@@ -306,6 +308,8 @@ export function suggest(i: ReviewInput): Suggestion {
       move = Math.sign(gap) * Math.min(REVIEW.maxMoveKcal, Math.max(50, round10(Math.abs(gap))));
       reason = `The trend was ${out === 'low' ? 'below' : 'above'} the expected band three weeks running (${pct(avg)} a week on average).`;
     }
+    // 14 days of weigh-ins are noisy (0.22.1), so a change gets 3 weeks before the next one goes the other way.
+    if (i.moved?.some((x) => x * move < 0)) move = 0;
     if (move) {
       move = round10(move);
       // Never below the floor.

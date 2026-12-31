@@ -175,3 +175,48 @@ export function simulateEasy(c: EasyCase): EasyRun {
 }
 
 export const setsIn = (w: EasyWeek) => w.workouts.reduce((n, x) => n + x.length, 0);
+
+export interface BackStats {
+  /** The week back in which the old weight was on the bar again: in the middle of all runs, and the latest one. */
+  week: number;
+  latest: number;
+  /** Workouts with this lift until then: how many, how many ended the heavy set with nothing left, and how many had it below the range. */
+  workouts: number;
+  empty: number;
+  below: number;
+}
+
+/** §5.4 how long the way back takes after so many days off (0.22.1). */
+export function backStats(daysOff: number, runs: number, weeksAfter = 4): Record<'bench' | 'squat', BackStats> {
+  const all = Array.from({ length: runs }, (_, k) => simulateEasy({ of: EASY_PEOPLE[k % EASY_PEOPLE.length].of, seed: 1 + k, daysOff, weeksAfter }));
+  const of = (id: string): BackStats => {
+    const heavy = (w: EasyWeek) => w.workouts.flat().filter((s) => s.exerciseId === id && s.role === 'heavy' && s.kind !== 'lighter');
+    const top = (w: EasyWeek) => Math.max(...heavy(w).map((s) => s.weight!));
+    const weeks: number[] = [];
+    let [workouts, empty, below] = [0, 0, 0];
+    for (const r of all) {
+      const old = top(r.before.at(-1)!);
+      const at = r.after.findIndex((w) => top(w) >= old);
+      weeks.push(at < 0 ? Infinity : at + 1);
+      for (const w of r.after.slice(0, at < 0 ? undefined : at + 1)) {
+        workouts++;
+        if (heavy(w).at(-1)!.left === 0) empty++;
+        if (heavy(w).some((s) => s.reps < s.asked)) below++;
+      }
+    }
+    weeks.sort((a, b) => a - b);
+    return { week: weeks[Math.floor(runs / 2)], latest: weeks.at(-1)!, workouts, empty, below };
+  };
+  return { bench: of('bench'), squat: of('squat') };
+}
+
+/** The table for docs/simulation.md. */
+export function backMarkdown(runs = 60): string {
+  const out = ['## Back after a break', '', `${runs} runs each with a lighter, an average and a stronger person: 8 weeks of training, then so many days off, the easy weeks, and the way back to the weight from before. The week back in which the heavy set was at that weight again (in the middle of all runs), and how often it was too much until then.`, '', '| Days off | Bench: week | Squat: week | 0 left | Below the range |', '|---|---|---|---|---|'];
+  for (const d of [12, 16, 24, 35, 60]) {
+    const { bench: b, squat: q } = backStats(d, runs, d > 56 ? 9 : 4);
+    const n = b.workouts + q.workouts;
+    out.push(`| ${d} | ${b.week} | ${q.week} | ${(((b.empty + q.empty) / n) * 100).toFixed(1)}% | ${(((b.below + q.below) / n) * 100).toFixed(1)}% |`);
+  }
+  return out.join('\n');
+}

@@ -1,7 +1,7 @@
 import { addDays, daysBetween } from '../lib/day';
 import { presetGym } from './gym';
 import { libraryExercise } from './library';
-import { learnMaintenance, type LearnDay } from './maintenance';
+import { endMove, learnMaintenance, type LearnDay, type LearnResult } from './maintenance';
 import { weeksWords } from './easy';
 import { easyNow, endQuestion, gapQuestion, lastSwitch, notJudged, pauseOn, phaseNow, planned, PHASE_NAMES, trainingPhaseOf, type Pause, type Phase } from './phases';
 import { afterCalibration, calibrationNext, prescribe } from './prescribe';
@@ -9,13 +9,14 @@ import { suggest, weekTrendPct, type ReviewWeek, type Suggestion } from './revie
 import { weekBest } from './strength';
 import { burnOf, dayTargets, tooLittle, type Body, type DayIntake, type Targets } from './targets';
 import { AFTER_PAUSE_NOT_JUDGED_DAYS, BIG_JUMP_PAIN_DAYS, CALIBRATION_MANY, CALIBRATION_REPS, EASY_RESERVE, GAP, LEARN, REVIEW, SNACK_SHARE } from './tuning';
-import type { ExerciseHistory, LoggedSet, PastRecord, PlannedSet, TrainingPhase } from './types';
+import type { ExerciseHistory, LoggedSet, PastRecord, PlannedSet, PhaseType, TrainingPhase } from './types';
 
 /**
  * §12 the simulation: 16 weeks for made-up users, run through the app's own rules (targets,
  * phases, pauses, the learned "what you burn", the weekly review, the training rules) day by
  * day. Their bodies follow simple physics: 7700 kcal per kg, a real "what you burn" the app
- * doesn't know, daily scale noise of about 0.6 kg, and a 1 kg water shift at each phase change.
+ * doesn't know, daily scale noise of about 0.6 kg, a 1 kg water shift at each phase change, and
+ * 1 kg of water that comes with training again, most of it in the first 2 weeks.
  * Each simulated person accepts every suggestion. Nothing here touches the app's data.
  */
 
@@ -113,8 +114,10 @@ export interface SimRun {
   week12?: { learned?: number; real: number; start: number };
   violations: string[];
   suggestions: Suggestion[];
-  /** Every accepted calorie change: the week and kcal. */
-  kcalChanges: { week: number; kcal: number }[];
+  /** Every accepted calorie change: the week, kcal and the phase it came in. */
+  kcalChanges: { week: number; kcal: number; phase: PhaseType }[];
+  /** What they really lost in the 8 weeks of the Cut, without the water, kg. */
+  lost: number;
   /** After a vacation or a stop: in which week back each lift reached its weight from before (§5.4). */
   backIn?: { bench?: number; squat?: number };
   /** Workouts with this lift heavy: how many, how many ended it with nothing left, and in how many it fell below the range. */
@@ -143,13 +146,14 @@ const mainSet = (h: ExerciseHistory) => h.sets.find((s) => s.kind !== 'calibrati
 const QUEUE = ['upper-a', 'lower-a', 'upper-b', 'lower-b'] as const;
 const QUEUE3 = ['full-a', 'full-b', 'full-c'] as const;
 
-export function simulate(user: SimUser, seed: number): SimRun {
+/** `from`: the weekday everything starts, 0 = Monday. */
+export function simulate(user: SimUser, seed: number, from = 0): SimRun {
   const r = rng(seed);
   const gym = presetGym();
   const violations: string[] = [];
   const suggestions: Suggestion[] = [];
   const kcalChanges: SimRun['kcalChanges'] = [];
-  const day = (i: number) => addDays(SIM_START, i);
+  const day = (i: number) => addDays(SIM_START, i + from);
   const t0 = Date.parse('2027-01-01');
   let created = 0;
   const phase = (o: Omit<Phase, 'createdAt' | 'id' | 'tracking'> & { tracking?: Phase['tracking'] }): Phase => ({ id: `p${++created}`, createdAt: t0 + created, tracking: o.type === 'maintain' || o.type === 'peak' ? 'light' : 'full', ...o });
@@ -163,6 +167,10 @@ export function simulate(user: SimUser, seed: number): SimRun {
   const offset = user.offset(r);
   let kg = 85;
   let water = 0;
+  /** Water in the muscles, from training again. */
+  let trainWater = 0;
+  /** Without any water, by day. */
+  const leanKg: number[] = [];
   let waterGoal = 0;
   const startBurn = burnOf({ ...me, kg });
   const real = () => burnOf({ ...me, kg }) + offset;
@@ -175,6 +183,9 @@ export function simulate(user: SimUser, seed: number): SimRun {
   let burnAdjust = 0;
   let learned: number | undefined;
   let lastLearned = false;
+  let learnedOn: number | undefined;
+  let learnedBefore: number | undefined;
+  let lastResult: LearnResult | undefined;
   let size: 'full' | 'short' | 'minimum' = 'full';
   let threeDay = false;
   let lighten: { until: string; kg: number } | undefined;
@@ -204,9 +215,9 @@ export function simulate(user: SimUser, seed: number): SimRun {
 
   for (let i = 0; i < SIM_WEEKS * 7; i++) {
     const today = day(i);
-    const wd = i % 7;
-    if (wd === 0) {
-      week = { week: i / 7 + 1, phase: '', sessions: 0, complete: 0, weighIns: 0, realBurn: 0, used: 0, kg: { bench: 0, squat: 0 }, notes: [] };
+    const wd = (i + from) % 7;
+    if (wd === 0 || i === 0) {
+      week = { week: weeks.length + 1, phase: '', sessions: 0, complete: 0, weighIns: 0, realBurn: 0, used: 0, kg: { bench: 0, squat: 0 }, notes: [] };
       weeks.push(week);
       changesThisWeek = 0;
     }
@@ -233,10 +244,20 @@ export function simulate(user: SimUser, seed: number): SimRun {
       week!.notes.push('Back home');
     }
 
+    // §7 opening the app checks what they burn, at most once a week.
+    if (!away) learn(i);
+
     // §2 the end of a phase: this person always moves on (the plan, or back to the held phase).
     const q = endQuestion(phases, pauses, today);
     if (q?.reason === 'end') {
       const n = phaseNow(phases, pauses, today)!;
+      // §7 the phase after the easy weeks starts with what they really burn.
+      const move = n.phase.type === 'reentry' && !n.then ? endMove(lastResult, Math.round(burnOf(bodyNow(), burnAdjust) / 10) * 10) : undefined;
+      if (move !== undefined) {
+        burnAdjust += move;
+        kcalChanges.push({ week: week!.week, kcal: move, phase: 'reentry' });
+        week!.notes.push(`Burn ${move > 0 ? '+' : '−'}${Math.abs(move)} kcal for the next phase`);
+      }
       const next = planned(phases)[0];
       if (n.then) {
         n.phase.end = day(i + 1);
@@ -274,6 +295,8 @@ export function simulate(user: SimUser, seed: number): SimRun {
     }
     kg += (ate - realNow) / 7700;
     water += (waterGoal - water) * 0.4;
+    trainWater += (1 - trainWater) * 0.2;
+    leanKg.push(kg);
     const logged = !away && !paused && r.chance(user.complete);
     food.push({ day: today, complete: logged, kcal: Math.round(ate), protein: Math.round(protein), target: t.kcal, resting: t.resting, paused: !!paused || undefined });
     if (!away && !paused) lastEntry = today;
@@ -281,7 +304,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
 
     // Weigh-in, with the scale's daily noise.
     if (!away && !paused && r.chance(user.weigh)) {
-      const w = Math.round((kg + water + r.normal(0.6)) * 10) / 10;
+      const w = Math.round((kg + water + trainWater + r.normal(0.6)) * 10) / 10;
       weighIns.push({ day: today, kg: w });
       trendVal = trendVal === undefined ? w : trendVal + (w - trendVal) * (1 - Math.exp(-daysBetween(trendDay!, today) / 10));
       trendDay = today;
@@ -348,9 +371,32 @@ export function simulate(user: SimUser, seed: number): SimRun {
     const tests = l.history.flatMap((h) => h.sets.filter((s) => s.kind === 'calibration'));
     return { tests: tests.length, empty: tests.filter((s) => s.reps >= CALIBRATION_REPS && s.reserve === 0).length, failed: tests.filter((s) => s.reps < CALIBRATION_REPS).length };
   };
-  return { user, seed, weeks, tooLittleDay, week12: learnedAt12, violations, suggestions, backIn, kcalChanges, heavy: { bench: heavyOf(lifts[0]), squat: heavyOf(lifts[1]) }, finding: { bench: findingOf(lifts[0]), squat: findingOf(lifts[1]) } };
+  const cut = daysBetween(day(0), phases.find((p) => p.type === 'cut')!.start!);
+  return { user, seed, weeks, lost: leanKg[cut - 1] - leanKg[cut + 55], tooLittleDay, week12: learnedAt12, violations, suggestions, backIn, kcalChanges, heavy: { bench: heavyOf(lifts[0]), squat: heavyOf(lifts[1]) }, finding: { bench: findingOf(lifts[0]), squat: findingOf(lifts[1]) } };
 
   // ---- Helpers that use the run's state ----
+
+  /** §7 as on the phone: at most once a week, and again the next day while it can't learn. Today's food isn't finished, so it stays out. */
+  function learn(i: number) {
+    if (learnedOn !== undefined && lastLearned && i - learnedOn < 7) return;
+    const today = day(i);
+    const sw = lastSwitch(phases, pauses, today);
+    const at = phaseNow(phases, pauses, today)!;
+    lastResult = learnMaintenance({
+      today: addDays(today, 1),
+      days: food.map((f): LearnDay => ({ day: f.day, complete: f.complete, kcal: f.kcal, paused: f.paused, open: f.day === today })),
+      weighIns,
+      earliest: sw ? addDays(sw, LEARN.skipDays) : undefined,
+      current: learned ?? Math.round(burnOf(bodyNow(), 0) / 10) * 10,
+      frozen: at.tracking !== 'full',
+    });
+    // Rule 9 compares this check with the one a week before, when both could learn.
+    learnedBefore = lastResult.updated && lastLearned ? learned : undefined;
+    lastLearned = lastResult.updated;
+    if (!lastResult.updated) return;
+    learned = lastResult.next;
+    learnedOn = i;
+  }
 
   /** The longest stretch without any session from a day until today. */
   function breakSince(from: string, today: string) {
@@ -458,20 +504,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
   function review(i: number, now: NonNullable<ReturnType<typeof phaseNow>>, t: Targets) {
     const today = day(i);
     const monday = day(i - 6);
-    // §7 learned "what you burn", once a week.
-    const sw = lastSwitch(phases, pauses, today);
-    const res = learnMaintenance({
-      today: addDays(today, 1),
-      days: food.map((f): LearnDay => ({ day: f.day, complete: f.complete, kcal: f.kcal, paused: f.paused })),
-      weighIns,
-      earliest: sw ? addDays(sw, LEARN.skipDays) : undefined,
-      current: learned ?? Math.round(burnOf(bodyNow(), 0) / 10) * 10,
-      frozen: t.tracking !== 'full',
-    });
-    // Rule 9 compares this check with the one a week before, when both could learn.
-    const before = res.updated && lastLearned ? learned : undefined;
-    lastLearned = res.updated;
-    if (res.updated) learned = res.next;
+    learn(i);
     const tl = tooLittle(food.filter((f) => !f.paused).slice(-6), addDays(today, 1));
     const weeksIn = [3, 2, 1, 0].map((k) => weekData(addDays(monday, -7 * k)));
     const s = suggest({
@@ -488,7 +521,8 @@ export function simulate(user: SimUser, seed: number): SimRun {
       threeDay,
       smallerSince,
       target: { kcal: t.kcal, floor: t.floor, protein: t.protein },
-      burn: { used: t.burn, learned, before },
+      burn: { used: t.burn, learned, before: learnedBefore },
+      moved: kcalChanges.filter((c) => (week!.week - c.week) * 7 <= REVIEW.keepMoveDays).map((c) => c.kcal),
       kg: bodyNow().kg,
     });
     suggestions.push(s);
@@ -501,7 +535,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       const w = weeksIn[3];
       if (w.weighIns < REVIEW.minWeighIns || (t.tracking === 'full' && w.completeDays < REVIEW.minCompleteDays)) violations.push(`${today}: calories changed with too little data`);
     }
-    if (s.kcal) kcalChanges.push({ week: week!.week, kcal: s.kcal });
+    if (s.kcal) kcalChanges.push({ week: week!.week, kcal: s.kcal, phase: now.phase.type });
     if (s.kind === 'kcal') now.phase.kcalAdjust = (now.phase.kcalAdjust ?? 0) + s.kcal!;
     else if (s.kind === 'burn') burnAdjust += s.kcal!;
     else if (s.kind === 'accessories') {
@@ -559,15 +593,16 @@ const n0 = (x?: number) => (x === undefined ? '–' : x.toLocaleString('en-GB'))
 
 /**
  * `many`: more runs of the same people, for how heavy the lifts get (10 runs are too few to judge
- * that). `light`: the part about dumbbells, bands and bodyweight (simulateLight.ts).
+ * that). `light`: the parts about light weights and breaks (simulateLight.ts, simulateEasy.ts).
+ * `formula`: the part about a formula that's off.
  */
-export function simulationMarkdown(all: SimRun[][], many = all, light = ''): string {
+export function simulationMarkdown(all: SimRun[][], many = all, light = '', formula = ''): string {
   const out: string[] = [];
   out.push('# Simulation: 16 weeks, 8 made-up people');
   out.push('');
   out.push('Made by `npm run simulation` from `src/engine/simulate.ts`. Every person runs through the app’s own rules day by day: targets, phases, pauses, the learned “what you burn”, the weekly review and the training rules. Nothing here is real data.');
   out.push('');
-  out.push('How their bodies work: 1 kg is 7,700 kcal, each person really burns a different amount than the formula thinks, the scale adds about 0.6 kg of noise a day, and every phase change shifts about 1 kg of water. Each person accepts every suggestion. The plan for everyone is the suggested first plan: Re-entry 3 weeks, Cut 8 weeks, then Maintain.');
+  out.push('How their bodies work: 1 kg is 7,700 kcal, each person really burns a different amount than the formula thinks, the scale adds about 0.6 kg of noise a day, every phase change shifts about 1 kg of water, and training again brings about 1 kg more in the first two weeks. Each person accepts every suggestion. The plan for everyone is the suggested first plan: Re-entry 3 weeks, Cut 8 weeks, then Maintain.');
   out.push('');
   out.push('Columns: **Sess** sessions, **Compl** complete days, **Weigh** weigh-ins, **Ate** average kcal on complete days, **Target** Sunday’s calorie target, **Trend** smoothed weight, **Burn real / learned / used**: what the person really burns, what the app learned (§7), and what the targets use, **Bench, Squat**: the heavy set that week, **Review**: the weekly suggestion with its rule number from §8.');
   out.push('');
@@ -589,6 +624,7 @@ export function simulationMarkdown(all: SimRun[][], many = all, light = ''): str
       out.push(`| ${runs[0].user.name} | ${kg(h.week8)} | ${kg(h.week12)} | ${kg(h.week16)} | ${pct(h.empty)} | ${pct(h.below)} |`);
     }
   }
+  if (formula) out.push('', formula);
   out.push('');
   out.push('## Finding the first weight');
   out.push('');
@@ -632,6 +668,24 @@ function describe(u: SimUser, run: SimRun): string {
     exact: 'Eats exactly the target every day, also in the Cut.',
   };
   return `${base[u.id]}${off !== undefined && u.id !== 'consistent' ? ` (Really burns about ${off > 0 ? '+' : ''}${off} kcal compared with the formula.)` : ''} First of ${10} runs shown.`;
+}
+
+/** §7 the same careful person with a formula that's so far off (minus: it's too high): what the first phases make of it (0.22.1). */
+export function formulaRuns(offset: number, runs: number, from = 0, seed = 20_000): SimRun[] {
+  const u: SimUser = { ...USERS[0], offset: () => offset };
+  return Array.from({ length: runs }, (_, k) => simulate(u, seed + k, from));
+}
+export const averageLost = (runs: SimRun[]) => runs.reduce((s, r) => s + r.lost, 0) / runs.length;
+
+export function formulaMarkdown(runs = 100): string {
+  const out = ['## When the formula for what I burn is wrong', '', `The consistent person, ${runs} runs per row, starting on a Monday or on a Tuesday; the review is on Sunday. The gentle Cut plans about 2.4 kg in its 8 weeks. The first correction comes on the last day of the third easy week, from 14 days of weigh-ins and meals; what the review changes after that needs two checks in a row.`, '', '| The formula is | Lost, start on Monday | Lost, start on Tuesday | Corrected when the easy weeks end |', '|---|---|---|---|'];
+  for (const [offset, words] of [[-300, '300 kcal too high'], [0, 'right'], [300, '300 kcal too low']] as const) {
+    const [mon, tue] = [0, 1].map((from) => formulaRuns(offset, runs, from));
+    const at = [...mon, ...tue].map((r) => r.kcalChanges.find((c) => c.phase === 'reentry')?.kcal).filter((x) => x !== undefined);
+    const mean = Math.round(at.reduce((s, x) => s + x, 0) / at.length / 10) * 10;
+    out.push(`| ${words} | ${averageLost(mon).toFixed(1)} kg | ${averageLost(tue).toFixed(1)} kg | ${Math.round((at.length / (2 * runs)) * 100)}% of the runs, ${mean > 0 ? '+' : mean < 0 ? '−' : ''}${Math.abs(mean)} kcal on average |`);
+  }
+  return out.join('\n');
 }
 
 /** How heavy a lift gets, averaged over the runs, and how often its heavy set was too much. */
@@ -683,9 +737,9 @@ export function checks(all: SimRun[][], many = all): string[] {
   }
   const wk = (n?: number) => (n === undefined ? 'not yet' : String(n));
   const vac = all.find((x) => x[0].user.id === 'vacation')!;
-  const inTime = (n?: number) => n !== undefined && n >= 4 && n <= 8;
+  const inTime = (n?: number) => n !== undefined && n >= 3 && n <= 4;
   const vacOk = vac.filter((r) => inTime(r.backIn?.bench) && inTime(r.backIn?.squat)).length;
-  lines.push(`2-week vacation in a Cut: bench and squat were back at their weights from before the vacation between the 4th and the 8th week back in ${vacOk} of ${vac.length} runs (must be all). Week back, bench: ${vac.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${vac.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
+  lines.push(`2-week vacation in a Cut: bench and squat were back at their weights from before the vacation in the 3rd or 4th week back in ${vacOk} of ${vac.length} runs (must be all). Week back, bench: ${vac.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${vac.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
   const stop = all.find((x) => x[0].user.id === 'stops')!;
   lines.push(`Stops for 5 weeks: week back in which the weight from before was reached, bench: ${stop.map((r) => wk(r.backIn?.bench)).join(', ')}; squat: ${stop.map((r) => wk(r.backIn?.squat)).join(', ')}.`);
   // §5.4 rule 4, changed 30 December 2026: fast enough when it's too light, and still safe alone.

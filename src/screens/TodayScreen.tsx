@@ -87,7 +87,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
   if (low && tracking === 'full') extras.push({ id: 'low', name: 'Eating too little', word: 'eating too little', detail: `${fmtNum(low.under)} kcal under for ${low.days} days`, icon: Utensils, body: <LowBody anchors={f.anchors} low={low} /> });
   if (s.end) {
     const name = PHASE_NAMES[s.st.now!.phase.type];
-    extras.push({ id: 'end', name: s.end.reason === 'long-cut' ? 'A break?' : `The ${name} ends`, word: s.end.reason === 'long-cut' ? 'a break from the Cut' : `the ${name} ends`, detail: s.end.reason === 'long-cut' ? `after ${s.end.cutWeeks} weeks of cutting` : 'what comes next?', icon: Flag, body: <EndBody q={s.end} st={s.st} nav={nav} first /> });
+    extras.push({ id: 'end', name: s.end.reason === 'long-cut' ? 'A break?' : `The ${name} ends`, word: s.end.reason === 'long-cut' ? 'a break from the Cut' : `the ${name} ends`, detail: s.end.reason === 'long-cut' ? `after ${s.end.cutWeeks} weeks of cutting` : 'what comes next?', icon: Flag, body: <EndBody q={s.end} st={s.st} nav={nav} burn={s.burn} first /> });
   }
   if (asksPace(s.st.now)) extras.push({ id: 'pace', name: 'Your Cut starts', word: 'how fast the Cut goes', detail: 'how fast should it go?', icon: Flag, body: <PaceBody phase={s.st.now!.phase} first /> });
   if (reached) extras.push({ id: 'reached', name: 'Goal reached', word: 'a goal you reached', detail: reached.name, icon: Target, body: <ReachedBody v={reached} first /> });

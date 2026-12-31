@@ -279,7 +279,7 @@ function SummaryPart() {
   );
 }
 
-/** §7 what I burn, learned from my own numbers once a week. It reaches the target only through the review. */
+/** §7 what I burn, learned from my own numbers once a week. It reaches the target through the review, and once at the end of the easy weeks. */
 function BurnPart({ learned, body }: { learned: Learned | null; body?: Body }) {
   const formula = body ? Math.round(burnOf(body) / 10) * 10 : undefined;
   const r = learned?.result;
@@ -306,7 +306,7 @@ function BurnPart({ learned, body }: { learned: Learned | null; body?: Body }) {
       )}
       {r && !r.updated && <p className="text-[15px] leading-snug text-soft">{r.reason}</p>}
       {!r && <p className="text-[15px] leading-snug text-soft">Worked out once a week from complete days and your weigh-ins. It needs at least {LEARN.minDays} days.</p>}
-      <p className="text-[15px] leading-snug text-soft">It only changes your calorie target through the weekly review.</p>
+      <p className="text-[15px] leading-snug text-soft">It only changes your calorie target through the weekly review, and once when the easy weeks end.</p>
     </Section>
   );
 }

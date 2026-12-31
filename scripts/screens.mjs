@@ -1599,6 +1599,63 @@ try {
     }),
   );
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
+  // ---- 0.22.1: what I really burn, learned before the Cut starts (three easy weeks from Tuesday 12 January) ----
+  await Promise.all(
+    (ONLY && ONLY !== '15' ? [] : SCHEMES).map(async (scheme) => {
+      /** Trained, eaten and weighed up to a day; `weigh` says on which days there's a weigh-in. */
+      const lived = async (to, weigh, cut = false) => {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+        await page.clock.setFixedTime(at('2027-01-12', '07:30'));
+        await page.goto(url);
+        await page.waitForFunction(() => window.rackDemo);
+        await page.evaluate(async (cut) => {
+          await window.rackDemo.setup('2027-01-12');
+          if (cut) await window.rackDemo.noEasyWeeks('2027-01-12'), await window.rackDemo.cut('2027-01-12');
+        }, cut);
+        const plan = ['upper-a', 'lower-a', null, 'upper-b', 'lower-b', null, null];
+        for (let k = 0; ; k++) {
+          const day = new Date(Date.UTC(2027, 0, 12 + k)).toISOString().slice(0, 10);
+          if (day > to) break;
+          await page.clock.setFixedTime(at(day, '18:40'));
+          if (day < to && plan[k % 7]) await page.evaluate((t) => window.rackDemo.session(t), plan[k % 7]);
+          if (weigh(k)) await page.evaluate(([d, kg]) => window.rackDemo.weigh(d, kg), [day, Math.round((85 + (cut ? -0.04 : 0.03) * k + 0.3 * Math.sin(k * 2.4)) * 10) / 10]);
+          await page.evaluate(([d, last]) => window.rackDemo.food(d, last ? {} : { lunch: 'wrap', snack: true, dinner: true }), [day, day === to]);
+        }
+        await page.clock.setFixedTime(at(to, '12:40'));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await page.waitForTimeout(400);
+        return page;
+      };
+      const end = async () => {
+        const page = await lived('2027-02-01', (k) => k % 7 !== 5);
+        await page.getByText('Also today').waitFor();
+        const more = page.getByRole('button', { name: /^\d+ more$/ });
+        if (await more.count()) await more.first().click();
+        await page.getByRole('button', { name: /^The Re-entry ends/ }).first().click();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(400);
+        await shots(page, 'burn-end', scheme, 1);
+        await tap(page, /^Progress$/);
+        await tap(page, /^Phases$/);
+        await tap(page, 'Change phase');
+        await shots(page, 'burn-change', scheme, 1);
+        await page.context().close();
+      };
+      const review = async (name, weigh, cut) => {
+        const page = await lived('2027-01-31', weigh, cut);
+        await planOk(page);
+        await tap(page, /^(Open the weekly review|Look at the week)$/);
+        await page.waitForTimeout(700);
+        await shots(page, name, scheme, 2);
+        await page.context().close();
+      };
+      await Promise.all([end(), review('burn-short', (k) => k < 7 || k % 3 === 1), review('burn-cut', (k) => k < 7 || k % 3 === 1, true)]);
+    }),
+  );
   if (!ONLY || ONLY === 'taps') await countTaps();
 
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 1100 }, deviceScaleFactor: scale });

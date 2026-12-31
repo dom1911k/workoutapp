@@ -287,12 +287,16 @@ I can start one myself at any time on the programme page. After a break, an easy
 - **If I stop again in the middle**, the table starts over by the days since the last session. Steps I hadn't got to yet still come.
 - The weight is worked out from before the break. If the strength lost in the meantime would leave fewer reps than the table says, it's a bit lighter still: in step 2 between −15 and about −20%.
 - No session in the easy weeks asks for more than the last one before the break. If a set leaves fewer than it should, the next session is a step lighter.
-- **After the easy weeks**, a lift goes up by at most one plate step per session until it's back at its old weight, and only if the last set had 3 or more left. "Straight back after one lighter session" is gone, and so are the two steps per session. (Slower progress is fine with me. It also means: after a 2-week vacation the heavy bench and squat, which come once a week, are back in week 4 to 8.)
+- **After the easy weeks of a break of up to 8 weeks**, a lift is back in two steps (changed 31 December 2026, version 0.22.1): the first normal session is about 5% under the old weight, rounded down to a plate step, and the one after has the old weight. Each of the two steps only if the last session had 3 or more left, no pain, and wasn't below the range. Otherwise it goes on with one plate step. (The easy weeks already take care of the careful return. With one plate step a session, a lift that comes once a week took 5 to 7 weeks to get back to a weight from two weeks earlier.)
+  - The first normal session has fewer reps than the easy ones, so it's always at least one plate step above the last easy session (5.2: fewer reps must never make a lift easier).
+  - A second break on the way back: the longer of the two counts.
+- **After more than 8 weeks off**, a lift goes up by at most one plate step per session until it's back at its old weight, under the same conditions.
+- **Dumbbells** go up one dumbbell at a time, under the same conditions, after any break. With my dumbbells that's no slower than two steps.
 - No new exercises are offered in these weeks. New movements cause the most soreness.
 - **"One more easy week"** is always one tap away, on "Get ready" and in the weekly review. "Skip the easy weeks" sits behind the phase page. If I skip them, only the first session is lighter: 10% after 10 days, 20% after 4 weeks.
 - The session length shown is the real one, so about half the time in week 1.
 - In words: "Easy week 1 of 3. Half the sets, on purpose." The end screen says "Enough for today. Next time about the same.", without records or next steps.
-- No step up while pain is logged or after a session below the range. The reason says what's happening: "One step closer to your weight from before the break (60 kg): 52.5 kg."
+- No step up while pain is logged or after a session below the range. The reason says what's happening: "Close to your weight from before the break (60 kg): 55 kg.", or "One step closer to your weight from before the break (60 kg): 52.5 kg."
 
 An exercise that made room for another one while I kept training hasn't had a break (added 30 December 2026): after 28 or more days it comes back at its old weight, unless it hurt last time.
 
@@ -514,11 +518,15 @@ Abroad I can't weigh or look up most things, and I don't want to spend a holiday
 - **The trend is what counts.** Show the smoothed trend big and today's number small. Smoothing: move towards the new weight by 1 − e^(−days since last weigh-in / 10). Draw the phase's expected band behind the trend line, so I can see whether I'm inside it.
 - If a single day jumps by more than 1 kg, explain once that it's mostly water and food.
 - **Real maintenance calories, learned from my data**, recalculated once a week: average calories on complete days, minus the weight change per day in kg × 7700.
-  - Use the last 28 days. The window never reaches back past day 8 of the current phase, or day 8 after a pause, because water shifts distort the first week. All 28 days must be usable (changed 21 December 2026 from "at least 14": with 14 days the scale's daily noise alone moves the estimate by about ±300 kcal).
+  - Use the last 28 days. The window never reaches back past day 8 of the current phase, or day 8 after a pause, because water shifts distort the first week. **At least 14 days must be usable** (changed 31 December 2026, version 0.22.1; it was all 28 since 21 December). Then the first correction comes in the third easy week and not in week 6 of the Cut. The price: with 14 days the scale's daily noise alone moves the estimate by about ±300 kcal, and half of that moves the number.
+  - Today counts with its weigh-in. Its food isn't finished, so it counts neither as complete nor as missing. Without that, the last day of the third easy week would be one day short.
+  - A check that couldn't learn is tried again the next day. After one that could, a week passes.
   - Get the weight change from a **straight line fitted through the raw weigh-ins**, not from the smoothed trend. The smoothed trend still carries the water shift for weeks and would give a wrong answer.
   - At least two thirds of those days must be complete, and half must have a weigh-in. Otherwise keep the old value and say what's missing.
   - Move halfway towards the new value, by at most 150 kcal per week.
-  - It's shown in Progress. It only reaches my calorie target through the weekly review.
+  - It's shown in Progress. It reaches my calorie target through the weekly review, and **once when the easy weeks end** (added 31 December 2026): the question what comes next says "By your food and weigh-ins you burn more like 2,350 kcal a day than 2,500. The next phase counts with that." This can't wait for the review: its day is hardly ever the last one of the easy weeks, and rule 9 in section 8 wants two checks in a row. Less than 50 kcal isn't worth a change.
+  - What was learned stays when the phase changes.
+  - If it can't be learned because weigh-ins or complete days are missing, the review says so in one line, only in the last easy week and in the Cut (added 31 December 2026): "3 more weigh-ins, then Rack can work out what you really burn." If the easy weeks end before that's possible: "3 weigh-ins short to work out what you really burn, so it stays at about 2,500 kcal for now."
 - **Optional:** waist every 2 weeks, and front/side photos once a month. Photos stay in the app's private storage and never appear in the gallery.
   - As built (Stage 5): in Progress, which also says when the next one is due; nothing on Today. The waist is also a goal type (§3).
 
@@ -545,7 +553,7 @@ The suggestion comes from the **first rule that applies**:
 | 6 | Cut: losing faster than 0.75% a week for 2 weeks | +100 to 150 kcal |
 | 7 | Cut: two or more main lifts falling for 2 weeks | Fewer accessory sets; if weight is also falling fast, +100 kcal |
 | 8 | Tracking is Light or Off, and the weight trend was outside the band for 3 weeks | 2 weeks of Full tracking |
-| 9 | Food logged well, and either the weight trend was outside the band for 3 weeks, or the learned maintenance puts my target off by more than 100 kcal at two weekly checks in a row, the same way (changed 21 December 2026) | Move the target by up to 150 kcal in the right direction (for the learned value: by the smaller of the two differences), never below the floor |
+| 9 | Food logged well, and either the weight trend was outside the band for 3 weeks, or the learned maintenance puts my target off by more than 100 kcal at two weekly checks in a row, the same way (changed 21 December 2026) | Move the target by up to 150 kcal in the right direction (for the learned value: by the smaller of the two differences), never below the floor. It doesn't take back a calorie change from the last 3 weeks (added 31 December 2026: 14 days of weigh-ins are noisy) |
 | 10 | Regular, on trend, lifts rising | Nothing to change, say so clearly |
 
 - **Only one change per week.** During a pause there is no review. Keep a log of every suggestion, my answer and the numbers behind it.
@@ -782,7 +790,9 @@ Leave out everything about app blocking, quests and the trip.
   - the one who eats on target never gets the "too little" alert, and the one who eats 500 kcal too little gets it within 14 days in at least 9 of 10 runs
   - for the consistent user, a starting estimate that is 300 kcal wrong ends up within 150 kcal of the truth by week 12 in at least 9 of 10 random runs, with realistic daily weight noise (about 0.6 kg) and a 1 kg water shift at each phase change
   - for the consistent user and the one who eats exactly on target, no calorie change is reversed within 3 weeks (added 21 December 2026)
-  - after the 2-week vacation, bench and squat are back at their weights from before it between the 4th and the 8th week (changed 31 December 2026 with the easy weeks, it was the second week)
+  - after the 2-week vacation, bench and squat are back at their weights from before it in the 3rd or 4th week (changed 31 December 2026, version 0.22.1; with one plate step a session it was the 4th to 8th)
+  - **back after a break** (added 31 December 2026): after 12, 16, 24 and 35 days off, half of the runs have bench and squat back at the old weight by week 3, 3, 4 and 5. At most 1% of the workouts on the way have a set with 0 left or below the range. After 60 days off it stays at one plate step a session
+  - **what I really burn, before the Cut** (added 31 December 2026), with 1 kg of water when training starts and 1 kg when the Cut starts, and the easy weeks starting on a Monday or a Tuesday: the first correction comes when the third easy week ends, never more than 150 kcal. In the 8 weeks of a gentle Cut that plans 2.4 kg, the average loss is 1.2 to 1.9 kg if the formula is 300 kcal too high, 2.2 to 2.7 kg if it's right, and 3.0 to 3.6 kg if it's 300 kcal too low. With 28 days it was 0.7, 2.4 and 3.9 kg. With too few weigh-ins there's no correction, and the review says what's missing
   - **the easy weeks** (added 31 December 2026), for 5 weeks off, with and without old bests, for a lighter, an average and a stronger person: week 1 has at most 60% of the sets of a normal week, week 2 at most 80%, week 3 at most 95%, and no week has more sets than the next one. With honest answers, no set in step 1 ends with fewer than 5 left and none in step 2 with fewer than 3. Breaks of 9, 12, 16, 24, 35 and 60 days follow the table in 5.4, and no session within the easy weeks asks for more than the last one before the break
   - averaged over the 10 runs, the consistent user's heavy bench is at 60 kg or more in week 16 (added 30 December 2026)
   - nobody starts from a given weight: they have an old best of 1.15, 1.4 or 1.8 times today's strength, and the test sets find the weight. No test set ends below 8 reps, and at most 1% with 0 left, with a little tiredness from set to set (added 30 December 2026)

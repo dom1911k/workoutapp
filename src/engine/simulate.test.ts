@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { findingStats, heavyStats, reversals, simulateAll, simulationMarkdown } from './simulate';
+import { averageLost, findingStats, formulaMarkdown, formulaRuns, heavyStats, reversals, simulateAll, simulationMarkdown } from './simulate';
+import { backMarkdown } from './simulateEasy';
 import { heaviestDumbbell, presetGym } from './gym';
 import { libraryExercise } from './library';
 import { LIGHT_EXERCISES, LIGHT_LIMITS, lightMarkdown, lightResult, PEOPLE } from './simulateLight';
@@ -11,9 +12,9 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
   const byId = (id: string) => all.find((runs) => runs[0].user.id === id)!;
 
   it('writes the readable table when asked (npm run simulation)', () => {
-    if (process.env.SIMULATION_TABLE) writeFileSync(process.env.SIMULATION_TABLE, simulationMarkdown(all, simulateAll(60), lightMarkdown(light)));
+    if (process.env.SIMULATION_TABLE) writeFileSync(process.env.SIMULATION_TABLE, simulationMarkdown(all, simulateAll(60), `${lightMarkdown(light).trimEnd()}\n\n${backMarkdown()}`, formulaMarkdown()));
     expect(all).toHaveLength(8);
-  }, 60_000);
+  }, 180_000);
 
   it('the calorie target never goes below the floor, never changes without enough data, at most one change a week; no weight goes up after a failed session or pain, nobody pushed harder after missed sessions', () => {
     expect(all.flat().flatMap((r) => r.violations.map((v) => `${r.user.name} (seed ${r.seed}): ${v}`))).toEqual([]);
@@ -33,11 +34,11 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
     expect(byId('too-little').filter((r) => r.tooLittleDay !== undefined && r.tooLittleDay < 14).length).toBeGreaterThanOrEqual(9);
   });
 
-  it('after a 2-week vacation: an easy week, then one plate step a session, so bench and squat are back at their weights from before in week 4 to 8 (§5.4, changed 31 December 2026; it was week 2)', () => {
+  it('after a 2-week vacation: an easy week, then two steps, so bench and squat are back at their weights from before in week 3 or 4 (§5.4, 0.22.1; with one plate step a session it was week 4 to 8)', () => {
     for (const r of byId('vacation'))
       for (const week of [r.backIn?.bench, r.backIn?.squat]) {
-        expect(week).toBeGreaterThanOrEqual(4);
-        expect(week).toBeLessThanOrEqual(8);
+        expect(week).toBeGreaterThanOrEqual(3);
+        expect(week).toBeLessThanOrEqual(4);
       }
   });
 
@@ -79,4 +80,24 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
     expect([...roles('dumbbell')].sort()).toEqual(['accessory', 'heavy', 'light']);
     expect(roles('band').size && roles('bodyweight').size).toBeTruthy();
   });
+});
+
+// The table from the request, 31 December 2026. With 28 days the three rows were 0.8, 2.4 and 3.9 kg,
+// and the first correction came in week 6 of the Cut. On a Tuesday start the Sunday review falls one
+// day before the easy weeks end, so this is the harder of the two calendars.
+describe('§7 learning what I burn before the Cut starts, planned loss about 2.4 kg (0.22.1)', () => {
+  it.each([
+    ['300 kcal too high', -300, 1.2, 1.9],
+    ['right', 0, 2.2, 2.7],
+    ['300 kcal too low', 300, 3, 3.6],
+  ])('the formula is %s', (_, offset, least, most) => {
+    const runs = formulaRuns(offset, 60, 1);
+    expect(averageLost(runs)).toBeGreaterThanOrEqual(least);
+    expect(averageLost(runs)).toBeLessThanOrEqual(most);
+    // The first correction comes when the third easy week ends, never more than 150 kcal.
+    const first = runs.map((r) => r.kcalChanges[0]).filter((c) => c?.phase === 'reentry');
+    expect(first.length / runs.length).toBeGreaterThanOrEqual(0.7);
+    for (const c of first) expect(Math.abs(c.kcal)).toBeLessThanOrEqual(150);
+    expect(runs.flatMap((r) => r.violations)).toEqual([]);
+  }, 30_000);
 });

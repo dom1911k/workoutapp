@@ -1,6 +1,6 @@
 import type { Area } from '../engine/pain';
 import { dayStatus, gapShare, isSnack, type Anchor, type Entry } from '../engine/food';
-import { learnMaintenance, type LearnResult } from '../engine/maintenance';
+import { endMove, learnMaintenance, learnNote, type LearnInput, type LearnResult } from '../engine/maintenance';
 import { lastSwitch, notJudged, pauseOn, type Pause } from '../engine/phases';
 import { plateNews } from '../engine/plates';
 import { reviewCards, suggest, weekTrendPct, type ReviewCards, type ReviewInput, type ReviewWeek, type Suggestion } from '../engine/review';
@@ -162,34 +162,77 @@ export function weekOf(d: Data, first: string, today: string): ReviewWeek {
 }
 
 /**
- * §7: once a week, "what you burn" from complete days and the straight line through the raw
- * weigh-ins. Moves halfway, at most 150 kcal. Shown in Progress; it reaches the calorie target
- * only through the review.
+ * §7 as it comes out today: "what you burn" from complete days and the straight line through the raw
+ * weigh-ins, at most once a week. A check that couldn't learn moved nothing, so the next day may
+ * try again: that way it's there on the last day of the easy weeks, whatever weekday that is.
  */
-export async function updateLearned(today = dayKey()): Promise<Learned> {
+async function checkBurn(today: string): Promise<{ learned: Learned; input?: LearnInput }> {
   const old = (await learnedBurn()) ?? {};
-  if (old.at && daysBetween(old.at, today) < 7) return old;
+  if (old.at && old.result?.updated && daysBetween(old.at, today) < 7) return { learned: old };
   const { body } = await bodyNow();
-  if (!body) return old;
+  if (!body) return { learned: old };
   const st = await steer(today);
   const d = await load(addDays(today, -LEARN.windowDays - 1), today);
   const sw = lastSwitch(st.phases, st.pauses, today);
   const days = [];
-  for (let x = addDays(today, -LEARN.windowDays); x < today; x = addDays(x, 1)) {
+  for (let x = addDays(today, -LEARN.windowDays); x <= today; x = addDays(x, 1)) {
     const o = dayOf(d, x);
-    days.push({ day: x, complete: o.complete, kcal: o.kcal, paused: o.paused });
+    // Today counts with its weigh-in. Its food isn't finished, so it's neither complete nor missing.
+    days.push({ day: x, complete: o.complete, kcal: o.kcal, paused: o.paused, open: x === today });
   }
-  const res = learnMaintenance({
-    today,
+  const input: LearnInput = {
+    today: addDays(today, 1),
     days,
     weighIns: d.weigh.filter((w) => !pauseOn(d.pauses, w.day)),
     earliest: sw ? addDays(sw, LEARN.skipDays) : undefined,
     current: old.value ?? round10(burnOf(body, 0)),
     frozen: (st.now?.tracking ?? 'full') !== 'full',
-  });
-  const next: Learned = { value: res.updated ? res.next : old.value, at: today, result: res, before: res.updated && old.result?.updated ? old.value : undefined };
-  await setMeta('learned', next);
-  return next;
+  };
+  const res = learnMaintenance(input);
+  return { learned: { value: res.updated ? res.next : old.value, at: today, result: res, before: res.updated && old.result?.updated ? old.value : undefined }, input };
+}
+
+/**
+ * Keeps today's check. Moves halfway, at most 150 kcal a week. Shown in Progress; it reaches the
+ * calorie target only through the review, and once at the end of the easy weeks (`burnNews`).
+ */
+export async function updateLearned(today = dayKey()): Promise<Learned> {
+  const old = await learnedBurn();
+  const { learned } = await checkBurn(today);
+  // Written only when it says something new: every write is sent to the laptop.
+  const words = (l: Learned | null) => JSON.stringify({ ...l, at: undefined });
+  if (words(learned) !== words(old)) await setMeta('learned', learned);
+  return learned;
+}
+
+export interface BurnNews {
+  used: number;
+  learned: number;
+}
+
+/**
+ * §7 on the last day of the easy weeks (0.22.1): what my own numbers say I burn, if that's not what
+ * the targets use. The next phase starts with it. The weekly review can't do this: its day is
+ * hardly ever the last one, and it wants two checks in a row. Only reads.
+ */
+export async function burnNews(today = dayKey()): Promise<BurnNews | undefined> {
+  const n = (await steer(today)).now;
+  if (!n?.ending || n.paused || n.phase.type !== 'reentry') return undefined;
+  const { result } = (await checkBurn(today)).learned;
+  const { body } = await bodyNow();
+  if (!body || !result?.updated || result.from < n.phase.start!) return undefined;
+  const used = round10(burnOf(body, await burnAdjust()));
+  const move = endMove(result, used);
+  return move === undefined ? undefined : { used, learned: used + move };
+}
+
+/** The next phase starts now: from here on the targets use it. */
+export async function applyBurnNews(today = dayKey()) {
+  const n = await burnNews(today);
+  if (!n) return;
+  await updateLearned(today);
+  await setMeta('burnAdjust', (await burnAdjust()) + n.learned - n.used);
+  await logChange('burn', undefined, n.learned - n.used, 'learned in the easy weeks');
 }
 
 export interface ReviewNow {
@@ -198,6 +241,8 @@ export interface ReviewNow {
   cards: ReviewCards;
   suggestion: Suggestion;
   learned?: number;
+  /** §7 why what I burn can't be worked out yet: weigh-ins or complete days are missing. */
+  burnNote?: string;
   /** §5.4 once per lift, about 2 steps before every plate is on the bar. */
   plates?: { id: string; text: string }[];
   /** §11: once, after 60 days without a copy outside the phone. */
@@ -215,6 +260,14 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
   const d = await load(firsts[0], addDays(first, 6));
   const weeks = firsts.map((f) => weekOf(d, f, today));
   const learned = await updateLearned(today);
+  // §7 what's missing for it, only in the last easy week and in the Cut (0.22.1).
+  const { phase, week, day: phaseDay, weeks: planned } = st.now;
+  let burnNote: string | undefined;
+  if (phase.type === 'cut' || (phase.type === 'reentry' && planned !== undefined && week >= planned)) {
+    const { input: seen } = await checkBurn(today);
+    const { body } = await bodyNow();
+    if (seen && body) burnNote = learnNote(seen, { used: round10(burnOf(body, await burnAdjust())), left: planned === undefined ? undefined : Math.max(0, planned * 7 - phaseDay) });
+  }
 
   // Main lifts: the best estimated max each week. Easy weeks and lighter days say nothing about it (§5.4).
   const history = toHistory(d.sessions, (await db.sets.toArray()) as never);
@@ -274,6 +327,9 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
     missingMeal: top ? { name: d.anchors.find((a) => a.id === top[0])?.name ?? 'a meal', days: top[1] } : undefined,
     target: t ? { kcal: t.kcal, floor: t.floor, protein: t.protein } : undefined,
     burn: t ? { used: t.burn, learned: learned.value, before: learned.before } : undefined,
+    moved: ((await db.changes.toArray()) as unknown as { day?: string; kind: string; to?: unknown }[])
+      .filter((c) => ['kcal', 'burn', 'accessories'].includes(c.kind) && typeof c.to === 'number' && c.day && daysBetween(c.day, today) <= REVIEW.keepMoveDays)
+      .map((c) => c.to as number),
     kg: body?.kg,
   };
   // §11 the review mentions it once after 60 days without a copy outside this phone (or since the start).
@@ -289,6 +345,7 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
     cards: reviewCards(input),
     suggestion: suggest(input),
     learned: learned.value,
+    burnNote,
     easy: !!st.easy,
     plates,
     backupDays: backupDays !== undefined && backupDays >= 60 && !shownBackup ? backupDays : undefined,

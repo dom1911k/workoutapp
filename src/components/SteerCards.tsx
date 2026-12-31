@@ -7,7 +7,9 @@ import { setMeta } from '../lib/db';
 import { addEntry } from '../lib/food';
 import { lightTap } from '../lib/haptics';
 import { useLiveQuery } from '../lib/live';
+import { fmtNum } from '../lib/num';
 import { answerEnd, answerGap, dayName, endPause, setPace, updatePause, type Steer } from '../lib/phases';
+import type { BurnNews } from '../lib/review';
 import { bodyNow } from '../lib/targets';
 import { toast } from './Toast';
 import { Button } from './ui';
@@ -93,11 +95,14 @@ export function AteBody({ meal, name, first }: { meal: string; name: string; fir
 
 const nextName = (n?: Phase | PhaseType) => (n === undefined ? undefined : typeof n === 'string' ? PHASE_NAMES[n] : PHASE_NAMES[n.type]);
 
+/** §7 the next phase starts with what I really burn, learned in the easy weeks (0.22.1). */
+export const burnWords = (b: BurnNews) => `By your food and weigh-ins you burn more like ${fmtNum(b.learned)} kcal a day than ${fmtNum(b.used)}. The next phase counts with that.`;
+
 /**
  * §2 at the planned end: extend, move on, or 2 weeks at maintenance first. After 10 weeks of
  * cutting it suggests the maintenance break.
  */
-export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav: Nav; first: boolean }) {
+export function EndBody({ q, st, nav, first, burn }: { q: EndQuestion; st: Steer; nav: Nav; first: boolean; burn?: BurnNews }) {
   const n = st.now!;
   const name = PHASE_NAMES[n.phase.type];
   const next = nextName(q.next);
@@ -121,6 +126,7 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
       <p className="text-[17px] leading-snug">
         {n.over ? `The ${name} is past its planned ${n.weeks} weeks.` : `The ${name} ends with this week.`} {q.breakFirst ? 'After this long a Cut, two weeks at maintenance first is the gentle way.' : next ? `Next in the plan: ${next}.` : 'Nothing is planned after it.'}
       </p>
+      {burn && <p className="text-[17px] leading-snug">{burnWords(burn)}</p>}
       <div className="grid grid-cols-2 gap-2">
         {next ? (
           <Button kind={first && !q.breakFirst ? 'primary' : 'fill'} onClick={go('next')}>

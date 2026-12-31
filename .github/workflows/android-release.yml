@@ -141,6 +141,8 @@ jobs:
             **Install / update:** open this page on your Android phone, tap **${{ steps.apk.outputs.file }}** below, then open the download and tap **Install** (or **Update**).
             Everything you logged is kept when you update. Never uninstall to update: that deletes your data.
 
+            **New in 0.22.1: back to your weights sooner, and a better number for the Cut.** After a break of up to 8 weeks, a lift is back at its old weight in two steps after the easy weeks. What you really burn is worked out from 14 days instead of 28, so the easy weeks already correct it and the next phase starts with that. If weigh-ins or complete days are missing for it, the weekly review says how many.
+
             **New in 0.22: more even training, a gentler Cut.** Push-ups, lateral raises and a band leg curl replace three exercises, so chest, side shoulders and the back of the thighs get a fairer share. No extra sets, and you can keep the old ones. A Cut goes at about 0.35 % of your weight a week now, or 0.5 % if you prefer. A lighter week is offered only when you need it. Every exercise says how deep to go. “Why this way?” on the programme page shows the research behind the plan.
 
             **New in 0.21: a slow start after every break.** After 10 days or more without training, Rack starts with 1 to 4 easy weeks: fewer sets, lighter weights, nothing goes up because it was easy. Finding your weights is part of the workout, not extra. "Sore?" now has three answers, and "Very" makes today lighter or moves it. A clean start asks when you last trained.

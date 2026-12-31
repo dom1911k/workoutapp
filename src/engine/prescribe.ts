@@ -653,20 +653,27 @@ export function prescribe(i: PrescribeInput): Prescription {
       }
     }
 
-    // §5.4 the way back after a break (changed 31 December 2026): one plate step a session at most
-    // until the lift is at its weight from before, and none after pain or a session below the range.
+    // §5.4 the way back after a break (changed 31 December 2026), until the lift is at its weight
+    // from before. Up to 8 weeks off, two steps after the easy weeks: about 5 % under it, then the
+    // weight itself (0.22.1). Longer off, or not ready for it: one plate step a session at most, and
+    // none after pain or a session below the range.
     const prevBack = last.back;
     const goal = prevBack ? backGoal(prevBack, row, loads) : undefined;
     const fine = !i.painSinceLast && !belowRange(last);
     if (goal !== undefined && lastW < goal) {
       const oneUp = Math.min(stepUp(loads, lastW, BACK.climbSteps), goal);
-      const climbs = fine && w <= lastW && (lastSets.at(-1)?.reserve ?? 0) >= BACK.climbMinReserve;
-      if (climbs || w > oneUp) {
-        w = oneUp;
+      const ready = fine && (lastSets.at(-1)?.reserve ?? 0) >= BACK.climbMinReserve;
+      const near = roundDown(loads, goal * (1 - BACK.firstOff));
+      const quick = ready && prevBack!.days !== undefined && prevBack!.days <= BACK.quickUpToDays;
+      // The first normal session. Its reps are fewer than in the easy weeks, so at least one plate step more than there.
+      const first = !!last.easy || lastW < near;
+      if (quick || (ready && w <= lastW) || w > oneUp) {
+        w = !quick ? oneUp : first ? Math.max(near, oneUp) : goal;
         reps = base;
         prefill = undefined;
       }
-      if (w > lastW) reason = w >= goal ? `Back to your weight from before the break: ${fmt(w)} kg.` : `One step closer to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.`;
+      if (w > lastW)
+        reason = w >= goal ? `Back to your weight from before the break: ${fmt(w)} kg.` : quick ? `Close to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.` : `One step closer to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.`;
     }
     // Easy sessions are a floor, not my level: what comes after them is never lighter.
     if (last.easy && fine && w < lastW) {
@@ -681,7 +688,7 @@ export function prescribe(i: PrescribeInput): Prescription {
     // would never go up, and one that comes every two weeks would lose 10 % every time.
     const brk = off !== undefined && off >= GAP.sameFrom;
     // The weight from before the break; a second break on the way back keeps the first one's.
-    const before = (days: number): BackTo => (prevBack && prevBack.kg > lastW ? prevBack : { kg: lastW, base: last.base ?? last.reps, level, days });
+    const before = (days: number): BackTo => (prevBack && prevBack.kg > lastW ? { ...prevBack, days: Math.max(prevBack.days ?? 0, days) } : { kg: lastW, base: last.base ?? last.reps, level, days });
     const did = lastSets.map((s) => s.reps);
     // §5.2 an accessory that made room for another one while I kept training: that's no break, so
     // it comes back at its old weight.

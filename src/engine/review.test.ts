@@ -115,6 +115,9 @@ describe('§8 weekly review suggestion: the first rule that applies', () => {
 
   it('9: one check alone, or two that disagree, change nothing (changed 21 December 2026)', () => {
     expect(suggest(base({ burn: { used: 2700, learned: 2950 } })).rule).toBe(10);
+    // 0.22.1: a change isn’t taken back within 3 weeks; the same way again is fine.
+    expect(suggest(base({ burn: { used: 2700, learned: 2950, before: 2900 }, moved: [-100] })).rule).toBe(10);
+    expect(suggest(base({ burn: { used: 2700, learned: 2950, before: 2900 }, moved: [100] }))).toMatchObject({ rule: 9, kcal: 150 });
     expect(suggest(base({ burn: { used: 2700, learned: 2950, before: 2750 } })).rule).toBe(10);
     expect(suggest(base({ burn: { used: 2700, learned: 2950, before: 2550 } })).rule).toBe(10);
   });

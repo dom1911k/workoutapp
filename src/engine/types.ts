@@ -193,7 +193,7 @@ export interface ExerciseHistory {
   back?: BackTo;
 }
 
-/** §5.4 after a break (changed 31 December 2026): the weight to climb back to, one plate step a session at most. */
+/** §5.4 after a break (changed 31 December 2026): the weight to climb back to, in two steps or one plate step a session. */
 export interface BackTo {
   /** The heavy set's weight before the break, kg. */
   kg: number;
@@ -206,7 +206,7 @@ export interface BackTo {
   left?: number;
   /** The band it was, if it was one; `kg` is 0 then. */
   band?: string;
-  /** How many days it was. */
+  /** How many days it was. Up to 8 weeks it takes two steps after the easy weeks (0.22.1). */
   days?: number;
 }
 

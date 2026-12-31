@@ -209,11 +209,14 @@ export const PLATE_CHANGE_WITHIN_KG = 2.5;
  */
 export const GAP = { sameFrom: 7, sameUntil: 9, lighterFrom: 10, lighterOff: 0.1, reentryFrom: 28, reentryOff: 0.2 } as const;
 /**
- * §5.4 the way back after a break (changed 31 December 2026: it was up to two steps a session, or
- * straight back after one lighter session): one plate step a session at most, when the last set
- * had this many or more in reserve, never above the weight from before.
+ * §5.4 the way back after a break, never above the weight from before, and only when the last set
+ * had this many or more in reserve. After at most `quickUpToDays` off the easy weeks were careful
+ * enough (0.22.1, 31 December 2026): the first normal session is about `firstOff` under the old
+ * weight, the one after has the old weight. After a longer break, and whenever that doesn't apply,
+ * it's one plate step a session. With one step each time, a lift that comes once a week took 5 to
+ * 7 weeks after 2 weeks off.
  */
-export const BACK = { climbSteps: 1, climbMinReserve: 3 } as const;
+export const BACK = { climbSteps: 1, climbMinReserve: 3, quickUpToDays: 56, firstOff: 0.05 } as const;
 
 /**
  * §5.4 "A second heavy set?" (31 December 2026): offered once per main lift when it hasn't moved for
@@ -505,11 +508,13 @@ export const VACATION_SESSION_MIN = [10, 20] as const;
  * the weight change per day × 7700. At most 28 days, never before day 8 of the phase or after a
  * pause. Two thirds of the days complete, half with a weigh-in. Then move halfway towards the new
  * value, by at most 150 kcal a week.
- * minDays changed 21 December 2026 from the spec's 14 to all 28: with 14 days the scale's daily
- * noise alone moves the estimate by about ±300 kcal, and the review turned that into calorie
- * changes it took back a few weeks later (see docs/simulation.md).
+ * minDays is 14 again (31 December 2026, 0.22.1; it was 28 since 21 December): then the first
+ * correction comes at the end of the third easy week, and the Cut starts with a better number. The
+ * price is noise: 14 days of weigh-ins are good to about ±300 kcal, half of that moves.
+ * minMove: at the end of the easy weeks less than this isn't worth a change. sayFrom: with fewer
+ * usable days than this the review doesn't say yet what's missing.
  */
-export const LEARN = { windowDays: 28, skipDays: 7, minDays: 28, completeShare: 2 / 3, weighInShare: 0.5, step: 0.5, maxMove: 150 } as const;
+export const LEARN = { windowDays: 28, skipDays: 7, minDays: 14, completeShare: 2 / 3, weighInShare: 0.5, step: 0.5, maxMove: 150, minMove: 50, sayFrom: 5 } as const;
 
 /** §8 the weekly review: Sunday by default (0 = Monday … 6 = Sunday), on Today once a meal is logged. */
 export const REVIEW_DAY = 6;
@@ -543,6 +548,8 @@ export const REVIEW = {
   outsideWeeks: 3,
   fullTrackingWeeks: 2,
   offByKcal: 100,
+  /** Rule 9 doesn't take back a calorie change within these days (0.22.1): 14 days of weigh-ins are noisy. */
+  keepMoveDays: 21,
   maxMoveKcal: 150,
 } as const;
 /**

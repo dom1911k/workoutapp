@@ -92,6 +92,7 @@ export function ReviewScreen({ nav }: { nav: Nav }) {
       </Section>
       <Section label="Weight">
         <p className="text-[17px] leading-snug">{r.cards.weight}</p>
+        {r.burnNote && <p className="text-[15px] leading-snug text-soft">{r.burnNote}</p>}
       </Section>
       <Section label={s.change ? 'One suggestion' : 'This week'}>
         <p className="text-[20px] leading-snug font-bold tracking-[-0.02em]">{s.text}</p>

@@ -29,6 +29,7 @@ import type { Goal } from '../engine/goals';
 import type { PhaseType, TrainingPhase } from '../engine/types';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta, newId, setMeta } from './db';
+import type { BurnNews } from './review';
 import { activeGym, getSettings, inLighterWeek } from './training';
 
 /**
@@ -203,6 +204,8 @@ export interface PhaseChoice {
  * Returns the first day.
  */
 export async function changePhase(c: PhaseChoice, today = dayKey()): Promise<string> {
+  // §7 what I burn, learned in the easy weeks: the next phase starts with it (0.22.1).
+  if (c.type !== 'reentry') await (await import('./review')).applyBurnNews(today);
   const from = startDay(today, await usedToday(today));
   const phases = await allPhases();
   const goals = (await db.goals.toArray()) as unknown as Goal[];
@@ -274,7 +277,9 @@ export async function cancelBooked(today = dayKey()) {
 export async function rememberPhases(): Promise<() => Promise<void>> {
   const tables = [db.phases, db.goals, db.changes] as const;
   const was = await Promise.all(tables.map((t) => t.toArray() as Promise<{ id: string }[]>));
+  const burn = await getMeta<number>('burnAdjust', 0);
   return async () => {
+    if ((await getMeta<number>('burnAdjust', 0)) !== burn) await setMeta('burnAdjust', burn);
     await db.transaction('rw', [...tables], async () => {
       for (const [k, t] of tables.entries()) {
         const now = (await t.toArray()) as unknown as { id: string }[];
@@ -572,6 +577,8 @@ export interface TodaySteer {
   afterGap: boolean;
   backHome: boolean;
   end?: EndQuestion;
+  /** §7 the next phase starts with what I really burn, learned in the easy weeks. */
+  burn?: BurnNews;
   review?: { first: string; day: string };
   proposal: boolean;
   /** The first session back after being ill is a Short one. */
@@ -581,14 +588,16 @@ export interface TodaySteer {
 export async function todaySteer(now = Date.now()): Promise<TodaySteer> {
   const today = dayKey(now);
   const st = await steer(today);
-  const { reviewDue } = await import('./review');
+  const { burnNews, reviewDue } = await import('./review');
   const paused = st.now?.paused;
+  const end = paused ? undefined : await endQuestionNow(today);
   return {
     st,
     gap: paused ? undefined : await gapNow(today),
     afterGap: (await getMeta<string | null>('gapAnsweredOn', null)) === today,
     backHome: backHomeDue(paused, today),
-    end: paused ? undefined : await endQuestionNow(today),
+    end,
+    burn: end && (await burnNews(today)),
     review: await reviewDue(now),
     proposal: !paused && !st.booked && planned(st.phases).some((p) => p.proposal) && !(await getMeta<boolean>('proposalSeen', false)),
     shortNext: await getMeta<boolean>('shortNext', false),
