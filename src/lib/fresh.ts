@@ -15,8 +15,9 @@ export interface Fresh {
 
 /** §5.2 what the card on Train is about. Once per phase, and only if there's something to offer. */
 export async function freshNow(today = dayKey()): Promise<Fresh | undefined> {
-  const { now } = await steer(today);
-  if (!freshTime(now) || (await getMeta('freshAsked', '')) === now!.phase.id) return undefined;
+  const { now, easy } = await steer(today);
+  // §5.4 no new exercises in the easy weeks, also while they wait for the next workout.
+  if (easy || !freshTime(now) || (await getMeta('freshAsked', '')) === now!.phase.id) return undefined;
   const settings = await getSettings();
   if (!settings) return undefined;
   const [ctx, sessions, chosenOn, logs] = await Promise.all([

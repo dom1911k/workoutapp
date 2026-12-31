@@ -33,24 +33,26 @@ describe('§12 simulation: 16 weeks, 8 made-up people, 10 runs each', () => {
     expect(byId('too-little').filter((r) => r.tooLittleDay !== undefined && r.tooLittleDay < 14).length).toBeGreaterThanOrEqual(9);
   });
 
-  it('after a 2-week vacation, bench and squat are back at their weights from before by the 2nd week back (§5.4)', () => {
-    for (const r of byId('vacation')) {
-      expect(r.backIn?.bench).toBeLessThanOrEqual(2);
-      expect(r.backIn?.squat).toBeLessThanOrEqual(2);
-    }
+  it('after a 2-week vacation: an easy week, then one plate step a session, so bench and squat are back at their weights from before in week 4 to 8 (§5.4, changed 31 December 2026; it was week 2)', () => {
+    for (const r of byId('vacation'))
+      for (const week of [r.backIn?.bench, r.backIn?.squat]) {
+        expect(week).toBeGreaterThanOrEqual(4);
+        expect(week).toBeLessThanOrEqual(8);
+      }
   });
 
   it('“5 or more left” gets the consistent person’s bench to 60 kg or more in week 16 (§5.4 rule 4, changed 30 December 2026)', () => {
     expect(heavyStats(byId('consistent'), 'bench').week16).toBeGreaterThanOrEqual(60);
   });
 
+  // In the three easy weeks the test sets are the workout: 3, 3 and 4 of them at most (31 December 2026).
   it('the test sets find everyone’s first weight without a failed set, and hardly ever with nothing left (§5.3, 30 December 2026)', () => {
     for (const lift of ['bench', 'squat'] as const) {
       const f = findingStats(all, lift);
       expect(f.tests).toBeGreaterThan(160);
       expect(f.failed).toBe(0);
       expect(f.empty / f.tests).toBeLessThanOrEqual(0.01);
-      expect(f.most).toBeLessThanOrEqual(7);
+      expect(f.most).toBeLessThanOrEqual(10);
     }
   });
 

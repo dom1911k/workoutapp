@@ -57,14 +57,26 @@ export function sameMusclesAsYesterday(done: DoneSession[], today: string, next:
 // ---- Readiness (§5.6) ----
 
 export type Level = 'low' | 'ok' | 'good';
+/** "Sore? No, A bit, Very." It counts on its own (31 December 2026). */
+export type Sore = 'no' | 'bit' | 'very';
 export interface Readiness {
   sleep: Level;
   energy: Level;
-  soreness: Level;
+  /** Sore in what this workout uses. Workouts from before 0.21 don't have it. */
+  sore?: Sore;
 }
-export const READY: Readiness = { sleep: 'ok', energy: 'ok', soreness: 'ok' };
-/** Two of three low → offer the Short version or one set fewer. */
-export const lowDay = (r: Readiness) => [r.sleep, r.energy, r.soreness].filter((x) => x === 'low').length >= READINESS_LOW_COUNT;
+export const READY: Readiness = { sleep: 'ok', energy: 'ok', sore: 'no' };
+/** Sleep and energy both low → offer the Short version or one set fewer. */
+export const lowDay = (r: Readiness) => [r.sleep, r.energy].filter((x) => x === 'low').length >= READINESS_LOW_COUNT;
+
+/** Which half of the body a workout trains; none for a full-body one. */
+export type Half = 'upper' | 'lower';
+export const halfOf = (templateId?: string): Half | undefined => (templateId?.startsWith('upper') ? 'upper' : templateId?.startsWith('lower') ? 'lower' : undefined);
+/** §5.6 "Not today": the next workout in the queue for the other half of the body, if there is one. */
+export function otherHalf(p: Programme, t: SessionTemplate): SessionTemplate | undefined {
+  const half = halfOf(t.id);
+  return half && queueFrom(p, t).find((x) => halfOf(x.id) && halfOf(x.id) !== half);
+}
 
 // ---- Lighter week (§5.4) ----
 

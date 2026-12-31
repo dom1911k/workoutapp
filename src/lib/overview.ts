@@ -1,13 +1,14 @@
 import { lighterWeekDue, lowDay, nextInQueue, queueFrom, sameMusclesAsYesterday, weekDots, type DoneSession } from '../engine/queue';
 import { programme as programmeById, fill } from '../engine/programme';
 import { bestOf } from '../engine/strength';
-import { GAP, STALE_SESSION_HOURS } from '../engine/tuning';
+import type { EasyNow } from '../engine/phases';
+import { STALE_SESSION_HOURS } from '../engine/tuning';
 import type { Programme, SessionTemplate, Size } from '../engine/types';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta } from './db';
 import { activeSession, minutesOf, paceNow, planSession, type SessionRow } from './session';
-import { steer } from './phases';
-import { asDone, doneSessions, fillContext, getSettings, noRecord, reentryWeeksForGap, toHistory, type TrainingSettings } from './training';
+import { reentryLabel, sameWeekOffer, steer } from './phases';
+import { asDone, doneSessions, fillContext, getSettings, noRecord, toHistory, type TrainingSettings } from './training';
 
 /** A session left open this long is asked about next time: Finish it or Discard (§5.7). */
 export const STALE_MS = STALE_SESSION_HOURS * 60 * 60 * 1000;
@@ -35,8 +36,10 @@ export interface Overview {
   trainedToday: boolean;
   /** Marked as a rest day with "Not today". */
   restToday: boolean;
-  /** §5.4: 28+ days since real weights → offer Re-entry of this many weeks. */
-  reentryOffer?: { weeks: number; days: number };
+  /** §5.4 an easy week after a break: running, or it begins with the next workout. */
+  easy?: EasyNow;
+  /** §5.6 "Very" sore twice in this easy week → offer it once more; put away with this key. */
+  sameWeek?: string;
   lighterWeekOffer: boolean;
   lighterWeek: boolean;
   /** Muscles the next session shares with yesterday's. */
@@ -61,21 +64,14 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
   const restToday = (await getMeta<string | null>('restDay', null)) === today;
   const dots = weekDots(lite, today, p.sessions.length);
 
-  // §5.4 gaps count real weights only: band sessions on a break don't count.
-  const real = done.filter((s) => !s.lightOnly);
-  const lastReal = real[real.length - 1]?.day;
-  const gap = lastReal ? daysBetween(lastReal, today) : undefined;
   const st = await steer(today);
   const phase = st.training;
-  const dismissed = await getMeta<string | null>('reentryOfferDismissed', null);
-  const reentryOffer =
-    gap !== undefined && gap >= GAP.reentryFrom && phase.type !== 'reentry' && dismissed !== lastReal ? { weeks: reentryWeeksForGap(gap), days: gap } : undefined;
 
   // Lighter week: offered after 6 steady weeks, or two main lifts dropping twice while run down.
   const history = toHistory(done, (await db.sets.toArray()) as never);
   const heavyIds = [...new Set(history.filter((h) => h.role === 'heavy').map((h) => h.exerciseId))];
   const dropping = heavyIds.filter((id) => {
-    const last3 = history.filter((h) => h.exerciseId === id && h.role === 'heavy' && !h.light).slice(-3).map((h) => bestOf(h.sets) ?? 0);
+    const last3 = history.filter((h) => h.exerciseId === id && h.role === 'heavy' && !h.light && !h.easy && !h.lighterWeek).slice(-3).map((h) => bestOf(h.sets) ?? 0);
     return last3.length === 3 && last3[2] < last3[1] && last3[1] < last3[0];
   }).length;
   const runDown = done.filter((s) => s.day >= addDays(today, -14) && s.readiness && lowDay(s.readiness)).length;
@@ -108,13 +104,15 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
     exercises: planned.length,
     size,
     minutes,
-    phase: st.line,
+    // On the training screens an easy week counts from the workout it begins with.
+    phase: st.easy?.pending ? reentryLabel(st.easy) : st.line,
     workout: trainedToday || restToday ? 'none' : dots.filled >= p.sessions.length ? 'rest' : 'open',
     active,
     stale: !!active && now - active.touchedAt > STALE_MS,
     trainedToday,
     restToday,
-    reentryOffer,
+    easy: st.easy,
+    sameWeek: await sameWeekOffer(st),
     lighterWeekOffer,
     lighterWeek,
     sameMuscles: trainedToday ? [] : sameMusclesAsYesterday(lite, today, nextMuscles),

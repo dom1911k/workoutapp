@@ -45,9 +45,9 @@ describe('up next (§5.1)', () => {
 });
 
 describe('readiness and the lighter week', () => {
-  it('two of three low → a low day', () => {
-    expect(lowDay({ sleep: 'low', energy: 'low', soreness: 'ok' })).toBe(true);
-    expect(lowDay({ sleep: 'low', energy: 'ok', soreness: 'good' })).toBe(false);
+  it('sleep and energy both low → a low day; being sore counts on its own (31 December 2026)', () => {
+    expect(lowDay({ sleep: 'low', energy: 'low' })).toBe(true);
+    expect(lowDay({ sleep: 'low', energy: 'ok', sore: 'very' })).toBe(false);
   });
   it('offered after 6 steady weeks, not before', () => {
     const sessions = [];

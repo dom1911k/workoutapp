@@ -847,6 +847,7 @@ try {
       // §11.2 the clean start: what goes and what stays, then the first Today after it.
       await tap(page, /^Clean start…$/);
       await shots(page, 'clean-ask', scheme, 1);
+      await tap(page, '4–8 weeks ago', 'radio');
       await page.getByRole('radio', { name: 'Go too' }).click();
       await shots(page, 'clean-ask-photos', scheme, 1);
       await tap(page, /^Back up, then start$/);
@@ -1116,7 +1117,7 @@ try {
 
       const curls = async () => {
       // Curls with 12 kg for 25: the offer on the end screen, then slower next time, and what's too light last.
-      const page = await fresh('2027-02-16', '18:30', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.almost('upper-b', { 'db-curl': [12, 25, 3] })));
+      const page = await fresh('2027-02-16', '18:30', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.noEasyWeeks(d), await window.rackDemo.almost('upper-b', { 'db-curl': [12, 25, 3] })));
       await page.getByRole('button', { name: /^Done/ }).click();
       await page.waitForTimeout(400);
       await tap(page, /^Finish$/);
@@ -1146,6 +1147,7 @@ try {
       // 75 kg on the squat: the weekly review says it before the plates run out; a goal above them says so too.
       const page = await fresh('2027-02-21', '12:30', async (d) => {
         await window.rackDemo.setup('2027-01-12');
+        await window.rackDemo.noEasyWeeks('2027-01-12');
         await window.rackDemo.weigh(d, 85);
         await window.rackDemo.food(d, { dinner: false });
         await window.rackDemo.almost('lower-a', { squat: [75, 6, 2] }, true);
@@ -1381,6 +1383,126 @@ try {
     }),
   );
 
+  // ---- The easy start after a break: the easy weeks, sore, the clean start's question ----
+  await Promise.all(
+    (ONLY && ONLY !== '13' ? [] : SCHEMES).map(async (scheme) => {
+      const fresh = async (day, time, how, arg = day) => {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForFunction(() => window.rackDemo);
+        if (how) {
+          await page.evaluate(how, arg);
+          await page.goto(url);
+          await page.waitForSelector('main h1');
+        }
+        return page;
+      };
+      const train = async (page, days) => {
+        for (const [d, t] of days) {
+          await page.clock.setFixedTime(at(d, '18:40'));
+          await page.evaluate((t) => window.rackDemo.session(t), t);
+        }
+      };
+      const open = async (page, day, time) => {
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await page.waitForTimeout(300);
+      };
+      const WEEK1 = [['2027-01-12', 'upper-a'], ['2027-01-13', 'lower-a'], ['2027-01-15', 'upper-b'], ['2027-01-16', 'lower-b']];
+
+      const quick = async () => {
+        // The quick start asks when I last trained, and says what follows.
+        const page = await fresh('2027-01-12', '07:30');
+        for (const b of ['Start fresh', 'Next', 'Next']) await tap(page, b);
+        await tap(page, '4–8 weeks ago', 'radio');
+        await shots(page, 'easy-quick', scheme, 1);
+        await page.context().close();
+      };
+      const first = async () => {
+        // The first workout back, 5 weeks after the last one.
+        const page = await fresh('2027-01-12', '17:30', (d) => window.rackDemo.setup(d));
+        await tap(page, /^Train$/);
+        await shots(page, 'easy-train', scheme, 1);
+        await tap(page, 'Get ready');
+        await shots(page, 'easy-ready', scheme, 2);
+        await tap(page, 'A bit', 'radio');
+        await shots(page, 'easy-bit', scheme, 1);
+        await tap(page, 'Very', 'radio');
+        await shots(page, 'easy-very', scheme, 1);
+        await page.getByRole('radio', { name: 'No', exact: true }).click();
+        await page.waitForTimeout(300);
+        await tap(page, /^Start Upper A/);
+        await shots(page, 'easy-set', scheme, 1);
+        for (let k = 0; k < 40 && !(await page.getByRole('radiogroup', { name: /^How many more/ }).count()); k++) {
+          if (await page.getByRole('button', { name: 'Skip rest' }).count()) await page.getByRole('button', { name: 'Skip rest' }).click();
+          else await page.getByRole('button', { name: /^Done/ }).click();
+          await page.waitForTimeout(350);
+        }
+        await shots(page, 'easy-answer', scheme, 1);
+        await page.context().close();
+        const end = await fresh('2027-01-12', '18:00', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.almost('upper-a', {})));
+        await end.getByRole('button', { name: /^Done/ }).click();
+        await end.waitForTimeout(400);
+        await tap(end, /^Finish$/);
+        await shots(end, 'easy-end', scheme, 2);
+        await end.context().close();
+      };
+      const weeks = async () => {
+        // The phase page, very sore twice, and the review after the first easy week.
+        const page = await fresh('2027-01-12', '07:30', (d) => window.rackDemo.setup(d));
+        await train(page, WEEK1);
+        await page.evaluate(async () => (await window.rackDemo.weigh('2027-01-17', 85), await window.rackDemo.food('2027-01-17', { dinner: false })));
+        await open(page, '2027-01-17', '12:30');
+        await planOk(page);
+        await tap(page, /^(Open the weekly review|Look at the week)$/);
+        await page.waitForTimeout(700);
+        await shots(page, 'easy-review', scheme, 2);
+        await open(page, '2027-01-18', '17:30');
+        await tap(page, /^Progress$/);
+        await tap(page, /^Phases$/);
+        await shots(page, 'easy-phase', scheme, 2);
+        await train(page, [['2027-01-19', 'upper-a']]);
+        for (const day of ['2027-01-20', '2027-01-21']) {
+          await open(page, day, '17:30');
+          await tap(page, /^Train$/);
+          await tap(page, 'Get ready');
+          await tap(page, 'Very', 'radio');
+          await shots(page, 'easy-legs', scheme, 1);
+          await tap(page, 'Not today');
+        }
+        await open(page, '2027-01-22', '17:30');
+        await tap(page, /^Train$/);
+        await shots(page, 'easy-again', scheme, 1);
+        await page.context().close();
+      };
+      const cut = async () => {
+        // In the Cut: sore is under Change. After 12 days off, one easy week; the Cut waits.
+        const page = await fresh('2027-01-12', '07:30', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.cut(d)));
+        await train(page, WEEK1);
+        await open(page, '2027-01-18', '17:30');
+        await tap(page, /^Train$/);
+        await tap(page, 'Get ready');
+        await tap(page, /^Change$/);
+        await tap(page, 'Very', 'radio');
+        await page.getByRole('button', { name: 'Not today' }).scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${out}/app-sore-very-${scheme}.png` });
+        order.push('sore-very');
+        await open(page, '2027-01-28', '17:30');
+        await tap(page, /^Train$/);
+        await shots(page, 'easy-later', scheme, 1);
+        await tap(page, 'Get ready');
+        await shots(page, 'easy-later-ready', scheme, 2);
+        await page.context().close();
+      };
+      await Promise.all([quick(), first(), weeks(), cut()]);
+    }),
+  );
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 

@@ -63,8 +63,12 @@ export const SESSIONS_PER_WEEK = 4;
  */
 export const SIZE_MINUTES = { full: [35, 50], short: [20, 35], minimum: [10, 15] } as const;
 
-/** §5.3: first guess for a set of 8, as a share of the old best estimated max, by time off. */
-export const FIRST_GUESS_SHARE = { under4w: 0.65, w4to8: 0.6, longer: 0.5 } as const;
+/**
+ * §5.3: first guess for a set of 8, as a share of the old best estimated max. Until 31 December 2026
+ * it was 65 or 60 % after a shorter break. But the old best can be from years ago even if I trained
+ * last month, and then the very first test set was a failed one.
+ */
+export const FIRST_GUESS_SHARE = 0.5;
 /** §5.3: estimated max = weight × (1 + (reps + reserve) / 30), only when reps + reserve ≤ 12. */
 export const E1RM_DIVISOR = 30;
 export const E1RM_MAX_REPS_PLUS_RESERVE = 12;
@@ -86,16 +90,52 @@ export const CALIBRATION_MAX_SETS = 7;
 export const CALIBRATION_START_SHARE = 0.75;
 
 /**
- * §5.4: what each phase prescribes. Re-entry has one row per week. `accessory` is for dumbbells,
+ * §5.4 easy weeks after a break (31 December 2026): which steps they take, by the days since the
+ * last workout with real weights. Under 10 days there are none. Strength lasts about 3 weeks
+ * without training, the protection against soreness fades sooner; the exact weeks and percentages
+ * are a judgement, not a proven recipe.
+ */
+export const EASY_WEEKS = [
+  { from: 10, steps: [2] },
+  { from: 21, steps: [1, 2] },
+  { from: 28, steps: [1, 2, 3] },
+  { from: 57, steps: [1, 2, 3, 4] },
+] as const;
+/**
+ * §5.4 the steps, "easy", "building up", "almost normal" and, over 8 weeks, a last one close to a
+ * normal week. `main`: the main lift. `second`: the other barbell lifts of the day. `other`:
+ * dumbbells, bands and bodyweight. `finding`: sets in total while its weight isn't known yet.
+ * `off`: how much lighter than before the break. `left`: what must still be possible after the
+ * first set, as far as that can be worked out from before; the lighter of the two counts.
+ * `lost`: how much of the strength lost in the break isn't back yet. `ease`: a set with fewer left
+ * than this makes the next one lighter. `test`: how much heavier the next test set may be after
+ * "10+". 20 % in step 2 left fewer than 3 in the simulation, so it's 12.5 %.
+ */
+export const EASY_STEPS = {
+  1: { main: { sets: 2, finding: 3, reps: [8, 10] }, second: { sets: 2, finding: 2 }, other: { sets: 1 }, off: 0.3, reserve: [6, 10], left: 7, lost: 1, ease: 5, test: 0.1 },
+  2: { main: { sets: 3, finding: 3, reps: [8, 10] }, second: { sets: 2, finding: 2 }, other: { sets: 2 }, off: 0.15, reserve: [4, 5], left: 6, lost: 0.7, ease: 3, test: 0.125 },
+  3: { main: { sets: 3, finding: 4, reps: [6, 8] }, second: { sets: 3, finding: 3 }, other: { sets: 2 }, off: 0.075, reserve: [3, 3], left: 3, lost: 0.5, ease: 2, test: 0.2 },
+  4: { main: { sets: 3, finding: 4, reps: [6, 8] }, second: { sets: 3, finding: 3 }, other: { sets: 3 }, off: 0.05, reserve: [2, 3], left: 2, lost: 0.3, ease: 2, test: 0.2 },
+} as const;
+/** Below this many kg one plate step up is always fine after "10+" in steps 1 and 2, even if it's more than `test`: else it stays near the empty bar. */
+export const EASY_TEST_FREE_BELOW_KG = { 1: 17.5, 2: 20 } as const;
+/** The reps of `second` and `other` in every easy week. */
+export const EASY_REPS = { second: [8, 10], other: [10, 15] } as const;
+/** Light weights in the easy weeks: never fewer reps than this, this many fewer after a set that was too hard, and what counts as left when it wasn't said. */
+export const EASY_SMALL = { minReps: 3, fewer: 2, leftUnknown: 1, nextFrom: 5 } as const;
+/** My estimate of the strength lost in a break: nothing for 2 weeks, then this much a week. */
+export const BREAK_LOSS = { afterDays: 14, perWeek: 0.025, most: 0.15 } as const;
+/** §5.6 "Very" sore on this many workouts in one easy week → the same week is offered once more. */
+export const VERY_SORE_REPEATS = 2;
+/** §5.6 "Lighter today": one set per exercise and this much less. */
+export const SORE_LIGHTER = { sets: 1, off: 0.2 } as const;
+
+/**
+ * §5.4: what each phase prescribes. Re-entry has its easy weeks, above. `accessory` is for dumbbells,
  * bands and what else is light (changed 30 December 2026: heavy barbell, many reps with light
  * dumbbells); barbell accessories have their own range below.
  */
 export const PRESCRIPTIONS = {
-  reentry: [
-    { main: { sets: 2, reps: [8, 10] }, accessory: { sets: 2, reps: [10, 15] }, reserve: [4, 4] },
-    { main: { sets: 3, reps: [8, 10] }, accessory: { sets: 2, reps: [10, 15] }, reserve: [3, 3] },
-    { main: { sets: 3, reps: [6, 8] }, accessory: { sets: 3, reps: [10, 15] }, reserve: [2, 3] },
-  ],
   /** Cut and Maintain: one heavy set of 4–6, then 2 lighter sets of 6–8 at −10 %. */
   maintain: { heavy: { reps: [4, 6] }, lighter: { sets: 2, reps: [6, 8], off: 0.1 }, accessory: { sets: [2, 3], reps: [10, 20] }, reserve: [1, 3] },
   /**
@@ -151,8 +191,6 @@ export const BIG_JUMP = 0.1;
 export const BIG_JUMP_PAIN_DAYS = 14;
 /** §5.4 every plate on the bar (30 December 2026): the reps go on up to here … */
 export const FULL_BAR = { maxReps: 12, slowReps: 6, tellSteps: 2 } as const;
-/** §5.4 rule 6: during Re-entry no set with fewer than this in reserve. */
-export const REENTRY_MIN_RESERVE = 2;
 /** §5.4 rule 9: lighter sets that fall below their range twice get this much lighter. */
 export const LIGHTER_EXTRA_OFF = 0.05;
 /** §5.4 rule 11: a new rep range may go at most this far above the heaviest set of the last 2 weeks … */
@@ -163,23 +201,17 @@ export const NEW_RANGE_CAP_DAYS = 14;
 /** §5.4 rule 12: worked-out weights pick the fewest plate changes within this many kg. */
 export const PLATE_CHANGE_WITHIN_KG = 2.5;
 
-/** §5.4 after a gap, per main lift. */
-export const GAP = { sameFrom: 7, sameUntil: 13, lighterFrom: 14, lighterOff: 0.1, reentryFrom: 28, reentryOff: 0.2 } as const;
 /**
- * §5.4 the way back after a break (changed 21 December 2026). 14–27 days off: if the lighter
- * first session made every planned rep with the target reserve, straight back to the weight from
- * before. 28+ days: while below it, up to this many steps a session when the last set had this
- * many or more in reserve, never above the weight from before.
+ * §5.4 after a gap, per lift. 7–9 days: the last session once more. The other two rows are for a
+ * lift that comes back outside the easy weeks: I skipped them, or it was away on its own.
  */
-export const BACK = { climbSteps: 2, climbMinReserve: 3 } as const;
-/** Not in the spec, my mapping for "Re-entry (1–3 weeks depending on the gap)". */
-export const REENTRY_WEEKS_BY_GAP_DAYS = [
-  { from: 28, weeks: 1 },
-  { from: 56, weeks: 2 },
-  { from: 120, weeks: 3 },
-] as const;
-/** Quick start answer → Re-entry weeks (my mapping; the spec's default Re-entry is 3 weeks). */
-export const REENTRY_WEEKS_BY_LAYOFF = { under4w: 1, w4to8: 2, m2to6: 3, longer: 3 } as const;
+export const GAP = { sameFrom: 7, sameUntil: 9, lighterFrom: 10, lighterOff: 0.1, reentryFrom: 28, reentryOff: 0.2 } as const;
+/**
+ * §5.4 the way back after a break (changed 31 December 2026: it was up to two steps a session, or
+ * straight back after one lighter session): one plate step a session at most, when the last set
+ * had this many or more in reserve, never above the weight from before.
+ */
+export const BACK = { climbSteps: 1, climbMinReserve: 3 } as const;
 
 /** §5.4 lighter week: offered after this many weeks of steady training. Half the sets, −10 %. */
 export const LIGHTER_WEEK_AFTER_WEEKS = 6;
@@ -203,7 +235,7 @@ export const USUAL_TESTS = { known: 3, none: 7 } as const;
 /** §5.6 pain levels. */
 export const PAIN = { noteUpTo: 2, swapUpTo: 5, repeatTimes: 3, repeatDays: 21 } as const;
 
-/** §5.6: two of three readiness answers "low" → offer Short or one set fewer. */
+/** §5.6: sleep and energy both "low" → offer Short or one set fewer. Soreness counts on its own. */
 export const READINESS_LOW_COUNT = 2;
 
 /** §10.4: "Really?" when a typed number is this far off. */

@@ -82,8 +82,10 @@ export async function goalData(goals: Goal[], today = dayKey()): Promise<Record<
   for (const g of goals) {
     const d: GoalData = { today, sessions: perWeek, protein, regular, weight: weighIns, waist };
     if (g.kind === 'lift' && g.exerciseId) {
-      d.lift = all
-        .filter((h) => h.exerciseId === g.exerciseId && !h.light)
+      const mine = all.filter((h) => h.exerciseId === g.exerciseId && !h.light);
+      // §5.4 easy weeks after a break don't say what I can lift now.
+      const real = mine.filter((h) => !h.easy && !h.lighterWeek);
+      d.lift = (real.length ? real : mine)
         .map((h) => ({ day: h.day, max: bestOf(h.sets) }))
         .filter((x): x is { day: string; max: number } => x.max !== undefined);
     }

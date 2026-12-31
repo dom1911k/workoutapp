@@ -8,7 +8,9 @@ import { demo } from '../lib/demo';
 import { useLiveQuery } from '../lib/live';
 import { laptop } from '../lib/mode';
 import { isNative } from '../lib/native';
+import type { Layoff } from '../engine/easy';
 import { Seg } from './inputs';
+import { LayoffChoice } from './Layoff';
 import { Sheet } from './Sheet';
 import { andList } from './Targets';
 import { Box, Button, Section } from './ui';
@@ -41,15 +43,18 @@ function CleanSheet({ p: now, nav, onClose }: { p: CleanPreview; nav: Nav; onClo
   // The counts as they were when I opened it: afterwards there's nothing left to count.
   const [p] = useState(now);
   const [measures, setMeasures] = useState(false);
+  // Asked again, not taken over from the first setup (31 December 2026).
+  const [layoff, setLayoff] = useState<Layoff>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [file, setFile] = useState('');
 
   const go = async () => {
+    if (!layoff) return;
     setBusy(true);
     setProblem('');
     try {
-      setFile(await startClean(demo ? async () => `before-clean-start-${dayKey()}-0740.json` : backupBeforeCleanStart, { measures }));
+      setFile(await startClean(demo ? async () => `before-clean-start-${dayKey()}-0740.json` : backupBeforeCleanStart, { layoff, measures }));
     } catch (e) {
       setProblem((e as Error).message);
     } finally {
@@ -90,8 +95,12 @@ function CleanSheet({ p: now, nav, onClose }: { p: CleanPreview; nav: Nav; onClo
         <div>
           <h3 className="text-[16px]">Then</h3>
           <p className="text-soft">
-            {p.weeks === 1 ? 'One week' : `${p.weeks} weeks`} of Re-entry from today, with the suggested plan after it. The first workout is the first of your programme, and “since your return” counts from today.
+            The suggested plan again, from today. The first workout is the first of your programme, and “since your return” counts from today.
           </p>
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-[16px]">When did you last train regularly?</h3>
+          <LayoffChoice value={layoff} onChange={setLayoff} />
         </div>
         {p.measures > 0 && (
           <div className="space-y-2">
@@ -117,8 +126,8 @@ function CleanSheet({ p: now, nav, onClose }: { p: CleanPreview; nav: Nav; onClo
         <Button kind="fill" className="flex-1" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button kind="fill" className="flex-1 !text-danger" onClick={() => void go()} disabled={busy || p.open}>
-          {busy ? 'Backing up…' : 'Back up, then start'}
+        <Button kind="fill" className="flex-1 !text-danger" onClick={() => void go()} disabled={busy || p.open || !layoff}>
+          {busy ? 'Backing up…' : layoff ? 'Back up, then start' : 'Choose above'}
         </Button>
       </div>
     </Sheet>

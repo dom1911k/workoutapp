@@ -178,9 +178,9 @@ async function dropOld(d: RackDB, c: CleanStart, file: SyncFile, have: Map<strin
 async function carryOn(d: RackDB, c: CleanStart): Promise<number> {
   let n = 0;
   const s = (await d.meta.get('training'))?.value as { returnDay: string; reentryStart: string; reentryWeeks: number } | undefined;
-  const phase = (await d.phases.toArray()).find((p) => p.type === 'reentry' && p.start) as { id: string; weeks: number } | undefined;
+  const phase = ((await d.phases.toArray()) as unknown as { id: string; type: string; weeks: number; start?: string }[]).filter((p) => p.start && p.start >= c.day).sort((a, b) => (a.start! < b.start! ? -1 : 1))[0];
   if (s && s.returnDay < c.day) {
-    await d.meta.put({ key: 'training', value: settingsAgain(s, c.day, phase?.weeks ?? s.reentryWeeks) });
+    await d.meta.put({ key: 'training', value: settingsAgain(s, c.day, phase?.type === 'reentry' ? phase.weeks : 0) });
     n++;
   }
   for (const g of (await d.goals.toArray()) as unknown as Goal[])

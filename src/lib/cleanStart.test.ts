@@ -55,7 +55,7 @@ async function testing(d: RackDB) {
     { id: 'mine', kind: 'custom', name: 'Pull-ups', role: 'push', target: 8, values: [], start: 2, phaseId: 'ph1', since: BEFORE, createdAt: at + 86_400_000 },
   );
   const metas: Record<string, unknown> = {
-    training: { ...defaultSettings(BEFORE), size: 'short', layoff: 'w4to8', lighterWeekFrom: BEFORE } satisfies TrainingSettings,
+    training: { ...defaultSettings(BEFORE), size: 'short', layoff: 'm2to6', lighterWeekFrom: BEFORE } satisfies TrainingSettings,
     setupDone: true,
     gymId: 'home',
     anchors: [{ id: 'breakfast', name: 'Breakfast', main: true }],
@@ -90,12 +90,12 @@ describe('§11.2 the clean start on this phone', () => {
   });
 
   it('says what goes, in numbers', async () => {
-    expect(await cleanPreview()).toEqual({ goes: ['2 food entries', '1 workout', '1 weigh-in', '1 hike or other activity', '1 weekly review', '1 note from a review', '1 cooked pot', '1 pause'], measures: 1, photosSaved: false, weeks: 2, open: false });
+    expect(await cleanPreview()).toEqual({ goes: ['2 food entries', '1 workout', '1 weigh-in', '1 hike or other activity', '1 weekly review', '1 note from a review', '1 cooked pot', '1 pause'], measures: 1, photosSaved: false, open: false });
   });
 
   it('what I entered goes, what I set up stays, and it starts again today', async () => {
     const was = await content(db);
-    expect(await startClean(async () => 'before-clean-start.json')).toBe('before-clean-start.json');
+    expect(await startClean(async () => 'before-clean-start.json', { layoff: 'w4to8' })).toBe('before-clean-start.json');
     for (const t of EMPTY) expect([t, await db.table(t).count()]).toEqual([t, 0]);
     const now = await content(db);
     for (const t of STAYS) expect([t, now[t]]).toEqual([t, was[t]]);
@@ -103,7 +103,7 @@ describe('§11.2 the clean start on this phone', () => {
     expect(await ids(db, 'measurements')).toEqual(['me1']);
     // Phases: Re-entry from today, then the suggested plan.
     const phases = await allPhases();
-    expect(phases.find((p) => p.start)).toMatchObject({ type: 'reentry', start: TODAY, weeks: 2 });
+    expect(phases.find((p) => p.start)).toMatchObject({ type: 'reentry', start: TODAY, weeks: 3, steps: [1, 2, 3] });
     expect(phases.filter((p) => !p.start).sort((a, b) => a.order! - b.order!).map((p) => [p.type, p.proposal])).toEqual([['cut', true], ['maintain', true]]);
     expect(phases.some((p) => p.kcalAdjust)).toBe(false);
     expect((await todaySteer()).proposal).toBe(true);
@@ -113,7 +113,7 @@ describe('§11.2 the clean start on this phone', () => {
     expect(goals.find((g) => g.id === 'mine')?.start).toBeUndefined();
     expect(goals.map((g) => g.kind).sort()).toEqual(['custom', 'regular', 'sessions']);
     // Settings, the queue, and what's asked again.
-    expect(await getSettings()).toMatchObject({ size: 'short', layoff: 'w4to8', returnDay: TODAY, reentryStart: TODAY, reentryWeeks: 2 });
+    expect(await getSettings()).toMatchObject({ size: 'short', layoff: 'w4to8', returnDay: TODAY, reentryStart: TODAY, reentryWeeks: 3 });
     expect((await getSettings())!.lighterWeekFrom).toBeUndefined();
     const o = (await trainOverview())!;
     expect(o.next.id).toBe(o.programme.sessions[0].id);
@@ -124,24 +124,37 @@ describe('§11.2 the clean start on this phone', () => {
     expect((await targetsFor(TODAY))!.kcal).toBeLessThan(3200);
   });
 
+  it.each([['under10d', undefined], ['d10to20', [2]], ['w3to4', [1, 2]], ['w4to8', [1, 2, 3]], ['over8w', [1, 2, 3, 4]]] as const)('asks when I last trained: %s → easy weeks %j, then the Cut', async (layoff, steps) => {
+    await startClean(async () => 'x', { layoff });
+    expect((await getSettings())!.layoff).toBe(layoff);
+    const phases = await allPhases();
+    const now = phases.find((p) => p.start)!;
+    if (steps) expect(now).toMatchObject({ type: 'reentry', steps, weeks: steps.length });
+    else expect(now).toMatchObject({ type: 'cut', weeks: 8 });
+    expect(phases.filter((p) => !p.start).sort((a, b) => a.order! - b.order!).map((p) => p.type)).toEqual(steps ? ['cut', 'maintain'] : ['maintain']);
+    // The first phase's goals are there next to mine.
+    const goals = (await db.goals.toArray()) as unknown as { phaseId?: string; role: string }[];
+    expect(goals.filter((g) => g.phaseId === now.id).length).toBeGreaterThanOrEqual(2);
+  });
+
   it('measurements go only if I say so', async () => {
-    await startClean(async () => 'x', { measures: true });
+    await startClean(async () => 'x', { layoff: 'w4to8', measures: true });
     expect(await db.measurements.count()).toBe(0);
   });
 
   it('without a backup nothing is deleted, nor with a workout still open', async () => {
     const was = await content(db);
-    await expect(startClean(async () => Promise.reject(new Error('The disk is full')))).rejects.toThrow('The disk is full');
+    await expect(startClean(async () => Promise.reject(new Error('The disk is full')), { layoff: 'w4to8' })).rejects.toThrow('The disk is full');
     expect(await content(db)).toEqual(was);
     await db.sessions.put({ id: 'open', day: TODAY, status: 'active' } as never);
-    await expect(startClean(async () => 'x')).rejects.toThrow('still open');
+    await expect(startClean(async () => 'x', { layoff: 'w4to8' })).rejects.toThrow('still open');
     expect(await db.foodLog.count()).toBe(3);
   });
 
   it('restoring the backup from just before it brings everything back exactly', async () => {
     const was = await content(db);
     let text = '';
-    await startClean(async () => ((text = JSON.stringify(await exportAll(db))), 'x'));
+    await startClean(async () => ((text = JSON.stringify(await exportAll(db))), 'x'), { layoff: 'w4to8' });
     expect(await content(db)).not.toEqual(was);
     await importAll(db, parseBackup(text));
     expect(await content(db)).toEqual(was);
@@ -177,7 +190,7 @@ describe('§11.2 the laptop follows, even if it was offline', () => {
 
   it('a laptop that knew everything', async () => {
     const [phone, lap] = await pair();
-    await wipe(phone, { day: TODAY });
+    await wipe(phone, { layoff: 'w4to8', day: TODAY });
     await settle(phone, lap);
     for (const t of EMPTY) expect([t, await lap.table(t).count()]).toEqual([t, 0]);
     expect(await ids(lap, 'foods')).toEqual(['mine:1']);
@@ -192,7 +205,7 @@ describe('§11.2 the laptop follows, even if it was offline', () => {
     await lap.meta.put({ key: 'smallerSince', value: BEFORE });
     await lap.table('meals').put({ id: 'lapMeal', name: 'New meal', items: [], uses: {} });
     await new Promise((r) => setTimeout(r, 80));
-    await wipe(phone, { day: TODAY });
+    await wipe(phone, { layoff: 'w4to8', day: TODAY });
     // Offline after it, without knowing: an old entry corrected, a set in an old workout, the size of my workouts.
     await new Promise((r) => setTimeout(r, 80));
     await lap.table('foodLog').update('f1', { kcal: 700 });
@@ -231,7 +244,7 @@ describe('§11.2 the laptop follows, even if it was offline', () => {
 
   it('what either device logs afterwards stays, and today’s targets don’t go back and forth', async () => {
     const [phone, lap] = await pair();
-    await wipe(phone, { day: TODAY });
+    await wipe(phone, { layoff: 'w4to8', day: TODAY });
     await give(phone, lap);
     await lap.table('days').put({ day: TODAY, targets: { kcal: 2700 } });
     await lap.table('foodLog').put({ id: 'dinner', day: TODAY, meal: 'dinner', at: 5, kind: 'food', kcal: 700 });
@@ -248,7 +261,7 @@ describe('§11.2 the laptop follows, even if it was offline', () => {
     const [phone, lap] = await pair();
     const was = await content(phone);
     const text = JSON.stringify(await exportAll(phone));
-    await wipe(phone, { day: TODAY });
+    await wipe(phone, { layoff: 'w4to8', day: TODAY });
     await settle(phone, lap);
     expect((await lap.meta.get(CLEAN_START))!.value as CleanStart).toMatchObject({ day: TODAY });
     await importAll(phone, parseBackup(text));

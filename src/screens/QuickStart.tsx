@@ -3,15 +3,16 @@ import type { Nav } from '../App';
 import { GymForm } from '../components/GymForm';
 import { InjuryFields, toInjury, type InjuryDraft } from '../components/HurtsSheet';
 import { NumberField, Seg } from '../components/inputs';
+import { LayoffChoice } from '../components/Layoff';
 import { BackButton, Button, Section } from '../components/ui';
 import { presetGym } from '../engine/gym';
 import { AREAS } from '../engine/pain';
+import type { Layoff } from '../engine/easy';
 import { SIZE_MINUTES } from '../engine/tuning';
-import type { Layoff } from '../engine/strength';
 import type { Gym, Size } from '../engine/types';
 import { db, newId, setMeta } from '../lib/db';
 import { dayKey } from '../lib/day';
-import { defaultSettings, reentryWeeksFor, saveGym, saveProfile, saveSettings, type Injury, type Profile } from '../lib/training';
+import { defaultSettings, saveGym, saveProfile, saveSettings, stepsFor, type Injury, type Profile } from '../lib/training';
 import { startPhases } from '../lib/phases';
 import { ensureGoals } from '../lib/goals';
 import { DataScreen } from './DataScreen';
@@ -30,13 +31,6 @@ const Logo = () => (
     </g>
   </svg>
 );
-
-const LAYOFFS: { value: Layoff; label: string }[] = [
-  { value: 'under4w', label: 'Under 4 weeks ago' },
-  { value: 'w4to8', label: '4–8 weeks ago' },
-  { value: 'm2to6', label: '2–6 months ago' },
-  { value: 'longer', label: 'Longer ago' },
-];
 
 /** One quick start screen: back, where you are, a title, and the main button at the bottom. */
 function Step({ n, title, hint, onBack, children, bottom }: { n: number; title: string; hint?: ReactNode; onBack: () => void; children: ReactNode; bottom: ReactNode }) {
@@ -71,7 +65,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
   const [step, setStep] = useState(0);
   const [me, setMe] = useState<Profile>({ id: 'me' });
   const [gym, setGym] = useState<Gym>(presetGym());
-  const [layoff, setLayoff] = useState<Layoff>('longer');
+  const [layoff, setLayoff] = useState<Layoff>('over8w');
   const [programmeId, setProgrammeId] = useState('upper-lower');
   const [size, setSize] = useState<Size>('full');
   const [hurts, setHurts] = useState<null | boolean>(null);
@@ -85,13 +79,13 @@ export function QuickStart({ nav }: { nav: Nav }) {
       layoff,
       size,
       programmeId,
-      reentryWeeks: reentryWeeksFor(layoff),
+      reentryWeeks: stepsFor(layoff).length,
     };
     await db.transaction('rw', [db.profile, db.equipmentProfiles, db.meta, db.injuries, db.weighIns, db.phases], async () => {
       await saveProfile(me);
       await saveGym(gym, true);
       await saveSettings(s);
-      await startPhases(s.reentryWeeks, today);
+      await startPhases(stepsFor(layoff), today);
       for (const i of list) await db.injuries.put(i as never);
       if (me.weight) await db.weighIns.put({ id: newId(), day: today, at: Date.now(), kg: me.weight } as never);
       await setMeta('setupDone', true);
@@ -186,21 +180,9 @@ export function QuickStart({ nav }: { nav: Nav }) {
     return (
       <Step n={3} title="Training" onBack={() => setStep(2)} bottom={<Button big className="w-full" onClick={() => setStep(4)}>Next</Button>}>
         <Row label="When did you last train regularly?">
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="When did you last train regularly?">
-            {LAYOFFS.map((l) => (
-              <button
-                key={l.value}
-                role="radio"
-                aria-checked={layoff === l.value}
-                onClick={() => setLayoff(l.value)}
-                className={`min-h-13 rounded-[28px] px-3 py-1 text-[16px] leading-tight font-bold ${layoff === l.value ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
+          <LayoffChoice value={layoff} onChange={setLayoff} />
           <p className="text-[15px] text-soft">
-            You start with {reentryWeeksFor(layoff) === 1 ? '1 easier week' : `${reentryWeeksFor(layoff)} easier weeks`} (Re-entry), finding today’s weights from scratch. They count from your first workout. Then a suggested plan: Cut 8 weeks, Maintain 2. You can change it any time.
+            {stepsFor(layoff).length ? 'Few sets and light weights at first, so you don’t get too sore. The weeks count from your first workout.' : 'Your first workouts find today’s weights.'} The plan is a suggestion: Cut 8 weeks, Maintain 2. You can change it any time.
           </p>
         </Row>
         <Row label="How many workouts a week?">

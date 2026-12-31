@@ -7,15 +7,16 @@ import { DateField, Seg, Stepper, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, List, Screen, Section, Skeleton } from '../components/ui';
-import { defaultTracking, defaultWeeks, expectedWords, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, type Pause, type Phase, type Tracking } from '../engine/phases';
+import { defaultTracking, defaultWeeks, expectedWords, easyLine, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, type Pause, type Phase, type Tracking } from '../engine/phases';
 import { timelineRows } from '../engine/lookback';
 import { dayTargets } from '../engine/targets';
-import { PRESCRIPTIONS } from '../engine/tuning';
+import { weeksWords } from '../engine/easy';
+import { EASY_REPS, EASY_STEPS, PRESCRIPTIONS } from '../engine/tuning';
 import type { PhaseType } from '../engine/types';
 import { addDays, dayKey, daysBetween } from '../lib/day';
 import { getMeta, newId, setMeta } from '../lib/db';
 import { fmtNum, fmtWeight } from '../lib/num';
-import { cancelBooked, changePhase, confirmPlan, dayName, endPause, planOf, rememberPhases, savePlan, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
+import { cancelBooked, changePhase, confirmPlan, dayName, endPause, planOf, oneMoreEasyWeek, rememberPhases, savePlan, skipEasyWeeks, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
 import { bodyNow, burnAdjust, targetsFor } from '../lib/targets';
 
 const TYPES: PhaseType[] = ['reentry', 'cut', 'maintain', 'build', 'peak'];
@@ -28,8 +29,8 @@ const weeksWord = (w?: number) => (w === undefined ? 'open' : `${w} week${w === 
 /** How the main lifts and the extras train in a phase (§5.4), in words for the before/after. */
 export function trainingWords(t: PhaseType): { main: string; extras: string } {
   if (t === 'reentry') {
-    const w = PRESCRIPTIONS.reentry;
-    return { main: `${w[0].main.sets}–${w[2].main.sets} × ${w[2].main.reps[0]}–${w[0].main.reps[1]}, plenty in reserve`, extras: `${w[0].accessory.sets}–${w[2].accessory.sets} × ${w[2].accessory.reps[0]}–${w[0].accessory.reps[1]}` };
+    const [a, b] = [EASY_STEPS[1], EASY_STEPS[3]];
+    return { main: `${a.main.sets}–${b.main.sets} × ${b.main.reps[0]}–${a.main.reps[1]}, easy, then week by week more`, extras: `${a.other.sets}–${b.other.sets} × ${EASY_REPS.other[0]}–${EASY_REPS.other[1]}` };
   }
   const p = PRESCRIPTIONS[t === 'cut' ? 'maintain' : t];
   const acc = p.accessory.sets[0] === p.accessory.sets[1] ? `${p.accessory.sets[0]}` : `${p.accessory.sets[0]}–${p.accessory.sets[1]}`;
@@ -97,6 +98,21 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
               </p>
               <Button kind="fill" className="w-full" onClick={() => void stay()}>
                 Stay in {PHASE_NAMES[ph.type]}
+              </Button>
+            </Box>
+          )}
+          {st.easy && !st.booked && (
+            <Box className="space-y-2.5">
+              <p>
+                {st.easy.pending
+                  ? `Your last workout with real weights was ${st.easy.days} days ago. The next one begins ${weeksWords(st.easy.weeks)}, so you don’t get too sore.${ph.type === 'reentry' ? '' : ` The ${PHASE_NAMES[ph.type]} waits until they’re over.`}`
+                  : easyLine(st.easy)}
+              </p>
+              <Button kind="fill" className="w-full" onClick={() => void oneMoreEasyWeek().then((r) => r && toast(r.text, { undo: r.undo }))}>
+                One more easy week
+              </Button>
+              <Button kind="quiet" className="w-full" onClick={() => void skipEasyWeeks().then((r) => r && toast(r.text, { undo: r.undo }))}>
+                Skip the easy weeks
               </Button>
             </Box>
           )}

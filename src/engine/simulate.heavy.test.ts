@@ -40,7 +40,7 @@ describe('the lighter bench on Upper B, 16 weeks, once a week, 100 runs (§5.4 r
     for (let w = 0; w < 16; w++) {
       const today = new Date(Date.UTC(2027, 0, 25 + w * 7)).toISOString().slice(0, 10);
       if (!w) history.push({ day: '2027-01-22', exerciseId: 'bench', role: 'light', reps: [6, 10], base: [6, 10], sets: [0, 1, 2].map((k) => ({ kind: 'work' as const, weight: 35, reps: 6, reserve: k === 2 ? 4 : undefined })) });
-      const p = prescribe({ gym: presetGym(), exercise: libraryExercise('bench')!, role: 'light', phase: { type: 'cut' }, today, history, records: [], layoff: 'longer', breakDays: 3 });
+      const p = prescribe({ gym: presetGym(), exercise: libraryExercise('bench')!, role: 'light', phase: { type: 'cut' }, today, history, records: [], breakDays: 3 });
       const form = 1 + Math.sqrt(-2 * Math.log(next())) * Math.cos(2 * Math.PI * next()) * 0.03;
       const sets = p.sets.filter((s) => s.kind !== 'warmup').map((s, k): LoggedSet => {
         const can = 30 * ((max * form) / s.weight! - 1) - k * 0.7;

@@ -26,7 +26,7 @@ describe('§2 phases in storage', () => {
     await ensurePhases(START);
     const st = await steer('2027-01-12');
     expect(st.label).toBe('Re-entry, week 2 of 3');
-    expect(st.training).toEqual({ type: 'reentry', week: 2, weeks: 3 });
+    expect(st.training).toEqual({ type: 'reentry', step: 2 });
     expect(planOf(st.phases).map((p) => [p.type, p.weeks, p.proposal])).toEqual([
       ['cut', 8, true],
       ['maintain', 2, true],
@@ -67,26 +67,27 @@ describe('§2 phases in storage', () => {
   it('a vacation holds the phase; back home it carries on with the same week', async () => {
     await ensurePhases(START);
     await changePhase({ type: 'cut', weeks: 8 }, '2027-02-01');
-    await workout('2027-02-08');
+    await workout('2027-02-11');
     await startPause('vacation', { until: '2027-02-19', level: 'meals' }, '2027-02-12');
     const away = await steer('2027-02-15');
     expect(away.label).toBe('Paused, away until 19 Feb');
     const back = await endPause('2027-02-20');
-    // 11 days in the Cut before, so the 12th day: week 2. No sessions at all, so no Re-entry.
+    // 11 days in the Cut before, so the 12th day: week 2. The last workout was 9 days ago, so no easy week.
     expect(back?.text).toBe('Week 2 of your Cut continues.');
     expect((await steer('2027-02-20')).label).toBe('Cut, week 2 of 8');
     expect((await allPauses())[0].end).toBe('2027-02-20');
   });
 
-  it('after 28+ days without real weights, back home starts with easier weeks', async () => {
+  it('after 28+ days without real weights, back home says the easy weeks come first; they begin with the workout', async () => {
     await ensurePhases(START);
     await changePhase({ type: 'cut', weeks: 8 }, '2027-02-01');
-    await db.sessions.put({ id: 's1', day: '2027-02-02', status: 'done', items: [], phase: 'Cut', startedAt: 0, touchedAt: 0 } as never);
+    await workout('2027-02-02');
     await startPause('vacation', { until: '2027-03-10' }, '2027-02-05');
     const back = await endPause('2027-03-12');
-    expect(back?.reentryWeeks).toBeGreaterThan(0);
-    expect(back?.text).toMatch(/easier week.* first, then week 1 of your Cut\./);
-    expect((await steer('2027-03-12')).now?.phase.type).toBe('reentry');
+    expect(back?.easyWeeks).toBe(3);
+    expect(back?.text).toBe('3 easy weeks first, then week 1 of your Cut.');
+    expect((await steer('2027-03-12')).now?.phase.type).toBe('cut');
+    expect((await steer('2027-03-12')).easy).toMatchObject({ pending: true, steps: [1, 2, 3] });
   });
 
   it('the end question: moving on starts the planned next phase', async () => {
@@ -116,6 +117,7 @@ describe('§2 what I chose for tomorrow is safe (30 December 2026)', () => {
   beforeEach(async () => {
     await ensurePhases(START);
     await ensureGoals(START);
+    await workout('2027-01-22');
     await addEntry({ day: last, meal: 'dinner', kind: 'food', name: 'Chili', kcal: 700, protein: 40 });
     old = (await endQuestionNow(last))!;
   });
@@ -148,14 +150,15 @@ describe('§2 what I chose for tomorrow is safe (30 December 2026)', () => {
     expect(await plan()).toEqual(['cut 8', 'maintain 2']);
   });
 
-  it('“2 weeks longer” the same evening: the Cut waits in the plan, the Re-entry really goes on', async () => {
+  it('“One more easy week” the same evening: the Cut waits in the plan, the Re-entry really goes on', async () => {
     await cutTomorrow();
     const r = await answerEnd('extend', old, last);
-    expect(r!.text).toBe('Re-entry is 2 weeks longer, until Sun 7 Feb.');
-    expect(await label(next)).toBe('Re-entry, week 4 of 5');
-    expect(await label('2027-02-07')).toBe('Re-entry, week 5 of 5');
+    expect(r!.text).toBe('One more easy week, until Sun 31 Jan.');
+    expect(await label(next)).toBe('Re-entry, week 4 of 4');
+    await workout('2027-01-29');
     expect(await plan()).toEqual(['cut 8', 'maintain 2']);
-    expect((await endQuestionNow('2027-02-07'))?.reason).toBe('end');
+    expect((await endQuestionNow('2027-01-30'))).toBeUndefined();
+    expect((await endQuestionNow('2027-01-31'))?.reason).toBe('end');
   });
 
   it('Undo puts everything back, after the first answer and after a second one', async () => {
@@ -234,29 +237,31 @@ describe('§5.4 a return’s easier weeks count from the first workout', () => {
   const later = '2027-02-01';
   beforeEach(() => db.sessions.clear());
   it('set up, then four weeks without training: still week 1, and no question about what comes next', async () => {
-    await startPhases(3, START);
+    await startPhases([1, 2, 3], START);
     expect((await steer(later)).label).toBe('Re-entry, week 1 of 3');
-    expect((await steer(later)).training).toEqual({ type: 'reentry', week: 1, weeks: 3 });
+    expect((await steer(later)).training).toEqual({ type: 'reentry', step: 1 });
     expect(await endQuestionNow(later)).toBeUndefined();
   });
   it('from the first workout on, three full weeks', async () => {
-    await startPhases(3, START);
+    await startPhases([1, 2, 3], START);
     await workout('2027-01-20', { lightOnly: true });
     await workout('2027-01-21', { status: 'discarded' });
     await workout(later, { status: 'active' });
     expect((await steer(later)).label).toBe('Re-entry, week 1 of 3');
+    await workout('2027-02-08');
     expect((await steer('2027-02-08')).label).toBe('Re-entry, week 2 of 3');
+    await workout('2027-02-15');
     expect(await endQuestionNow('2027-02-20')).toBeUndefined();
     expect((await endQuestionNow('2027-02-21'))?.reason).toBe('end');
   });
   it('“Not logging” doesn’t use them up either', async () => {
-    await startPhases(3, START);
+    await startPhases([1, 2, 3], START);
     await db.weighIns.put({ id: 'w', day: START, at: 0, kg: 85 } as never);
     await answerGap('not-logging', (await gapNow(later))!, later);
     expect((await steer(later)).label).toBe('Re-entry, week 1 of 3');
   });
   it('never writes the first workout into the phase', async () => {
-    await startPhases(3, START);
+    await startPhases([1, 2, 3], START);
     await workout(later);
     const p = (await steer(later)).now!.phase;
     expect(p.firstWorkout).toBe(later);

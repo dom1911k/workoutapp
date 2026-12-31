@@ -90,6 +90,11 @@ describe('§8 weekly review suggestion: the first rule that applies', () => {
     // An easy week (5 or more left) only says "at least this much", so it's no loss.
     expect(falling({ name: 'x', weeks: [84, 83, 82], open: [false, false, true] })).toBe(false);
     expect(falling({ name: 'x', weeks: [84, 83, 82], open: [true, false, false] })).toBe(true);
+    // Heavier with fewer reps is how the plan goes up, whatever the estimate says (31 December 2026).
+    expect(falling({ name: 'x', weeks: [84, 82, 80], heaviest: [70, 70, 72.5] })).toBe(false);
+    expect(falling({ name: 'x', weeks: [84, 82, 80], heaviest: [70, 70, 67.5] })).toBe(true);
+    expect(reviewCards(base({ lifts: [{ name: 'Overhead press', weeks: [51, 49], heaviest: [37.5, 40] }] })).training).toMatch(/Overhead press holding\./);
+    expect(reviewCards(base({ lifts: [{ name: 'Overhead press', weeks: [51, 49], heaviest: [40, 40] }] })).training).toMatch(/Overhead press down\./);
   });
 
   it('8: Light tracking and the trend outside the band 3 weeks → 2 weeks of Full tracking', () => {

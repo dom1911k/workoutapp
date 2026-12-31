@@ -3,7 +3,8 @@ import { dayKey } from '../lib/day';
 import { setMeta } from '../lib/db';
 import type { Overview } from '../lib/overview';
 import { discardSession, finishSession, type SessionRow } from '../lib/session';
-import { insertPhase } from '../lib/phases';
+import { easyLine } from '../engine/phases';
+import { oneMoreEasyWeek, sameWeekAsked } from '../lib/phases';
 import { restTimer } from '../lib/restTimer';
 import { useLiveQuery } from '../lib/live';
 import { fmtKg } from '../lib/num';
@@ -83,29 +84,36 @@ function StaleCard({ nav, s }: { nav: Nav; s: SessionRow }) {
   );
 }
 
-/** §5.4: Re-entry after 28+ days and the lighter week: offered, never forced. */
+/** §5.4 "One more easy week", from wherever it's offered. */
+export const onceMore = () => void oneMoreEasyWeek().then((r) => r && toast(r.text, { undo: r.undo }));
+
+/** §5.4 "Easy week 1 of 3. Half the sets, on purpose." */
+export function EasyLine({ o }: { o: Overview }) {
+  return o.easy ? <p className="text-[16px] leading-snug font-semibold">{easyLine(o.easy)}</p> : null;
+}
+
+/** §5.4 the same easy week again after "Very" sore twice, and the lighter week: offered, never forced. */
 export function OfferCards({ o }: { o: Overview }) {
   return (
     <>
-      {o.reentryOffer && (
+      {o.sameWeek && (
         <Box className="space-y-2.5">
-          <p>
-            Your last workout with real weights was {o.reentryOffer.days} days ago. Re-entry for {o.reentryOffer.weeks} week{o.reentryOffer.weeks > 1 ? 's' : ''} brings you back gently: lighter, more
-            reps, plenty in reserve.
-          </p>
+          <p>Very sore twice this week. The same easy week once more?</p>
           <div className="flex gap-2">
             <Button
               kind="fill"
-              className="flex-1"
+              className="flex-1 !px-2"
               onClick={async () => {
-                await insertPhase('reentry', o.reentryOffer!.weeks, o.today);
-                toast(`Re-entry, ${o.reentryOffer!.weeks} week${o.reentryOffer!.weeks > 1 ? 's' : ''}.`);
+                const key = o.sameWeek!;
+                const r = await oneMoreEasyWeek(o.today);
+                await sameWeekAsked(key);
+                if (r) toast(r.text, { undo: () => r.undo().then(() => sameWeekAsked(null)) });
               }}
             >
-              Start Re-entry
+              Once more
             </Button>
-            <Button kind="fill" className="flex-1" onClick={() => setMeta('reentryOfferDismissed', o.done.filter((d) => !d.lightOnly).pop()?.day ?? o.today)}>
-              No, carry on
+            <Button kind="fill" className="flex-1 !px-2" onClick={() => void sameWeekAsked(o.sameWeek!)}>
+              No, go on
             </Button>
           </div>
         </Box>

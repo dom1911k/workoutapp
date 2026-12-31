@@ -11,7 +11,7 @@ import { Button, Fit, Name, Skeleton } from '../components/ui';
 import { AddExerciseSheet, EasyRow, MenuSheet, NoteSheet, PainSheet, PrefRow, SwapSheet } from '../components/WorkoutSheets';
 import { bandsByLevel } from '../engine/gym';
 import { changeBetween, changeTo, loadsFor, nearest, stepDown, stepUp, type Sleeve as SleeveT } from '../engine/plates';
-import { SECONDS_STEP, SMALL } from '../engine/tuning';
+import { CALIBRATION_STOP_RESERVE, EASY_STEPS, SECONDS_STEP, SMALL } from '../engine/tuning';
 import type { Gym } from '../engine/types';
 import { db, getMeta, setMeta } from '../lib/db';
 import { lightTap } from '../lib/haptics';
@@ -270,7 +270,7 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
           </p>
         )}
       </div>
-      <ReserveChips value={lastAnswered} onChange={(n) => void answer(n)} test={lastRow.kind === 'calibration'} />
+      <ReserveChips value={lastAnswered} onChange={(n) => void answer(n)} test={lastRow.kind === 'calibration' || (lastItem.mode === 'find' && !!lastItem.finding)} />
     </section>
   );
 
@@ -373,11 +373,12 @@ export function WorkoutScreen({ nav, id }: { nav: Nav; id: string }) {
   const warming = x.set.kind === 'warmup';
   const ofKind = item.sets.filter((s) => (warming ? s.kind === 'warmup' : s.kind === x.set.kind)).length;
   const noOfKind = item.sets.slice(0, x.idx + 1).filter((s) => s.kind === x.set.kind).length;
-  const count = x.set.kind === 'calibration' ? KIND.calibration : ofKind > 1 ? `${KIND[x.set.kind]} ${noOfKind} of ${ofKind}` : x.set.kind === 'work' ? 'One set' : KIND[x.set.kind];
+  // §5.3 in the easy weeks the sets to find the weight are the workout: they're counted like any other.
+  const count = x.set.kind === 'calibration' && item.finding ? `Set ${noOfKind} of ${item.finding.most}` : x.set.kind === 'calibration' ? KIND.calibration : ofKind > 1 ? `${KIND[x.set.kind]} ${noOfKind} of ${ofKind}` : x.set.kind === 'work' ? 'One set' : KIND[x.set.kind];
   const last = lastSame && !warming ? `Last time ${setText(item, lastSame.weight, lastSame.reps, bandName(lastSame.band))}` : undefined;
   const most = !item.seconds && x.set.reps > item.reps[1] ? SMALL.maxReps : item.reps[1];
   const easy = item.askFirst && !past && !sets.some((r) => r.itemKey === item.key);
-  const unitReps = `${item.seconds ? `seconds${item.perSide ? ' each side' : ''}` : item.perSide ? 'each side' : 'reps'}${warming ? '' : x.set.kind === 'calibration' ? ', stop with 4 left' : `, aim ${item.reps[0]}–${most}`}`;
+  const unitReps = `${item.seconds ? `seconds${item.perSide ? ' each side' : ''}` : item.perSide ? 'each side' : 'reps'}${warming ? '' : x.set.kind === 'calibration' ? `, stop with ${item.finding?.step === 1 ? EASY_STEPS[1].reserve[0] : CALIBRATION_STOP_RESERVE} left` : `, aim ${item.reps[0]}–${most}`}`;
   const platesRow = plates && (
     <div className="flex items-center gap-4 pl-1.5">
       <Sleeve plates={plates.sleeve} added={plates.added} colors={gym.plates} />

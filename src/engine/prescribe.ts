@@ -13,8 +13,9 @@ import {
   stepUp,
   type Sleeve,
 } from './plates';
-import { afterFindSet, fromMax, isSmall, ladder, nextSmall, rungOf, tense, workSets, type SmallPlan } from './small';
-import { bestRecord, currentLevel, firstGuess, notFound, setMaxes, weightFor, type Layoff } from './strength';
+import { lostAt, type EasyStep } from './easy';
+import { afterEasySet, afterFindSet, easySmall, fromMax, isSmall, ladder, nextSmall, rungOf, tense, workSets, type SmallPlan } from './small';
+import { bestOf, bestRecord, currentLevel, firstGuess, floorOnly, notFound, setMaxes, weightFor } from './strength';
 import {
   ACCESSORY_SETS_MAINTAIN,
   BACK,
@@ -26,7 +27,11 @@ import {
   CALIBRATION_REPS,
   CALIBRATION_START_SHARE,
   CALIBRATION_STOP_RESERVE,
+  EASY_REPS,
   EASY_RESERVE,
+  EASY_SMALL,
+  EASY_STEPS,
+  EASY_TEST_FREE_BELOW_KG,
   FAIL_TWICE_OFF,
   FEWER_REPS_STEPS,
   FULL_BAR,
@@ -38,9 +43,10 @@ import {
   NEW_RANGE_CAP,
   NEW_RANGE_CAP_DAYS,
   PRESCRIPTIONS,
-  REENTRY_MIN_RESERVE,
   REST_S,
+  SECONDS_STEP,
   SMALL,
+  SORE_LIGHTER,
   TWO_STEPS_MIN_RESERVE,
   WARMUP_LIGHT_SHARES,
   WARMUP_REPS,
@@ -76,6 +82,18 @@ export interface Prescription {
   last?: LoggedSet[];
   /** The way back after a break (§5.4): stored with the session, read next time. */
   back?: BackTo;
+  /** §5.3 in the easy weeks, or on a sore day: the test sets are the workout. */
+  finding?: Finding;
+}
+
+/** §5.3 how the search goes where the sets to find a weight are the workout, not an extra (31 December 2026). */
+export interface Finding {
+  /** The easy week's step; none on a sore day outside the easy weeks. */
+  step?: EasyStep;
+  /** Sets in total for this lift, test sets and work sets together. */
+  most: number;
+  /** A bit sore: nothing goes up today. */
+  hold?: boolean;
 }
 
 export interface PrescribeInput {
@@ -87,7 +105,6 @@ export interface PrescribeInput {
   /** Every earlier session with this exercise, any role. */
   history: ExerciseHistory[];
   records: PastRecord[];
-  layoff: Layoff;
   /** Pain of 3 or more in this movement since it was last done: no progress (§5.6). */
   painSinceLast?: boolean;
   /** The same within the last BIG_JUMP_PAIN_DAYS: progress goes on, but without the big jump of rule 4. */
@@ -104,6 +121,8 @@ export interface PrescribeInput {
   slow?: boolean;
   /** For the end screen: the reason is about next time, right after the workout it builds on. */
   ahead?: boolean;
+  /** §5.6 sore today in what this workout uses. A bit: nothing goes up. Very, and I took "Lighter today": one set, 20 % less. */
+  sore?: 'bit' | 'very';
 }
 
 const weighted = (e: Exercise) => e.load === 'barbell' || e.load === 'dumbbell';
@@ -120,6 +139,9 @@ interface Row {
   lighter?: Lighter;
 }
 type Lighter = { sets: number; reps: [number, number]; off: number };
+
+/** §5.4 how many sets a barbell lift gets in an easy week while its weight is being found. */
+const mostSets = (step: EasyStep, role: Role) => (role === 'heavy' ? EASY_STEPS[step].main.finding : EASY_STEPS[step].second.finding);
 
 /** The phase's row of the §5.4 table: Cut trains like Maintain. */
 const tableFor = (phase: TrainingPhase) => (phase.type === 'build' ? PRESCRIPTIONS.build : phase.type === 'peak' ? PRESCRIPTIONS.peak : PRESCRIPTIONS.maintain);
@@ -139,9 +161,9 @@ export function phaseRow(phase: TrainingPhase, role: Role, e: Exercise): Row {
   const own = !!e.seconds || (!weighted(e) && e.load !== 'band');
   const small = isSmall(e);
   if (phase.type === 'reentry') {
-    const r = PRESCRIPTIONS.reentry[Math.min(phase.week, PRESCRIPTIONS.reentry.length) - 1];
-    const part = role === 'accessory' ? r.accessory : r.main;
-    return { sets: part.sets, reps: own ? [...e.reps] : small ? [...r.accessory.reps] : [...part.reps], reserve: [...r.reserve] };
+    const r = EASY_STEPS[phase.step];
+    const part = role === 'heavy' ? r.main : small ? r.other : r.second;
+    return { sets: part.sets, reps: own ? [...e.reps] : small ? [...EASY_REPS.other] : role === 'heavy' ? [...r.main.reps] : [...EASY_REPS.second], reserve: [...r.reserve] };
   }
   const m = tableFor(phase);
   if (role === 'heavy' && !small) {
@@ -223,11 +245,11 @@ const lighterMoves = (gym: Gym, from: Sleeve, heavy: number, off: number) =>
 // ---- Calibration (§5.3) ----
 
 /** The first calibration weight: from an old record if there is one, otherwise the empty bar or lightest dumbbell. */
-export function calibrationStart(gym: Gym, e: Exercise, records: PastRecord[], layoff: Layoff): number {
+export function calibrationStart(gym: Gym, e: Exercise, records: PastRecord[]): number {
   const loads = loadsFor(gym, e.load === 'barbell' ? 'barbell' : 'dumbbell');
   const best = bestRecord(records);
   if (best === undefined) return e.load === 'dumbbell' && e.start !== undefined ? roundDown(loads, e.start) : loads[0];
-  return roundDown(loads, firstGuess(best, layoff) * CALIBRATION_START_SHARE);
+  return roundDown(loads, firstGuess(best) * CALIBRATION_START_SHARE);
 }
 
 export type CalibrationStep =
@@ -237,7 +259,15 @@ export type CalibrationStep =
   | { done: true; level?: number; top: number; open?: boolean; all?: boolean };
 
 /** After a test set of 8 with 5–9 left: up to 10 % more, at least one step. With 10+ left: up to 20 %, at least two. */
-function nextTest(gym: Gym, load: 'barbell' | 'dumbbell', w: number, left: number, from?: Sleeve): number {
+function nextTest(gym: Gym, load: 'barbell' | 'dumbbell', w: number, left: number, from?: Sleeve, step?: EasyStep): number {
+  // §5.3 in the first two easy weeks: only after "10+", and the same weight again if a plate step would be too much.
+  if (step === 1 || step === 2) {
+    if (left < CALIBRATION_MANY) return w;
+    const up = stepUp(loadsFor(gym, load), w);
+    const max = Math.max(w * (1 + EASY_STEPS[step].test), w < EASY_TEST_FREE_BELOW_KG[step] ? up : 0);
+    // Really heavier if it may be, not the same again because that moves no plates.
+    return max < up ? w : pickWorkedOut(gym, load, max, { from, min: up, max });
+  }
   const jump = left >= CALIBRATION_MANY ? CALIBRATION_JUMP.many : CALIBRATION_JUMP.some;
   const min = stepUp(loadsFor(gym, load), w, jump.steps);
   const next = Math.max(w * (1 + jump.upTo), min);
@@ -251,21 +281,25 @@ function nextTest(gym: Gym, load: 'barbell' | 'dumbbell', w: number, left: numbe
  * stops for today, and goes on next time if it was still easy: better than a failed set
  * (30 December 2026).
  */
-export function calibrationNext(gym: Gym, e: Exercise, done: LoggedSet[]): CalibrationStep {
+export function calibrationNext(gym: Gym, e: Exercise, done: LoggedSet[], f?: Finding): CalibrationStep {
   const cal = done.filter((s) => s.kind === 'calibration');
   const last = cal[cal.length - 1];
   if (!last) return { needAnswer: true };
   const load = e.load === 'barbell' ? 'barbell' : 'dumbbell';
   const loads = loadsFor(gym, load);
   const w = last.weight ?? loads[0];
+  const most = f?.most ?? CALIBRATION_MAX_SETS;
   // "5+" would pass the formula's limit of 12: it counts as exactly 12, like everywhere else.
   const level = () => cal.map((s) => setMaxes([{ ...s, reserve: s.reserve ?? 0 }])[0]).reduce<number | undefined>((best, m) => (m !== undefined && (best === undefined || m > best) ? m : best), undefined);
   if (last.reps < CALIBRATION_REPS) return { done: true, level: level(), top: w };
-  if (last.reserve === undefined) return { needAnswer: true };
+  if (last.reserve === undefined) return f && cal.length >= most ? { done: true, level: level(), top: w, open: true } : { needAnswer: true };
   if (last.reserve <= CALIBRATION_STOP_RESERVE) return { done: true, level: level(), top: w };
-  if (stepSize(loads, w) === 0) return { done: true, level: level(), top: w, open: true, all: true };
-  if (cal.length >= CALIBRATION_MAX_SETS) return { done: true, level: level(), top: w, open: true };
-  return { next: nextTest(gym, load, w, last.reserve, load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined) };
+  const all = stepSize(loads, w) === 0;
+  if (cal.length >= most) return { done: true, level: level(), top: w, open: true, ...(all ? { all } : {}) };
+  // A bit sore, or everything is on the bar already: the same again.
+  if (f && (f.hold || all)) return { next: w };
+  if (all) return { done: true, level: level(), top: w, open: true, all: true };
+  return { next: nextTest(gym, load, w, last.reserve, load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined, f?.step) };
 }
 
 /**
@@ -286,7 +320,7 @@ function unfound(h: ExerciseHistory, loads: number[]): { top: number; left?: num
  * the range at the target reserve, never above the heaviest calibration set (rule 11).
  */
 export function afterCalibration(gym: Gym, e: Exercise, p: Prescription, done: LoggedSet[]): { sets: PlannedSet[]; reason: string } {
-  const step = calibrationNext(gym, e, done);
+  const step = calibrationNext(gym, e, done, p.finding);
   const cal = done.filter((s) => s.kind === 'calibration');
   const last = cal[cal.length - 1];
   const load = e.load === 'barbell' ? 'barbell' : 'dumbbell';
@@ -294,6 +328,7 @@ export function afterCalibration(gym: Gym, e: Exercise, p: Prescription, done: L
   const level = 'done' in step ? step.level : undefined;
   const open = 'done' in step && !!step.open;
   const counts = !p.lighterOff && !!last && last.reps >= p.reps[0] && last.reserve !== undefined && last.reserve >= p.reserve[0] && (open || last.reserve <= CALIBRATION_STOP_RESERVE);
+  if (p.finding && open) return { sets: [], reason: easyFound(p.finding, top, 'done' in step && !!step.all) };
   // Not found: the heaviest weight I did, not something worked out from an easy set.
   let w = top;
   if (!counts && !open && level !== undefined) {
@@ -302,20 +337,32 @@ export function afterCalibration(gym: Gym, e: Exercise, p: Prescription, done: L
     const from = load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined;
     w = pickWorkedOut(gym, load, weightFor(level, mid, res), { from, max: Math.min(top, weightFor(level, mid, res)) });
   }
-  const remaining = counts ? p.workSets - 1 : p.workSets;
+  // Fewer left than an easy week should leave: the rest of the sets are a step lighter.
+  if (p.finding?.step && p.finding.step < 3 && last?.reserve !== undefined && last.reserve <= CALIBRATION_STOP_RESERVE) w = Math.min(w, stepDown(loadsFor(gym, load), top));
+  // In the easy weeks the test sets are part of the workout: only what's missing from its sets comes after.
+  const remaining = p.finding ? Math.min(p.workSets, p.finding.most) - cal.length : counts ? p.workSets - 1 : p.workSets;
   const calSleeve = load === 'barbell' ? sleeveAfter(gym, cal.map((s) => s.weight ?? gym.bar)) : undefined;
   const heavySleeve = calSleeve && changeTo(gym, calSleeve, w)?.sleeve;
-  let sets = plannedWork(gym, e, p.role, w, Math.max(0, remaining), p.reps, p.lighterOff, undefined, heavySleeve ?? undefined, lighterFor(p.base));
+  const again = p.finding && counts ? Array<number>(Math.max(0, remaining)).fill(Math.min(last!.reps, p.reps[1])) : undefined;
+  let sets = plannedWork(gym, e, p.role, w, Math.max(0, remaining), p.reps, p.lighterOff, again, heavySleeve ?? undefined, lighterFor(p.base));
+  if (p.finding) sets = sets.slice(0, Math.max(0, remaining));
   if (load === 'barbell') sets = withSleeves(gym, sets, heavySleeve ?? undefined);
   const reason = open
     ? 'all' in step && step.all
       ? `${fmt(top)} kg is everything you can load, and it was still easy. That’s no estimated max; from here the reps go up.`
       : `Not found yet, we go on next time. Today ${fmt(top)} kg, the heaviest so far.`
+    : p.finding && p.finding.step !== 3 && p.finding.step !== 4
+    ? sets.length
+      ? `That was enough. ${fmt(w)} kg for the rest.`
+      : 'That’s enough for today.'
     : counts
-    ? `Found it: ${fmt(w)} kg × ${last!.reps} with ${last!.reserve} left. That was your first work set.`
+    ? `Found it: ${fmt(w)} kg × ${last!.reps} with ${last!.reserve} left.${p.finding ? '' : ' That was your first work set.'}`
     : `Found it: estimated max about ${Math.round(level ?? top)} kg, so ${fmt(w)} kg for ${p.reps[0]}–${p.reps[1]}.`;
   return { sets, reason };
 }
+
+const easyFound = (f: Finding, top: number, all: boolean) =>
+  all ? `${fmt(top)} kg is everything you can load, and it was still easy.` : f.hold ? `Enough for today. ${fmt(top)} kg, and nothing goes up while you’re sore.` : f.step === 1 || f.step === 2 ? `Enough for today, easy on purpose. We go on from ${fmt(top)} kg.` : `Not found yet, we go on next time. Today ${fmt(top)} kg, the heaviest so far.`;
 
 // ---- Work sets ----
 
@@ -405,8 +452,10 @@ function heaviestRecent(history: ExerciseHistory[], today: string): number | und
 export function prescribe(i: PrescribeInput): Prescription {
   const { gym, exercise: e, role, phase, today } = i;
   const row = phaseRow(phase, role, e);
+  /** The easy week's step (§5.4). */
+  const step = phase.type === 'reentry' ? phase.step : undefined;
   // Review rule 7 (a Cut where the main lifts fall): one accessory set fewer, at least 2.
-  if (i.fewerAccessories && role === 'accessory') row.sets = Math.max(2, row.sets - 1);
+  if (i.fewerAccessories && role === 'accessory' && !step) row.sets = Math.max(2, row.sets - 1);
   // Stopped after the warm-up sets: that says nothing about this lift, so it doesn't count as "last time".
   const history = i.history.filter((h) => h.sets.some((s) => s.kind !== 'warmup')).sort((a, b) => (a.day < b.day ? 1 : -1));
   const mine = history.filter((h) => h.role === role && !h.light && !h.lighterWeek);
@@ -446,40 +495,61 @@ export function prescribe(i: PrescribeInput): Prescription {
   const level = currentLevel(history);
   const gap = gapDays(history, today);
   const say = tense(i.ahead);
+  /** The longest stretch without training since the last time, or since the lift itself was done. */
+  const off = i.breakDays ?? gap;
+
+  /** §5.3 looking for the weight, from `start`. */
+  const search = (start: number, reason: string, warm: PlannedSet[]) => {
+    // Not found in the easy weeks: it goes on after them, still as the workout and not on top of it.
+    const on = step || i.sore || history.some((h) => h.easy);
+    const finding: Finding | undefined = i.sore === 'very' ? { step, most: SORE_LIGHTER.sets } : on ? { step, most: step ? mostSets(step, role) : row.sets + (row.lighter?.sets ?? 0), ...(i.sore && { hold: true }) } : undefined;
+    const from = i.sore === 'very' ? roundDown(loads, start * (1 - SORE_LIGHTER.off)) : start;
+    return out({
+      mode: 'calibrate',
+      finding,
+      sets: [...(from === start ? warm : warmups(gym, e, 'light', from)), { kind: 'calibration', weight: from, reps: CALIBRATION_REPS, ask: true, rest: REST_S.test }],
+      reason: i.sore === 'very' ? soreReason(fmt(from)) : reason,
+    });
+  };
+  // §5.3 in the easy weeks (31 December 2026): until a session says what I can really do, the sets
+  // to find the weight are the workout, whatever the lift's role that day.
+  const tried = step ? easySearch(i, step, history, loads, off) : undefined;
+  if (tried) return search(tried.start, tried.reason, tried.first ? barFirst(gym, load, tried.start) : warmups(gym, e, role === 'accessory' ? 'light' : role, tried.start));
 
   if (!last) {
     if (level !== undefined) {
       // Done in its other role before (rule 10): start from the level, like a new rep range.
-      w = fromLevel(i, row, level, history);
+      w = fromLevel(i, row, level * (1 - (step ? lostAt(gap ?? 0, step) : 0)), history);
       reason = `First time in this role: ${fmt(w)} kg, worked out from your current level.`;
     } else {
-      const start = calibrationStart(gym, e, i.records, i.layoff);
-      const warm: PlannedSet[] = start > gym.bar && load === 'barbell' ? [{ kind: 'warmup', weight: gym.bar, reps: WARMUP_REPS[0], ask: false, rest: 0 }] : [];
-      const hasRecord = bestRecord(i.records) !== undefined;
-      return out({
-        mode: 'calibrate',
-        sets: [...warm, { kind: 'calibration', weight: start, reps: CALIBRATION_REPS, ask: true, rest: REST_S.test }],
-        reason: hasRecord
+      const start = calibrationStart(gym, e, i.records);
+      return search(
+        start,
+        bestRecord(i.records) !== undefined
           ? `Finding today's weight: sets of 8, starting well below your old best, until about 4 are left.`
           : `Finding today's weight: sets of 8 from the ${load === 'barbell' ? 'empty bar' : 'lightest weight'}, a bit heavier each time, until about 4 are left.`,
-      });
+        barFirst(gym, load, start),
+      );
     }
+  } else if (step && (step < 3 || last.easy !== step || (off ?? 0) >= GAP.lighterFrom)) {
+    ({ w, prefill, reason, back } = easyWeight(i, step, row, last, { history, loads, level, gap, off }));
   } else {
     const lastSets = deciding(last);
     const lastW = Math.max(...lastSets.map((s) => s.weight ?? 0));
     const prev = sameRole[1];
-    const off = i.breakDays ?? gap;
     // Not found last time (every test set was easy): the test sets go on from there.
     const testedTo = unfound(last, loads);
     if (testedTo !== undefined && !i.painSinceLast && !i.lighterWeek && i.lighten === undefined && (off ?? 0) < GAP.lighterFrom && (gap ?? 0) < GAP.reentryFrom) {
-      const start = testedTo.left !== undefined ? nextTest(gym, load, testedTo.top, testedTo.left) : testedTo.top;
-      return out({
-        mode: 'calibrate',
-        sets: [...warmups(gym, e, role === 'accessory' ? 'light' : role, start), { kind: 'calibration', weight: start, reps: CALIBRATION_REPS, ask: true, rest: REST_S.test }],
-        reason: testedTo.left !== undefined
+      const start = testedTo.left !== undefined && !i.sore && (off ?? 0) < GAP.sameFrom ? nextTest(gym, load, testedTo.top, testedTo.left) : testedTo.top;
+      return search(
+        start,
+        start > testedTo.top
           ? `Not found yet: ${fmt(testedTo.top)} kg was still easy${say.lastTime}. Going on from there with ${fmt(start)} kg.`
+          : testedTo.left !== undefined
+          ? `Not found yet. ${fmt(start)} kg again to begin with.`
           : `Not found yet. ${fmt(start)} kg again, and ${say.thisTime} say how many more you had.`,
-      });
+        warmups(gym, e, role === 'accessory' ? 'light' : role, start),
+      );
     }
     // The reps from last time, for as long as 5 or more are left (30 December 2026).
     const staying = () => {
@@ -546,11 +616,11 @@ export function prescribe(i: PrescribeInput): Prescription {
         prefill = staying();
         reason = `5 or more left at ${fmt(lastW)} kg, so ${fmt(w)} kg ${say.today}.`;
       } else if (top && (lastReserve ?? row.reserve[0]) >= row.reserve[0]) {
-        const step = stepSize(loads, lastW);
-        const reentryTooHard = phase.type === 'reentry' && lastReserve !== undefined && lastReserve < REENTRY_MIN_RESERVE;
+        const one = stepSize(loads, lastW);
+        const reentryTooHard = !!step && lastReserve !== undefined && lastReserve < EASY_STEPS[step].ease;
         if (reentryTooHard) {
-          reason = `Top of the range, but with less than ${REENTRY_MIN_RESERVE} left. Same weight while you're getting back into it.`;
-        } else if (step === 0) {
+          reason = `Top of the range, but with less than ${EASY_STEPS[step!].ease} left. Same weight while you're getting back into it.`;
+        } else if (one === 0) {
           reps = [last.reps[0], Math.max(last.reps[1], FULL_BAR.maxReps)];
           prefill = lastSets.map((s) => Math.min(reps[1], s.reps + 1));
           reason = lastSets.every((s) => s.reps >= reps[1]) ? `${reps[1]} reps with ${fmt(w)} kg, everything you can load. The same again.` : `${fmt(w)} kg is everything you can load. Same weight, one more rep.`;
@@ -580,32 +650,36 @@ export function prescribe(i: PrescribeInput): Prescription {
       }
     }
 
-    // §5.4 the way back after a break (changed 21 December 2026): faster than normal progress,
-    // never above the weight from before, never after pain or a session below the range.
+    // §5.4 the way back after a break (changed 31 December 2026): one plate step a session at most
+    // until the lift is at its weight from before, and none after pain or a session below the range.
     const prevBack = last.back;
     const goal = prevBack ? backGoal(prevBack, row, loads) : undefined;
-    if (prevBack && goal !== undefined && w < goal && !i.painSinceLast && !belowRange(last) && same(last.base ?? last.reps, base)) {
-      const lastReserve = deciding(last).at(-1)?.reserve;
-      if (prevBack.kind === 'short' && prevBack.first && !lighterBelow(last) && (lastReserve ?? row.reserve[0]) >= row.reserve[0]) {
-        w = goal;
-      } else if (prevBack.kind === 'reentry' && (lastReserve ?? 0) >= BACK.climbMinReserve) {
-        w = Math.max(w, Math.min(stepUp(loads, lastW, BACK.climbSteps), goal));
-      }
-      if (w > lastW) {
+    const fine = !i.painSinceLast && !belowRange(last);
+    if (goal !== undefined && lastW < goal) {
+      const oneUp = Math.min(stepUp(loads, lastW, BACK.climbSteps), goal);
+      const climbs = fine && w <= lastW && (lastSets.at(-1)?.reserve ?? 0) >= BACK.climbMinReserve;
+      if (climbs || w > oneUp) {
+        w = oneUp;
         reps = base;
         prefill = undefined;
-        reason = w >= goal ? `Back to your weight from before the break: ${fmt(w)} kg.` : `${lastReserve} left, so two steps closer to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.`;
       }
+      if (w > lastW) reason = w >= goal ? `Back to your weight from before the break: ${fmt(w)} kg.` : `One step closer to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.`;
     }
-    if (prevBack && goal !== undefined && w < goal) back = { ...prevBack, first: false };
+    // Easy sessions are a floor, not my level: what comes after them is never lighter.
+    if (last.easy && fine && w < lastW) {
+      w = lastW;
+      reason = `Not lighter than in the easy weeks: ${fmt(w)} kg.`;
+    }
+    if (prevBack && goal !== undefined && w < goal) back = prevBack;
 
     // Gaps (§5.4). The 28+ day row counts since the lift was last done with real weights. Not in
-    // the spec, my fix: the 7–13 and 14–27 day rows count the longest stretch without any session
+    // the spec, my fix: the 7–9 and 10–27 day rows count the longest stretch without any session
     // since then (a real break). Counted per lift, a lift that comes once a week (exactly 7 days)
     // would never go up, and one that comes every two weeks would lose 10 % every time.
     const brk = off !== undefined && off >= GAP.sameFrom;
     // The weight from before the break; a second break on the way back keeps the first one's.
-    const before = (): Omit<BackTo, 'kind'> => (prevBack && prevBack.kg > lastW ? prevBack : { kg: lastW, base: last.base ?? last.reps, level });
+    const before = (days: number): BackTo => (prevBack && prevBack.kg > lastW ? prevBack : { kg: lastW, base: last.base ?? last.reps, level, days });
+    const did = lastSets.map((s) => s.reps);
     // §5.2 an accessory that made room for another one while I kept training: that's no break, so
     // it comes back at its old weight.
     const rested = role === 'accessory' && !last.pain && gap !== undefined && gap >= GAP.reentryFrom && i.breakDays !== undefined && i.breakDays < GAP.lighterFrom;
@@ -614,7 +688,7 @@ export function prescribe(i: PrescribeInput): Prescription {
       reps = base;
       prefill = undefined;
       reason = `Last time was ${gap} days ago. Starting about 20 % lighter: ${fmt(w)} kg.`;
-      back = { ...before(), kind: 'reentry', first: true };
+      back = before(gap);
     } else if (brk && off! >= GAP.lighterFrom) {
       w = Math.min(w, pickWorkedOut(gym, load, lastW * (1 - GAP.lighterOff), { from: [], max: lastW }));
       reps = base;
@@ -622,14 +696,14 @@ export function prescribe(i: PrescribeInput): Prescription {
       setsN = Math.max(1, setsN - 1);
       fewer = 1;
       reason = `After ${off} days off, starting a bit lighter: ${fmt(w)} kg, one set fewer.`;
-      back = { ...before(), kind: 'short', first: true };
-    } else if ((brk && off! <= GAP.sameUntil && w > lastW) || (rested && w >= lastW)) {
+      back = before(off!);
+    } else if ((brk && off! <= GAP.sameUntil && (w > lastW || sum(prefill ?? []) > sum(did))) || (rested && w >= lastW) || (i.sore === 'bit' && (w > lastW || sum(prefill ?? []) > sum(did)))) {
       w = lastW;
       if (same(last.base ?? last.reps, base)) {
         reps = last.reps;
-        prefill = deciding(last).map((s) => s.reps);
+        prefill = did;
       }
-      reason = rested ? `Back in the programme after ${Math.round(gap! / 7)} weeks: your weight from then, ${fmt(w)} kg.` : `After ${off} days off: same weights as last time.`;
+      reason = i.sore === 'bit' ? `A bit sore, so nothing goes up today: ${fmt(w)} kg again.` : rested ? `Back in the programme after ${Math.round(gap! / 7)} weeks: your weight from then, ${fmt(w)} kg.` : `After ${off} days off: the same as last time.`;
     }
   }
 
@@ -640,19 +714,99 @@ export function prescribe(i: PrescribeInput): Prescription {
     reason = `Lighter for two weeks because this movement kept hurting: ${fmt(w)} kg.`;
   }
 
-  if (i.lighterWeek) {
+  if (i.lighterWeek && !step) {
     w = pickWorkedOut(gym, load, w * (1 - LIGHTER_WEEK_OFF), { from: [], max: w });
     setsN = Math.max(1, Math.ceil(setsN / 2));
     prefill = undefined;
     reason = `Lighter week: half the sets and about 10 % less, ${fmt(w)} kg.`;
   }
 
+  // §5.6 "Lighter today": one set, and it never counts as a failed session.
+  if (i.sore === 'very') {
+    w = pickWorkedOut(gym, load, w * (1 - SORE_LIGHTER.off), { from: [], max: w });
+    setsN = SORE_LIGHTER.sets;
+    reps = base;
+    prefill = undefined;
+    lighterOff = undefined;
+    reason = soreReason(fmt(w));
+  }
+
   const warm = warmupPlan(gym, e, role, w, lighterOff);
   // Heavy set plus lighter sets: one set fewer after a break comes off the lighter sets.
   let work = plannedWork(gym, e, role, w, setsN, reps, lighterOff, prefill, warm.work, row.lighter, Math.max(0, (row.lighter?.sets ?? 0) - fewer));
-  if (i.lighterWeek && lighterOff !== undefined) work = work.slice(0, Math.max(1, Math.ceil(work.length / 2)));
+  if (i.lighterWeek && !step && lighterOff !== undefined) work = work.slice(0, Math.max(1, Math.ceil(work.length / 2)));
   if (load === 'barbell') work = withSleeves(gym, work, warm.work);
   return out({ sets: [...warm.sets, ...work], reps, lighterOff, reason, back });
+}
+
+const soreReason = (kg: string) => `Lighter today because you’re sore: one set, ${kg} kg.`;
+/** Before the very first test set: the empty bar. */
+const barFirst = (gym: Gym, load: string, start: number): PlannedSet[] => (start > gym.bar && load === 'barbell' ? [{ kind: 'warmup', weight: gym.bar, reps: WARMUP_REPS[0], ask: false, rest: 0 }] : []);
+
+/**
+ * §5.3 in the easy weeks, as long as no session has shown what I can really do: where today's sets
+ * of 8 start. Step 1 stays where the last one ended, step 2 goes on only after "10+", step 3 finds
+ * the real weight. After another break it starts lower again. Undefined: the weight is known, or
+ * there's nothing heavier to load.
+ */
+function easySearch(i: PrescribeInput, step: EasyStep, history: ExerciseHistory[], loads: number[], off?: number): { start: number; reason: string; first?: boolean } | undefined {
+  const real = history.filter((h) => !h.light);
+  if (real.some((h) => !floorOnly(h) || h.back)) return undefined;
+  const goal = step < 3 ? 'easy on purpose' : 'until about 4 are left';
+  if (!real.length) {
+    const start = calibrationStart(i.gym, i.exercise, i.records);
+    return { start, first: true, reason: bestRecord(i.records) !== undefined ? `Finding the weight: sets of 8, starting well below your old best, ${goal}.` : `Finding the weight: sets of 8 from the empty bar, ${goal}.` };
+  }
+  const top = Math.max(...real.flatMap((h) => h.sets.filter(isWork).map((s) => s.weight ?? 0)));
+  if (stepSize(loads, top) === 0) return undefined;
+  // The newest answer at that weight.
+  const left = real.flatMap((h) => h.sets.filter((s) => isWork(s) && s.weight === top && s.reserve !== undefined).slice(-1))[0]?.reserve;
+  if (!real[0].easy || (off ?? 0) >= GAP.lighterFrom) {
+    const start = roundDown(loads, top * (1 - EASY_STEPS[step].off));
+    return { start, reason: `After ${off ?? 0} days off it starts lower: ${fmt(start)} kg, ${goal}.` };
+  }
+  const on = left !== undefined && !i.painSinceLast && !i.sore && i.lighten === undefined && step > 1;
+  // The same easy week again: a plate step under a weight that left 5–9, so a worse day still leaves plenty.
+  const start = on ? nextTest(i.gym, 'barbell', top, left, undefined, step) : step === 1 && left !== undefined && left < CALIBRATION_MANY ? stepDown(loads, top) : top;
+  return { start, reason: left === undefined ? `Not found yet. ${fmt(start)} kg again, and this time say how many more you had.` : `Finding the weight: on from ${fmt(top)} kg, ${goal}.` };
+}
+
+/**
+ * §5.4 the weight in an easy week when it's known from before: so much less than before the break,
+ * or what leaves enough reps at the end, whichever is lighter. Within the same step nothing goes
+ * up because it was easy.
+ */
+function easyWeight(i: PrescribeInput, step: EasyStep, row: Row, last: ExerciseHistory, c: { history: ExerciseHistory[]; loads: number[]; level?: number; gap?: number; off?: number }): { w: number; prefill?: number[]; reason: string; back?: BackTo } {
+  const s = EASY_STEPS[step];
+  const sets = deciding(last);
+  const lastW = Math.max(...sets.map((x) => x.weight ?? 0));
+  const left = sets.at(-1)?.reserve;
+  const broke = !last.easy || (c.off ?? 0) >= GAP.lighterFrom;
+  const tooHard = belowRange(last) || (left !== undefined && left < (last.easy ? EASY_STEPS[last.easy].ease : 0));
+  const prev = last.back;
+  if (!broke && last.easy === step) {
+    const w = tooHard ? stepDown(c.loads, lastW) : lastW;
+    return { w, reason: tooHard ? `That was harder than an easy week should be: ${fmt(w)} kg.` : `Easy on purpose, so the same again: ${fmt(w)} kg.`, back: prev };
+  }
+  const before: BackTo | undefined = !broke ? prev : prev && prev.kg > lastW ? { ...prev, days: Math.max(prev.days ?? 0, c.off ?? 0) } : { kg: lastW, base: last.base ?? last.reps, level: c.level, days: c.off };
+  let w: number;
+  if (before) {
+    const alone = c.gap !== undefined && c.gap >= GAP.reentryFrom ? GAP.reentryOff : 0;
+    const most = [before.kg * (1 - (broke ? Math.max(s.off, alone) : s.off))];
+    if (before.level !== undefined) most.push(weightFor(before.level * (1 - lostAt(before.days ?? 0, step)), row.reps[0], s.left));
+    // An easy week that wasn't that easy says more than the days do.
+    const shown = !broke && !floorOnly(last) ? bestOf(last.sets) : undefined;
+    if (shown !== undefined) most.push(weightFor(shown, row.reps[0], s.left));
+    w = pickWorkedOut(i.gym, 'barbell', Math.min(...most), { from: [], max: Math.min(...most) });
+  } else w = c.level !== undefined ? Math.min(fromLevel(i, row, c.level, c.history), stepUp(c.loads, lastW)) : lastW;
+  if (!broke && !tooHard) w = Math.max(w, lastW);
+  if (i.painSinceLast || tooHard) w = Math.min(w, lastW);
+  const reason = broke
+    ? `${c.off} days off, so easy at first: ${fmt(w)} kg. Before, it was ${fmt(before!.kg)} kg.`
+    : before
+    ? `${step === 2 ? 'Building up' : 'Almost back to normal'}: ${fmt(w)} kg. Before the break it was ${fmt(before.kg)} kg.`
+    : `${step === 2 ? 'Building up' : 'Almost normal'}: ${fmt(w)} kg.`;
+  return { w, reason, back: before && w < before.kg ? before : undefined };
 }
 
 /** Rule 4: up to 10 % more, and at least this many steps. */
@@ -699,12 +853,15 @@ function smallPrescription(i: PrescribeInput, row: Row, h: { all: ExerciseHistor
   if (!rungs.length) return out({ sets: [], reason: e.load === 'dumbbell' ? 'No dumbbells in this gym.' : 'No bands in this gym.' });
   const [bottom, top] = row.reps;
   const unit = e.seconds ? 'seconds' : 'reps';
+  const step = i.phase.type === 'reentry' ? i.phase.step : undefined;
   let back: BackTo | undefined;
   const build = (p: SmallPlan, n = row.sets): Prescription => {
     const reps = Array.from({ length: n }, (_, k) => p.reps[k] ?? p.reps[p.reps.length - 1]);
     const { weight, band } = rungs[p.at];
     return out({
       mode: p.mode,
+      // In the easy weeks "how many more?" has 5–9 and 10+, as for a test set.
+      ...(p.mode === 'find' && step && step < 4 && { finding: { step, most: n, ...(i.sore && { hold: true }) } }),
       sets: reps.map((r, k) => ({ kind: 'work', ...(weight !== undefined && { weight }), ...(band !== undefined && { band }), reps: r, ask: p.mode === 'find' || k === n - 1, rest: restFor(role, 'work', true) })),
       reps: [Math.min(bottom, ...reps), Math.max(top, ...reps)],
       reason: p.reason,
@@ -713,6 +870,25 @@ function smallPrescription(i: PrescribeInput, row: Row, h: { all: ExerciseHistor
   };
 
   const last = h.sameRole[0] ?? h.mine[0];
+  const gap = gapDays(h.all, today);
+  const off = i.breakDays ?? gap;
+  /** §5.6 "Lighter today": one set, 20 % less weight, or fewer reps where there's none to take off. */
+  const sore = (p: SmallPlan): SmallPlan => {
+    const w = rungs[p.at].weight;
+    const at = w === undefined ? p.at : rungOf(rungs, { weight: w * (1 - SORE_LIGHTER.off) });
+    const r = at < p.at ? Math.min(bottom, p.reps[0]) : Math.max(1, Math.floor(p.reps[0] * (1 - SORE_LIGHTER.off)));
+    return { at, reps: [r], mode: 'normal', reason: `Lighter today because you’re sore: one set, ${rungs[at].words ? `${rungs[at].words}, ` : ''}${r} ${unit}.` };
+  };
+  const start = e.load === 'dumbbell' && e.start !== undefined ? rungOf(rungs, { weight: e.start }) : 0;
+
+  // §5.4 the easy weeks after a break. The last step, over 8 weeks, is a normal week again once it began.
+  const known = last ?? h.all.find((x) => !x.light && !x.lighterWeek && workSets(x).length);
+  const broke = !!known && (!known.easy || (off ?? 0) >= GAP.lighterFrom);
+  if (step && (step < 4 || broke || (known?.back && known.easy !== step))) {
+    const { back: b, ...p } = easySmall({ rungs, step, sets: row.sets, range: row.reps, seconds: e.seconds, start: step === 1 ? Math.max(0, start - 1) : start, last: known, broke, days: off ?? 0, painSinceLast: i.painSinceLast });
+    back = b;
+    return i.sore === 'very' ? build(sore(p), SORE_LIGHTER.sets) : build(p);
+  }
   if (!last) {
     const other = h.all.find((x) => !x.light && workSets(x).length);
     const set = other && workSets(other).at(-1);
@@ -721,8 +897,9 @@ function smallPrescription(i: PrescribeInput, row: Row, h: { all: ExerciseHistor
       return build({ at: f.at, reps: [f.reps], mode: 'normal', reason: `First time in this role: ${rungs[f.at].words}, worked out from last time.` });
     }
     if (rungs.length === 1) return build({ at: 0, reps: [bottom], mode: 'normal', reason: `First time: ${bottom}–${top} ${unit}, as many as feel right.` });
-    const at = e.load === 'dumbbell' && e.start !== undefined ? rungOf(rungs, { weight: e.start }) : 0;
+    const at = start;
     const words = rungs[at].words;
+    if (i.sore === 'very') return build(sore({ at, reps: [bottom], mode: 'find', reason: '' }), SORE_LIGHTER.sets);
     return build({ at, reps: [bottom], mode: 'find', reason: e.load === 'assisted' ? `Start with ${words} for the most help. If it’s easy, the next set gets less.` : `First time: ${words} to start. If it’s easy, the next set goes up.` });
   }
 
@@ -743,44 +920,50 @@ function smallPrescription(i: PrescribeInput, row: Row, h: { all: ExerciseHistor
   // The way back after a break: towards the dumbbell from before, as for the barbell.
   const prevBack = last.back;
   const goal = kilos && prevBack ? backGoal(prevBack, row, loads) : undefined;
-  if (prevBack && goal !== undefined && loads[p.at] < goal && !i.painSinceLast && !belowRange(last) && same(last.base ?? last.reps, row.reps)) {
-    const left = sets.at(-1)?.reserve;
-    let w = loads[p.at];
-    if (prevBack.kind === 'short' && prevBack.first && (left ?? row.reserve[0]) >= row.reserve[0]) w = goal;
-    else if (prevBack.kind === 'reentry' && (left ?? 0) >= BACK.climbMinReserve) w = Math.max(w, Math.min(stepUp(loads, lastW, BACK.climbSteps), goal));
-    if (w > loads[p.at]) p = { at: rungOf(rungs, { weight: w }), reps: [bottom], mode: 'normal', reason: w >= goal ? `Back to your weight from before the break: ${fmt(w)} kg.` : `${left} left, so two steps closer to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.` };
+  const fine = !i.painSinceLast && !belowRange(last);
+  if (goal !== undefined && loads[p.at] < goal && fine && p.at <= at && (sets.at(-1)?.reserve ?? 0) >= BACK.climbMinReserve) {
+    const w = Math.min(stepUp(loads, lastW, BACK.climbSteps), goal);
+    if (w > loads[p.at]) p = { at: rungOf(rungs, { weight: w }), reps: [bottom], mode: 'normal', reason: w >= goal ? `Back to your weight from before the break: ${fmt(w)} kg.` : `One step closer to your weight from before the break (${fmt(goal)} kg): ${fmt(w)} kg.` };
   }
-  if (prevBack && goal !== undefined && loads[p.at] < goal) back = { ...prevBack, first: false };
+  if (prevBack && goal !== undefined && loads[p.at] < goal) back = prevBack;
+  // Still an easy week, the last one after a long break: towards the reps from before it, never past them.
+  if (step && prevBack?.reps !== undefined) {
+    const was = rungOf(rungs, kilos ? { weight: prevBack.kg } : { band: prevBack.band });
+    if (p.at >= was) p = { ...p, at: was, reps: (p.at > was ? [prevBack.reps] : p.reps).map((r) => Math.min(r, prevBack.reps!)) };
+    back = prevBack;
+  }
 
   // Gaps, as for the barbell. Bands and bodyweight have no weight to take off: they stay the same.
-  const gap = gapDays(h.all, today);
-  const off = i.breakDays ?? gap;
   const rested = !last.pain && gap !== undefined && gap >= GAP.reentryFrom && i.breakDays !== undefined && i.breakDays < GAP.lighterFrom;
   const long = gap !== undefined && gap >= GAP.reentryFrom && !rested;
-  const before = (): Omit<BackTo, 'kind'> => (prevBack && prevBack.kg > lastW ? prevBack : { kg: lastW, base: last.base ?? last.reps });
+  const end = sets.at(-1)!;
+  const before = (days: number): BackTo => (prevBack && prevBack.kg > lastW ? prevBack : { kg: lastW, base: last.base ?? last.reps, reps: end.reps, left: end.reserve, days });
+  const more = p.at > at || (p.at === at && sum(Array.from({ length: lastReps.length }, (_, k) => p.reps[k] ?? p.reps.at(-1)!)) > sum(lastReps));
   const lighter = (share: number) => rungOf(rungs, { weight: Math.min(loads[p.at], pickWorkedOut(gym, 'dumbbell', lastW * (1 - share), { max: lastW })) });
   let n = row.sets;
   if (rested) p = again(kilos ? `Back in the programme after ${Math.round(gap! / 7)} weeks: your weight from then, ${here}.` : `Back in the programme after ${Math.round(gap! / 7)} weeks: the same as then.`);
   else if (kilos && long) {
     p = { at: lighter(GAP.reentryOff), reps: [bottom], mode: 'normal', reason: '' };
     p.reason = `Last time was ${gap} days ago. Starting about 20 % lighter: ${rungs[p.at].words}.`;
-    back = { ...before(), kind: 'reentry', first: true };
+    back = before(gap!);
   } else if (kilos && off !== undefined && off >= GAP.lighterFrom) {
     p = { at: lighter(GAP.lighterOff), reps: [bottom], mode: 'normal', reason: '' };
     n = Math.max(1, n - 1);
     p.reason = `After ${off} days off, starting a bit lighter: ${rungs[p.at].words}, one set fewer.`;
-    back = { ...before(), kind: 'short', first: true };
-  } else if (off !== undefined && off >= GAP.sameFrom && !h.slowStart && !i.painSinceLast && p.at >= at && sum(p.reps) >= sum(lastReps)) p = { ...again(`After ${off} days off: ${kilos ? 'same weights as last time' : 'the same as last time'}.`), mode: p.mode };
+    back = before(off);
+  } else if (i.sore === 'bit' && more) p = { ...again('A bit sore, so nothing goes up today.'), mode: p.mode };
+  else if (off !== undefined && off >= GAP.sameFrom && !h.slowStart && !i.painSinceLast && more) p = { ...again(`After ${off} days off: the same as last time.`), mode: p.mode };
 
   if (kilos && i.lighten !== undefined) {
     const w = Math.min(loads[p.at], pickWorkedOut(gym, 'dumbbell', i.lighten * (1 - LIGHTER_WEEK_OFF), { max: stepDown(loads, i.lighten) }));
     p = { at: rungOf(rungs, { weight: w }), reps: [bottom], mode: 'normal', reason: `Lighter for two weeks because this movement kept hurting: ${fmt(w)} kg.` };
   }
-  if (kilos && i.lighterWeek) {
+  if (kilos && i.lighterWeek && !step) {
     const w = pickWorkedOut(gym, 'dumbbell', loads[p.at] * (1 - LIGHTER_WEEK_OFF), { max: loads[p.at] });
     n = Math.max(1, Math.ceil(n / 2));
     p = { at: rungOf(rungs, { weight: w }), reps: [bottom], mode: 'normal', reason: `Lighter week: half the sets and about 10 % less, ${fmt(w)} kg.` };
   }
+  if (i.sore === 'very') return build(sore(p), SORE_LIGHTER.sets);
   return build(p, n);
 }
 
@@ -789,22 +972,31 @@ function smallPrescription(i: PrescribeInput, row: Row, h: { all: ExerciseHistor
 /**
  * After a set: should the rest of this exercise change? While finding a weight, 5+ left → one
  * dumbbell or band up (or 5 more reps with the heaviest), far below the target → one down. During
- * Re-entry, a set with fewer than 2 left makes the next ones one step lighter (rule 6). `more`:
+ * the easy weeks a set with too few left for its step makes the next ones lighter (rule 6). `more`:
  * there's another set of it today. Without one the plan stays, and the note is about next time.
  */
 export function adjustAfterSet(gym: Gym, e: Exercise, p: Prescription, phase: TrainingPhase, set: LoggedSet, more = true): { weight?: number; band?: string; reps?: number; reason: string } | undefined {
   if (set.reserve === undefined || set.kind === 'warmup' || set.kind === 'calibration') return undefined;
+  const step = phase.type === 'reentry' ? phase.step : undefined;
+  if (step && more && set.reserve < EASY_STEPS[step].ease && (p.mode !== 'find' || step < 3)) {
+    const loads = weighted(e) ? loadsFor(gym, e.load === 'barbell' ? 'barbell' : 'dumbbell') : [];
+    const w = set.weight !== undefined ? stepDown(loads, set.weight) : undefined;
+    if (w !== undefined && w < set.weight!) return { weight: w, reason: `That was hard: next set a bit lighter, ${fmt(w)} kg.` };
+    const r = Math.max(EASY_SMALL.minReps, set.reps - EASY_SMALL.fewer * (e.seconds ? SECONDS_STEP : 1));
+    return e.load !== 'barbell' && r < set.reps ? { weight: set.weight, band: set.band, reps: r, reason: `That was hard: next set ${r} ${e.seconds ? 'seconds' : 'reps'}.` } : undefined;
+  }
   if (p.mode === 'find') {
     const rungs = ladder(gym, e);
+    if (p.finding) {
+      const b = more ? p.finding.step && !p.finding.hold ? afterEasySet(rungs, p.base, e.seconds, set, p.finding.step) : undefined : undefined;
+      if (!b) return undefined;
+      const { weight, band, words } = rungs[b.at];
+      const to = b.at > rungOf(rungs, set) ? `${words}` : `${b.reps} ${e.seconds ? 'seconds' : 'reps'}`;
+      return { weight, band, reps: b.reps, reason: `10 or more left: next set ${b.at > rungOf(rungs, set) ? 'with ' : ''}${to}.` };
+    }
     const a = afterFindSet(rungs, p.base, p.reserve, set, more);
     if (!a) return undefined;
     return more ? { weight: rungs[a.at].weight, band: rungs[a.at].band, reps: a.reps, reason: a.reason } : { reason: a.reason };
-  }
-  if (!more || !weighted(e) || set.weight === undefined) return undefined;
-  const loads = loadsFor(gym, e.load === 'barbell' ? 'barbell' : 'dumbbell');
-  if (phase.type === 'reentry' && set.reserve < REENTRY_MIN_RESERVE) {
-    const w = stepDown(loads, set.weight);
-    if (w < set.weight) return { weight: w, reason: `That was hard: next set a bit lighter, ${fmt(w)} kg.` };
   }
   return undefined;
 }

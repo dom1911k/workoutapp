@@ -52,6 +52,8 @@ export const META_GOES = [
   'reviewBackupShown',
   'tooLittleAnswered',
   'reentryOfferDismissed',
+  'easyPlan',
+  'sameWeekAsked',
   'lighterWeekDismissed',
   'gapAnswered',
   'gapAnsweredOn',

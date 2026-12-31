@@ -38,6 +38,10 @@ const ALL_PLATES = 80;
 /** In this week of the Cut a heavy set may have at most this many left (was week 5 and 7 until 30 December 2026). */
 const HEAVY_WEEKS = 4;
 const HEAVY_LEFT = 6;
+/** The workout, counted from 0, I'm very sore for. */
+const VERY_SORE = 5;
+/** §5.4 (31 December 2026) the easy weeks: how many sets of a normal week at most, and how many must be left in every set. */
+const EASY = [{ share: 0.6, left: 5 }, { share: 0.8, left: 3 }, { share: 0.95, left: 0 }];
 
 async function eightWeeks(browser, url) {
   const me = await live(browser, url, out, 'eight-weeks', { quick: true });
@@ -45,7 +49,7 @@ async function eightWeeks(browser, url) {
   /** Every workout: the day, the phase that morning and every set. */
   const trained = [];
   try {
-    await me.quickStart('2026-12-21', '20:00', 88);
+    await me.quickStart('2026-12-21', '20:00', 88, '4–8 weeks ago');
     let phase = '';
     /** The phase I chose the evening before. */
     let ended = '';
@@ -100,14 +104,17 @@ async function eightWeeks(browser, url) {
         ate.push({ name: 'rough guess', kcal: 650, protein: NaN });
       } else if (weekday !== 5) await meal('lunch', 'Chicken wrap', cut ? 640 : 820, 42);
 
-      // Training on Monday, Tuesday, Thursday and Friday. By hand: the first two, and the first two with a heavy set in the Cut.
+      // Training on Monday, Tuesday, Thursday and Friday. By hand: the first two, one very sore in the second
+      // easy week, and the first two with a heavy set in the Cut.
       if ([0, 1, 3, 4].includes(weekday)) {
         const n = trained.length;
         t = await visit(day, '17:40');
         let sets;
-        if (n < 2 || (cut && n < cutFrom + 2)) sets = (await me.workout([{ before: { 'Bench press': 'unknown' } }, { easy: { 'Back squat': 50 } }][n])).sets;
+        const sore = n === VERY_SORE;
+        if (n < 2 || sore || (cut && n < cutFrom + 2)) sets = (await me.workout({ 0: { before: { 'Bench press': 'unknown' } }, 1: { easy: { 'Back squat': 50 }, sore: 'A bit' }, [VERY_SORE]: { sore: 'Very' } }[n])).sets;
         else sets = await page.evaluate((x) => window.rackDemo.train(x), TRAINING[n % 4]);
-        trained.push({ day, phase, sets, by: TRAINING[n % 4] });
+        if (sore) for (const name of new Set(sets.map((s) => s.name))) if (sets.filter((s) => s.name === name && s.kind !== 'warmup').length !== 1) bad(`${name}: more than one set on a very sore day`);
+        trained.push({ day, phase, sets, by: TRAINING[n % 4], sore });
         await meal('snack', 'Skyr with banana', 260, 28);
       }
 
@@ -123,6 +130,7 @@ async function eightWeeks(browser, url) {
         if (down) bad(`the review says ${down} went down, for someone who gets stronger`);
         for (const no of ['Not this week', 'Keep it as it is', 'Leave it as it is']) if (await has(no)) await press(no);
         await press('Done');
+        await me.loaded();
         await page.waitForTimeout(250);
         await look('Today');
       }
@@ -190,11 +198,25 @@ function weights({ say, bad }, trained) {
   for (const [k, v] of by) say(`${k}: ${v.join('  ·  ')}`);
   for (const w of trained) for (const t of atTheLimit(w.sets)) bad(`${w.day}, ${t}`);
 
+  // The easy weeks: a slow start, no week with more sets than the next one, and never close to the limit.
+  const real = (w) => w.sets.filter((s) => s.kind !== 'warmup');
+  const weekly = [];
+  for (const w of trained) {
+    const k = Math.floor((Date.parse(w.day) - Date.parse(BACK)) / (7 * 86_400_000));
+    weekly[k] = (weekly[k] ?? 0) + real(w).length;
+    const easy = w.phase.startsWith('Re-entry') && EASY[k];
+    for (const s of easy ? real(w) : []) if (s.room < easy.left) bad(`${w.day}, ${s.name}: ${s.weight ?? s.band ?? ''} × ${s.reps} with ${s.room} left in easy week ${k + 1}, at least ${easy.left}`);
+  }
+  say(`sets a week: ${weekly.join(', ')}`);
+  const normal = weekly[5];
+  if (normal) for (const [k, e] of EASY.entries()) if (weekly[k] > normal * e.share + 0.5) bad(`easy week ${k + 1} has ${weekly[k]} sets, a normal week ${normal}`);
+
   // Do the weights fit this person? Every exercise by itself, whichever workout it came up in.
   const byName = new Map();
   for (const w of trained) for (const n of new Set(w.sets.map((s) => s.name))) {
     const mine = w.sets.filter((s) => s.name === n && s.kind !== 'warmup' && s.kind !== 'calibration');
-    if (mine.length) byName.set(n, [...(byName.get(n) ?? []), { day: w.day, cut: w.phase.startsWith('Cut'), mine }]);
+    // The easy weeks are easy on purpose.
+    if (mine.length && !w.phase.startsWith('Re-entry')) byName.set(n, [...(byName.get(n) ?? []), { day: w.day, cut: w.phase.startsWith('Cut'), mine }]);
   }
   let short = 0;
   let all = 0;

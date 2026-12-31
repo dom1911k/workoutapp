@@ -35,7 +35,7 @@ describe('§2 phases', () => {
     expect(phaseOn(all, '2027-02-05')!.id).toBe(re.id);
     const now = phaseNow(all, [], '2027-02-05')!;
     expect(now.then?.id).toBe(cut.id);
-    expect(trainingPhaseOf(now)).toEqual({ type: 'reentry', week: 1, weeks: 2 });
+    expect(trainingPhaseOf(now)).toEqual({ type: 'reentry', step: 1 });
     const after = phaseNow(all, [], '2027-02-15')!;
     expect(after.phase.id).toBe(cut.id);
     expect(after.day).toBe(29); // 28 days before the Re-entry, this is the 29th

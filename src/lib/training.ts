@@ -1,10 +1,10 @@
+import { easySteps, layoffDays, type EasyStep, type Layoff } from '../engine/easy';
 import { presetGym } from '../engine/gym';
 import { LIBRARY } from '../engine/library';
 import { AREA_JOINTS, type Area } from '../engine/pain';
 import { changedDefaults, programme, type ChangedDefault, type FillContext } from '../engine/programme';
 import type { DoneSession } from '../engine/queue';
-import type { Layoff } from '../engine/strength';
-import { BIG_JUMP_PAIN_DAYS, OLD_PRESET_MAX_KG, REENTRY_WEEKS_BY_GAP_DAYS, REENTRY_WEEKS_BY_LAYOFF } from '../engine/tuning';
+import { BIG_JUMP_PAIN_DAYS, OLD_PRESET_MAX_KG } from '../engine/tuning';
 import type { Exercise, ExerciseHistory, Gym, Joint, LoggedSet, PastRecord, Pref, Role, Size } from '../engine/types';
 import { addDays, dayKey } from './day';
 import { db, getMeta, newId, setMeta } from './db';
@@ -52,22 +52,14 @@ export interface TrainingSettings {
 }
 
 export function defaultSettings(today = dayKey()): TrainingSettings {
-  return { programmeId: 'upper-lower', layoff: 'longer', days: [0, 1, 3, 4], time: '18:30', size: 'full', reentryStart: today, reentryWeeks: 3, returnDay: today };
+  return { programmeId: 'upper-lower', layoff: 'over8w', days: [0, 1, 3, 4], time: '18:30', size: 'full', reentryStart: today, reentryWeeks: 3, returnDay: today };
 }
 
 export const getSettings = () => getMeta<TrainingSettings | null>('training', null);
 export const saveSettings = (s: TrainingSettings) => setMeta('training', s);
 
-export function reentryWeeksFor(layoff: Layoff) {
-  return REENTRY_WEEKS_BY_LAYOFF[layoff];
-}
-
-/** §5.4 after a gap of 28+ days: Re-entry of 1–3 weeks, depending on the gap. */
-export function reentryWeeksForGap(days: number): number {
-  let weeks = 0;
-  for (const g of REENTRY_WEEKS_BY_GAP_DAYS) if (days >= g.from) weeks = g.weeks;
-  return weeks;
-}
+/** §5.4 the easy weeks my answer to "When did you last train regularly?" calls for. */
+export const stepsFor = (layoff: Layoff): EasyStep[] => easySteps(layoffDays(layoff));
 
 export const inLighterWeek = (s: TrainingSettings, today = dayKey()) =>
   !!s.lighterWeekFrom && today >= s.lighterWeekFrom && today < addDays(s.lighterWeekFrom, 7);
@@ -245,9 +237,10 @@ export function toHistory(sessions: SessionRow[], sets: SetRow[]): ExerciseHisto
         sets: mine.map((r): LoggedSet => ({ kind: r.kind, weight: r.weight, band: r.band, reps: r.reps, reserve: r.reserve })),
         pain: item.pain,
         slow: item.slow,
-        reentry: s.phase.startsWith('Re-entry'),
+        reentry: !!s.easy || s.phase.startsWith('Re-entry'),
+        easy: s.easy,
         light: s.lightOnly,
-        lighterWeek: s.lighterWeek,
+        lighterWeek: s.lighterWeek || s.sore === 'very' || undefined,
       });
     }
   }

@@ -1,9 +1,6 @@
 import { CALIBRATION_REPS, CALIBRATION_STOP_RESERVE, E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, EASY_RESERVE, FIRST_GUESS_SHARE, LEVEL_SESSIONS } from './tuning';
 import type { ExerciseHistory, LoggedSet, PastRecord } from './types';
 
-/** How long ago I last trained regularly (§4 step 3). */
-export type Layoff = 'under4w' | 'w4to8' | 'm2to6' | 'longer';
-
 /**
  * §5.3 estimated max: weight × (1 + (reps + reserve) / 30), only when reps + reserve ≤ 12.
  * A reserve of 5 means "5+". Without a reserve (an old record from memory) it counts as 0.
@@ -51,9 +48,9 @@ function leftAfter(sets: LoggedSet[], i: number): number | undefined {
 }
 /**
  * §8 a lift's best estimated max over a week's sessions. `open`: it's only "at least this much",
- * because 5 or more were still left (30 December 2026).
+ * because 5 or more were still left (30 December 2026). `heaviest`: the most on the bar that week.
  */
-export function weekBest(sessions: LoggedSet[][]): { best?: number; open: boolean } {
+export function weekBest(sessions: LoggedSet[][]): { best?: number; open: boolean; heaviest?: number } {
   let best: number | undefined;
   let open = false;
   for (const sets of sessions)
@@ -62,7 +59,8 @@ export function weekBest(sessions: LoggedSet[][]): { best?: number; open: boolea
       best = m;
       open = (leftAfter(sets, i) ?? 0) >= EASY_RESERVE;
     });
-  return { best, open };
+  const heaviest = Math.max(...sessions.flat().filter((s) => s.kind !== 'warmup' && s.reps > 0).map((s) => s.weight ?? 0));
+  return { best, open, ...(heaviest > 0 && { heaviest }) };
 }
 
 /**
@@ -74,8 +72,18 @@ export function notFound(h: ExerciseHistory): boolean {
   const tests = sets.filter((s) => s.kind === 'calibration');
   return tests.length > 0 && tests.every((s) => s.reps >= CALIBRATION_REPS) && !sets.some((s) => s.reserve !== undefined && s.reserve <= CALIBRATION_STOP_RESERVE);
 }
-/** Without the sessions that didn't find the weight, as soon as there's another one. */
-export const known = (history: ExerciseHistory[]) => (history.some((h) => !h.light && !notFound(h)) ? history.filter((h) => !notFound(h)) : history);
+/**
+ * A session that only says "at least this much": it didn't find the weight, or it was easy on
+ * purpose (an easy week, a lighter week, a lighter day) and nothing in it came near the limit.
+ * Easy sessions are a floor, not my level (31 December 2026).
+ */
+export function floorOnly(h: ExerciseHistory): boolean {
+  if (notFound(h)) return true;
+  if (!h.easy && !h.lighterWeek) return false;
+  return !h.sets.some((s) => s.kind !== 'warmup' && ((s.reserve !== undefined && s.reserve < EASY_RESERVE) || s.reps < h.reps[0]));
+}
+/** Without those, as soon as there's another one. */
+export const known = (history: ExerciseHistory[]) => (history.some((h) => !h.light && !floorOnly(h)) ? history.filter((h) => !floorOnly(h)) : history);
 
 /**
  * §5.3 current level: the average of the best set from the last 3 times I did the lift, any
@@ -105,7 +113,4 @@ export function bestRecord(records: PastRecord[]): number | undefined {
  * §5.3 first guess for a set of 8: a share of the old best estimated max, by how long ago I
  * last trained. Never today's weight by itself: calibration starts below it.
  */
-export function firstGuess(oldBest: number, layoff: Layoff): number {
-  const share = layoff === 'under4w' ? FIRST_GUESS_SHARE.under4w : layoff === 'w4to8' ? FIRST_GUESS_SHARE.w4to8 : FIRST_GUESS_SHARE.longer;
-  return oldBest * share;
-}
+export const firstGuess = (oldBest: number): number => oldBest * FIRST_GUESS_SHARE;

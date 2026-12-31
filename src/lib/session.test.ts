@@ -5,7 +5,7 @@ import { template } from '../engine/programme';
 import { DEFAULT_SET_PACE_S, SIZE_MINUTES } from '../engine/tuning';
 import { db } from './db';
 import { addSet, answerReserve, current, finishSession, logSet, minutesOf, newJustDone, nextPrescription, order, outgrown, paceNow, planSession, restAfter, setsOf, startSession, startTestAt, undoLast, type SessionRow } from './session';
-import { ensurePhases } from './phases';
+import { ensurePhases, startPhases } from './phases';
 import { answerOutgrown, changedNow, chooseForGood, defaultSettings, defaultsSeen, gymIsRight, gymToCheck, historyFor, saveGym, saveOldRecord, saveSettings, setNoRecord, setSlow } from './training';
 
 beforeEach(async () => {
@@ -15,6 +15,12 @@ beforeEach(async () => {
   // Stage 3: the Re-entry lives in the phases, made from the settings the way the app does it.
   await ensurePhases('2027-01-04');
 });
+
+/** Without easy weeks: the Cut starts right away. */
+const noEasyWeeks = async () => {
+  await db.phases.clear();
+  await startPhases([], '2027-01-04');
+};
 
 async function doAll(s: SessionRow, answer: (kind: string, w?: number) => number | undefined) {
   for (let guard = 0; guard < 80; guard++) {
@@ -28,7 +34,89 @@ async function doAll(s: SessionRow, answer: (kind: string, w?: number) => number
   throw new Error('never finished');
 }
 
-describe('a whole first session (Upper A, Re-entry week 1)', () => {
+describe('easy week 1 (§5.3, §5.4, 31 December 2026)', () => {
+  beforeEach(() => void vi.setSystemTime(new Date('2027-01-04T18:00:00')));
+  afterEach(() => void vi.useRealTimers());
+
+  it('the sets to find the weight are the workout: 3 for the bench, one of each light exercise', async () => {
+    let s = await planSession(template('upper-a')!, 'full');
+    expect(s.items[0]).toMatchObject({ exerciseId: 'bench', mode: 'calibrate', finding: { step: 1, most: 3 } });
+    await startSession(s);
+    s = await doAll(s, (kind) => (kind === 'calibration' ? 10 : 5));
+    const sets = await setsOf(s.id);
+    expect(sets.filter((x) => x.exerciseId === 'bench').map((x) => [x.kind, x.weight])).toEqual([['calibration', 12.5], ['calibration', 15], ['calibration', 17.5]]);
+    expect(sets.filter((x) => x.kind !== 'warmup').length).toBeLessThanOrEqual(10);
+    expect(sets.filter((x) => x.exerciseId === 'seated-db-press')).toHaveLength(1);
+    const done = await finishSession(s);
+    expect(done.easy).toBe(1);
+    // The next one stays there: easy is no reason to go up.
+    vi.setSystemTime(new Date('2027-01-08T18:00:00'));
+    const next = (await planSession(template('upper-a')!, 'full')).items[0];
+    expect(next.sets.find((x) => x.kind === 'calibration')!.weight).toBe(17.5);
+    expect(next.reason).toBe('Finding the weight: on from 17.5 kg, easy on purpose.');
+  });
+
+  it('5–9 left: the same weight again, and with 4 left the rest of the lift is a step lighter', async () => {
+    const s = await planSession(template('upper-a')!, 'full');
+    await startSession(s);
+    const r = await logSet(s, current(s, [])!, { weight: 20, reps: 8 });
+    expect((await answerReserve(r.session, r.row, 5)).session.items[0].sets.slice(1).map((x) => x.weight)).toEqual([20]);
+    expect((await answerReserve(r.session, r.row, 4)).session.items[0].sets.slice(1).every((x) => x.weight === 17.5)).toBe(true);
+  });
+
+  it('about half as long as a normal workout, and that’s what it comes to', async () => {
+    let easy = 0;
+    for (const id of ['upper-a', 'lower-a', 'upper-b', 'lower-b']) easy += minutesOf(await planSession(template(id)!, 'full'), [], await paceNow());
+    await noEasyWeeks();
+    let full = 0;
+    for (const id of ['upper-a', 'lower-a', 'upper-b', 'lower-b']) full += minutesOf(await planSession(template(id)!, 'full'), [], await paceNow());
+    // 64 minutes a week instead of about 180. Here the full week still has the test sets of a first one.
+    expect(easy).toBeLessThanOrEqual(75);
+    expect(easy).toBeGreaterThanOrEqual(55);
+    expect(easy / full).toBeLessThanOrEqual(0.55);
+  });
+
+  it('very sore, lighter today: one set of everything, and the next workout doesn’t count it', async () => {
+    await noEasyWeeks();
+    let s = await planSession(template('upper-a')!, 'full');
+    await startSession(s);
+    s = await doAll(s, (kind, w) => (kind === 'calibration' ? ((w ?? 0) >= 32.5 ? 4 : 10) : 2));
+    await finishSession(s);
+    const before = (await setsOf(s.id)).filter((x) => x.exerciseId === 'bench' && x.kind === 'heavy')[0].weight!;
+    vi.setSystemTime(new Date('2027-01-08T18:00:00'));
+    let sore = await planSession(template('upper-a')!, 'full', undefined, false, 'very');
+    for (const i of sore.items) expect(i.sets.filter((x) => x.kind !== 'warmup'), i.name).toHaveLength(1);
+    expect(sore.items[0].sets.at(-1)!.weight).toBeLessThanOrEqual(before * 0.85);
+    await startSession(sore);
+    sore = await doAll(sore, () => 5);
+    await finishSession(sore);
+    vi.setSystemTime(new Date('2027-01-12T18:00:00'));
+    const next = (await planSession(template('upper-a')!, 'full')).items[0].sets.find((x) => x.kind === 'heavy')!;
+    expect(next.weight).toBeGreaterThanOrEqual(before);
+  });
+
+  it('a bit sore: nothing goes up today', async () => {
+    await noEasyWeeks();
+    let s = await planSession(template('upper-a')!, 'full');
+    await startSession(s);
+    s = await doAll(s, (kind, w) => (kind === 'calibration' ? ((w ?? 0) >= 32.5 ? 4 : 10) : 5));
+    await finishSession(s);
+    vi.setSystemTime(new Date('2027-01-08T18:00:00'));
+    const last = (await setsOf(s.id)).filter((x) => x.kind !== 'warmup' && x.kind !== 'calibration');
+    const up = await planSession(template('upper-a')!, 'full');
+    const same = await planSession(template('upper-a')!, 'full', undefined, false, 'bit');
+    const total = (x: SessionRow) => x.items.flatMap((i) => i.sets).filter((p) => p.kind !== 'warmup').reduce((n, p) => n + (p.weight ?? 0) * p.reps, 0);
+    expect(total(up)).toBeGreaterThan(total(same));
+    for (const i of same.items) {
+      const was = Math.max(...last.filter((x) => x.itemKey.includes(i.exerciseId)).map((x) => x.weight ?? 0));
+      for (const p of i.sets) if (p.weight !== undefined) expect(p.weight, i.name).toBeLessThanOrEqual(was);
+    }
+  });
+});
+
+describe('a whole first session (Upper A)', () => {
+  beforeEach(noEasyWeeks);
+
   it('calibrates the bench, saves every set, and the next time builds on it', async () => {
     vi.setSystemTime(new Date('2027-01-04T18:00:00'));
     let s = await planSession(template('upper-a')!, 'full');
@@ -43,17 +131,17 @@ describe('a whole first session (Upper A, Re-entry week 1)', () => {
     const sets = await setsOf(s.id);
     const benchSets = sets.filter((x) => x.exerciseId === 'bench');
     expect(benchSets.filter((x) => x.kind === 'calibration').map((x) => x.weight)).toEqual([12.5, 17.5, 22.5, 27.5, 32.5]);
-    expect(benchSets.filter((x) => x.kind === 'work')).toHaveLength(1); // the last calibration set counted as work set 1
+    expect(benchSets.filter((x) => x.kind === 'heavy' || x.kind === 'lighter')).toHaveLength(3);
     const done = await finishSession(s);
     expect(done.status).toBe('done');
 
-    // Next Upper A, three days later (still week 1): 8 of 8–10 reps, inside the range, so the same weight.
+    // Next Upper A, four days later: on from there.
     vi.setSystemTime(new Date('2027-01-08T18:00:00'));
     const h = await historyFor('bench');
     expect(h).toHaveLength(1);
     const next = await planSession(template('upper-a')!, 'full');
     expect(next.items[0].mode).toBe('normal');
-    expect(next.items[0].sets.filter((x) => x.kind === 'work')[0].weight).toBe(32.5);
+    expect(next.items[0].sets.filter((x) => x.kind === 'heavy')[0].weight).toBeGreaterThanOrEqual(32.5);
     vi.useRealTimers();
   });
 
@@ -89,13 +177,14 @@ describe('a whole first session (Upper A, Re-entry week 1)', () => {
     const real = (rows: { kind: string; role: string }[]) =>
       rows.reduce((s, x) => s + (x.kind === 'warmup' ? DEFAULT_SET_PACE_S.main * 0.4 : x.kind === 'calibration' ? DEFAULT_SET_PACE_S.test : x.role === 'accessory' ? DEFAULT_SET_PACE_S.accessory : DEFAULT_SET_PACE_S.main), 0) / 60;
     let at = new Date('2027-01-04T18:00:00').getTime();
-    for (const id of ['upper-a', 'lower-a', 'upper-b', 'lower-b', 'upper-a', 'lower-a', 'upper-b', 'lower-b']) {
+    for (const [n, id] of ['upper-a', 'lower-a', 'upper-b', 'lower-b', 'upper-a', 'lower-a', 'upper-b', 'lower-b'].entries()) {
       vi.setSystemTime(at);
       let s = await planSession(template(id)!, 'full');
       await startSession(s);
       const promised = minutesOf(s, [], await paceNow());
       expect(promised).toBeGreaterThanOrEqual(SIZE_MINUTES.full[0] - 5);
-      expect(promised).toBeLessThanOrEqual(SIZE_MINUTES.full[1] + 5);
+      // The first time without easy weeks, all the test sets come on top.
+      expect(promised).toBeLessThanOrEqual(SIZE_MINUTES.full[1] + (n < 4 ? 20 : 5));
       // After the first set: that one less, not half of it gone.
       const first = await logSet(s, current(s, [])!, { weight: current(s, [])!.set.weight, reps: 8 });
       s = first.session;
@@ -165,6 +254,7 @@ describe('a whole first session (Upper A, Re-entry week 1)', () => {
 const plan = async (t: string) => planSession(template(t)!, 'full');
 
 describe('finding the first weight (§5.3, 30 December 2026)', () => {
+  beforeEach(noEasyWeeks);
   beforeEach(() => void vi.setSystemTime(new Date('2027-01-04T18:00:00')));
   afterEach(() => void vi.useRealTimers());
 
@@ -184,7 +274,7 @@ describe('finding the first weight (§5.3, 30 December 2026)', () => {
     // The answer changed to 3: found, so the rest before the first real set is the long one.
     s = (await answerReserve(easy.session, { ...r.row, reserve: 10 }, 3)).session;
     const sets = await setsOf(s.id);
-    expect(s.items[0].sets.slice(1).every((p) => p.kind === 'work')).toBe(true);
+    expect(s.items[0].sets.slice(1).map((p) => p.kind)).toEqual(['heavy', 'lighter', 'lighter']);
     expect(restAfter(s, sets, x)).toBe(150);
   });
 
@@ -230,6 +320,7 @@ describe('finding the first weight (§5.3, 30 December 2026)', () => {
 });
 
 describe('light dumbbells (§5.2, §5.4, 30 December 2026)', () => {
+  beforeEach(noEasyWeeks);
   beforeEach(() => void vi.setSystemTime(new Date('2027-01-04T18:00:00')));
   afterEach(() => void vi.useRealTimers());
 

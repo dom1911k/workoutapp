@@ -36,7 +36,7 @@ export const LIFTS = {
 /** The day their training starts again: from there they get stronger, quicker at first. */
 export const BACK = '2027-01-12';
 
-/** Runs in the page: how many of the planned reps they manage, how many more they really had in them, and what they'd answer (0–5, in a test set also 10 for "10+"). */
+/** Runs in the page: how many of the planned reps they manage, how many more they really had in them, and what they'd answer (0–5, where 10+ can be answered also 10). */
 function manage(lifts, back, x) {
   const l = lifts[x.name];
   if (!l) throw new Error(`the made-up person has no strength for “${x.name}”`);
@@ -47,10 +47,10 @@ function manage(lifts, back, x) {
   const load = l.bands ? l.bands[x.band] : x.weight;
   const can = Math.max(1, Math.floor((l.max ? 30 * ((l.max * stronger * form) / load - 1) : l.reps * (2 * stronger - 1) * form) * (1 - 0.05 * x.before)));
   const reps = x.kind === 'warmup' ? x.reps : Math.max(1, Math.min(x.reps, can));
-  return { reps, room: can - reps, left: x.kind === 'calibration' && can - reps >= 10 ? 10 : Math.max(0, Math.min(5, can - reps)), max: l.max && l.max * stronger };
+  return { reps, room: can - reps, left: x.ten && can - reps >= 10 ? 10 : Math.max(0, Math.min(5, can - reps)), max: l.max && l.max * stronger };
 }
-/** The answer as the button and the history say it: a test set has "5–9" and "10+", every other set "5+". */
-const inWords = (s) => (s.kind === 'calibration' ? { 5: '5–9', 10: '10+' }[s.left] : { 5: '5+' }[s.left]) ?? String(s.left);
+/** The answer as the button says it: a set to find the weight has "5–9" and "10+", every other one "5+". */
+const inWords = (s, ten = s.ten) => ({ 5: ten ? '5–9' : '5+', 10: '10+' })[s.left] ?? String(s.left);
 /** §5.3: a set to find the weight must never be a failed one, nor one with nothing left. */
 export const atTheLimit = (sets) => sets.filter((s) => s.kind === 'calibration' && (s.reps < s.planned || s.room <= 0)).map((s) => `${s.name}: a set to find the weight ended at the limit, ${s.weight} kg × ${s.reps} of ${s.planned} with ${s.room} left`);
 
@@ -132,8 +132,8 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
   const minutes = (n) => at(clock + n * 60_000);
   const shot = (n, fullPage = true) => page.screenshot({ path: `${out}/${n}.png`, fullPage });
 
-  /** The empty install: quick start as on my phone, every step by hand. */
-  async function quickStart(d, t, weight) {
+  /** The empty install: quick start as on my phone, every step by hand. `last`: when I last trained regularly. */
+  async function quickStart(d, t, weight, last = '4–8 weeks ago') {
     day = d;
     await at(Date.parse(`${d}T${t}:00+01:00`));
     await page.goto(url);
@@ -143,7 +143,10 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
     await page.getByLabel('Born in').fill('1991');
     await page.getByLabel('Weight now').fill(String(weight));
     for (const r of ['Male', 'Some']) await page.getByRole('radio', { name: r, exact: true }).click();
-    for (const b of ['Next', 'Next', 'Next', 'No, all fine']) await press(b);
+    for (const b of ['Next', 'Next']) await press(b);
+    await page.getByRole('radio', { name: last, exact: true }).click();
+    if (last === '4–8 weeks ago' && !(await words('body')).includes('3 easy weeks, then the Cut.')) bad(`“${last}” doesn't say what follows`);
+    for (const b of ['Next', 'No, all fine']) await press(b);
   }
 
   /**
@@ -183,6 +186,8 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
       return {
         rest: b('Skip rest') ? (document.querySelector('[role=timer]')?.innerText ?? '0:00') : undefined,
         ask: !!question,
+        // In the sets to find a weight, 10+ is an answer too.
+        ten: !!question && question.innerText.includes('10+'),
         // Without my answer the last set counts as what the plan aimed for, and that's already chosen.
         chosen: question?.querySelector('[aria-checked=true]')?.innerText.trim(),
         kind: kind?.dataset.kind,
@@ -203,9 +208,9 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
    * A whole workout by tapping: warm-up sets, finding a weight, "how many more?" and every rest.
    * `before`: what to answer to "What could you lift before?", by lift: [kg, reps], 'unknown', or
    * nothing for a lift that's left open. `easy`: kg for "What would you manage for 8, easily?".
-   * Gives back every set as it was really done.
+   * `sore`: "A bit" or "Very", where an easy week asks. Gives back every set as it was really done.
    */
-  async function workout({ before = {}, easy = {} } = {}) {
+  async function workout({ before = {}, easy = {}, sore } = {}) {
     await press(/^Get ready/);
     await page.waitForSelector('text=Feeling ok today');
     for (const [lift, was] of Object.entries(before)) {
@@ -218,10 +223,15 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
       }
       await page.waitForTimeout(60);
     }
+    if (sore) {
+      await page.getByRole('radiogroup', { name: /sore\?$/ }).getByRole('radio', { name: sore, exact: true }).click();
+      await page.waitForTimeout(250);
+    }
     const ready = (await look('Start')).replace(/ \| /g, ' ');
+    if (sore && !ready.includes(sore === 'Very' ? 'See a doctor today' : 'nothing goes up today')) bad(`Get ready doesn't say what “${sore}” sore means`);
     const says = Number(/Full (\d+) min/.exec(ready)?.[1] ?? NaN);
     const from = clock;
-    await press(/^Start /);
+    await press(sore === 'Very' ? /^Lighter today/ : /^Start /);
     await page.waitForSelector('[data-kind]');
     const sets = [];
     let last;
@@ -249,7 +259,8 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
     for (; taps < 200; taps++) {
       if (s.ask && last && last.left === undefined) {
         // The answer is about the set just done.
-        last.left = last.really;
+        last.ten = s.ten;
+        last.left = s.ten && last.room >= 10 ? 10 : last.really;
         const say = inWords(last);
         if (s.chosen === say) continue;
         await page.getByRole('radiogroup', { name: /^How many more/ }).getByRole('radio', { name: say, exact: true }).click();
@@ -337,7 +348,7 @@ export async function live(browser, url, out, name, { quick = false } = {}) {
   const written = (s) => {
     const kind = { warmup: 'warm-up ', calibration: 'finding ', heavy: 'heavy ', lighter: 'lighter ' }[s.kind] ?? '';
     const load = s.weight ?? s.band;
-    return `${kind}${load === undefined ? '' : `${load} × `}${s.reps}${LIFTS[s.name].seconds ? ' s' : ''}${s.left === undefined ? '' : `, ${inWords(s)} left`}`;
+    return `${kind}${load === undefined ? '' : `${load} × `}${s.reps}${LIFTS[s.name].seconds ? ' s' : ''}${s.left === undefined ? '' : `, ${inWords(s, s.kind === 'calibration')} left`}`;
   };
   /** The history against every set that was really done. */
   async function sameSets(sets) {

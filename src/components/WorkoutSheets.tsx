@@ -7,7 +7,7 @@ import { PATTERN_NAMES } from '../engine/library';
 import { canDo, heaviestDumbbell, tooLight } from '../engine/gym';
 import type { Exercise, Joint, Pref, Size, Slot } from '../engine/types';
 import { db, getMeta, newId, setMeta } from '../lib/db';
-import { addExercise, addSet, doNext, minutesOf, paceNow, startTestAt, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
+import { addExercise, addSet, doNext, easyOff, minutesOf, paceNow, startTestAt, swapItem, updateItem, visibleItems, isDone, order, type PlanItem, type SessionRow, type SetRow } from '../lib/session';
 import { chooseForGood, exerciseById, fillContext, saveSetupNote, setNoRecord, setPref, setSlow, setupNote, type PainStop } from '../lib/training';
 import { fmtKg } from '../lib/num';
 import { NumberField, Seg, TextField } from './inputs';
@@ -388,6 +388,7 @@ export function EasyRow({ item, session }: { item: PlanItem; session: SessionRow
           Start there
         </Button>
       </div>
+      {easyOff(session) > 0 && <p className="px-1.5 text-[15px] leading-snug text-soft">It’s an easy week, so the first set is about {Math.round(easyOff(session) * 100)} % lighter than that.</p>}
     </section>
   );
 }

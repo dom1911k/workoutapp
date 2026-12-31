@@ -5,7 +5,7 @@ import type { Nav } from '../App';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { RackArt } from '../components/Drawings';
 import { toast } from '../components/Toast';
-import { ActiveCard, GymCards, OfferCards } from '../components/TrainCards';
+import { ActiveCard, EasyLine, GymCards, OfferCards } from '../components/TrainCards';
 import { Button, Heading, Hero, Screen, Section, Skeleton, Tile } from '../components/ui';
 import { WeekDots } from '../components/Week';
 import { fill } from '../engine/programme';
@@ -36,6 +36,7 @@ export function TrainScreen({ nav }: { nav: Nav }) {
       ) : (
         <Hero title={`${o.next.name} is next`} sub={`${o.workout === 'rest' ? 'If you feel like it' : 'Whenever it suits you'}, about ${o.minutes} min`} art={<RackArt />}>
           {!!names?.length && <p className="!mt-3 text-[15px] leading-snug text-soft">{names.join(', ').replace(/^./, (c) => c.toUpperCase())}</p>}
+          <EasyLine o={o} />
           <OfferCards o={o} />
           <Button className="w-full" onClick={() => nav.open('start', { t: o.next.id })}>
             Get ready

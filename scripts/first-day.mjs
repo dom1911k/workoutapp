@@ -5,8 +5,9 @@
 import { add, atTheLimit, live, num } from './lived.mjs';
 
 const DAY = '2027-01-12';
-/** How many more reps there may really be at the end of the first workout. */
-const MOST_LEFT = 8;
+/** §5.4 (31 December 2026) the first workout after a break: at most this many sets besides the warm-up, each with at least this many left. */
+const MOST_SETS = 10;
+const LEFT = 5;
 const sum = (xs, k) => xs.reduce((a, x) => a + x[k], 0);
 
 export async function firstDay(browser, url, out) {
@@ -14,7 +15,7 @@ export async function firstDay(browser, url, out) {
   const { page, press, inSheet, look, say, bad, words } = me;
   try {
     // ---- 07:30, an empty install ----
-    await me.quickStart(DAY, '07:30', 88);
+    await me.quickStart(DAY, '07:30', 88, '4–8 weeks ago');
     await me.loaded();
     // It ends on Train, with the first workout.
     say(`quick start done: ${(await look('Train')).slice(0, 300)}`);
@@ -37,15 +38,21 @@ export async function firstDay(browser, url, out) {
     const trained = await me.workout({ before: { 'Bench press': [90, 5] } });
     await me.shot('first-day-end');
     for (const t of atTheLimit(trained.sets)) bad(t);
-    for (const [lift, most] of [['Bench press', 4], ['Barbell row', 7]]) {
+    const real = trained.sets.filter((s) => s.kind !== 'warmup');
+    if (real.length > MOST_SETS) bad(`${real.length} sets in the first workout, at most ${MOST_SETS}`);
+    for (const s of real) {
+      if (s.room < LEFT) bad(`${s.name}: ${s.weight ?? s.band ?? ''} × ${s.reps} with ${s.room} left in the first easy week, at least ${LEFT}`);
+      if (s.reps < s.planned) bad(`${s.name}: too heavy on the first day, ${s.weight ?? s.band ?? ''} × ${s.reps} of ${s.planned}`);
+    }
+    if (!trained.end.includes('Enough for today. Next time about the same.')) bad(`the end doesn't say it's enough: ${trained.end.slice(0, 300)}`);
+    // The sets to find the weight are the workout, not an extra.
+    for (const [lift, most] of [['Bench press', 3], ['Barbell row', 2]]) {
       const mine = trained.sets.filter((s) => s.name === lift);
       const tests = mine.filter((s) => s.kind === 'calibration');
       const work = mine.filter((s) => s.kind !== 'calibration' && s.kind !== 'warmup');
       if (!tests.length) bad(`${lift}: no set to find the weight`);
       if (tests.length > most) bad(`${lift}: ${tests.length} sets to find the weight, at most ${most}`);
-      // The first week aims for 4 left. Much more than that means the weight wasn't really found.
-      if (work.at(-1).room > MOST_LEFT) bad(`${lift}: ${work.at(-1).weight} kg × ${work.at(-1).reps} with ${work.at(-1).room} more in me: the weight wasn't found`);
-      if (work.some((s) => s.reps < s.planned)) bad(`${lift}: too heavy on the first day (${work.map((s) => `${s.weight} × ${s.reps} of ${s.planned}`).join(', ')})`);
+      if (tests.length + work.length > most) bad(`${lift}: ${tests.length} sets to find the weight and ${work.length} more on top, at most ${most} in all`);
     }
     if (Math.abs(trained.took - trained.says) > 12) bad(`Get ready said ${trained.says} min, it took ${trained.took}`);
 

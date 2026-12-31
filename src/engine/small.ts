@@ -1,7 +1,8 @@
+import { lostAt, type EasyStep } from './easy';
 import { bandsByLevel } from './gym';
 import { kg, loadsFor } from './plates';
-import { SECONDS_STEP, SMALL } from './tuning';
-import type { Exercise, ExerciseHistory, Gym, LoggedSet } from './types';
+import { CALIBRATION_MANY, EASY_SMALL, EASY_STEPS, SECONDS_STEP, SMALL } from './tuning';
+import type { BackTo, Exercise, ExerciseHistory, Gym, LoggedSet } from './types';
 
 /**
  * §5.3, §5.4 dumbbells, bands and bodyweight (30 December 2026): light weights and many reps. The
@@ -230,6 +231,123 @@ export function afterFindSet(rungs: Rung[], range: [number, number], reserve: [n
   if (!more) return set.reps < range[0] ? { at, reps: set.reps, reason: `A bit too much: next time ${down.words}.` } : undefined;
   const r = down.weight !== undefined && here.weight !== undefined ? clamp(sameEffort(here.weight, set.reps, set.reserve, down.weight, reserve[0]), range[0], range[1]) : range[0];
   return { at: at - 1, reps: r, reason: `That was hard: next set with ${down.words}.` };
+}
+
+// ---- The easy weeks after a break (§5.4, 31 December 2026) ----
+
+export interface EasySmallInput {
+  rungs: Rung[];
+  step: EasyStep;
+  sets: number;
+  range: [number, number];
+  seconds?: boolean;
+  /** Where to start when it was never done. */
+  start: number;
+  /** The last session, any role. */
+  last?: ExerciseHistory;
+  /** That was before the break. */
+  broke: boolean;
+  /** How many days ago. */
+  days: number;
+  painSinceLast?: boolean;
+}
+
+/**
+ * Light weights in an easy week: lighter than before the break, or with fewer reps where nothing
+ * lighter can be taken. Never done before: the first weight in step 1, and looking for the right
+ * one from step 2 on.
+ */
+export function easySmall(i: EasySmallInput): SmallPlan & { back?: BackTo } {
+  const { rungs, step, sets: n, range, last } = i;
+  const s = EASY_STEPS[step];
+  const [bottom, top] = range;
+  const unit = i.seconds ? 'seconds' : 'reps';
+  const grid = (r: number) => (i.seconds ? Math.max(SECONDS_STEP * 2, Math.round(r / SECONDS_STEP) * SECONDS_STEP) : Math.max(EASY_SMALL.minReps, Math.round(r)));
+  const all = (r: number) => Array<number>(n).fill(r);
+  const what = (at: number, r: number) => (rungs[at].words ? `${rungs[at].words}, ${r} ${unit}` : `${r} ${unit}`);
+  if (!last) {
+    // Bodyweight has nothing lighter to begin with: fewer reps instead.
+    const r = rungs.length === 1 ? grid(bottom * (1 - s.off)) : bottom;
+    return { at: i.start, reps: all(r), mode: 'find', reason: `First time, easy on purpose: ${what(i.start, r)}. Stop early if it gets hard.` };
+  }
+  const end = final(last)!;
+  const lastAt = rungOf(rungs, end);
+  const left = end.reserve;
+  const lastStep = last.easy;
+  const kilos = rungs[0].weight !== undefined;
+  const tooHard = !i.broke && lastStep !== undefined && ((left !== undefined && left < EASY_STEPS[lastStep].ease) || end.reps < last.reps[0]);
+  const easier = (): SmallPlan => {
+    const at = kilos ? Math.max(0, lastAt - 1) : lastAt;
+    const r = at < lastAt ? bottom : grid(end.reps - (i.seconds ? SECONDS_STEP : EASY_SMALL.fewer));
+    return { at, reps: all(r), mode: 'normal', reason: `That was harder than an easy week should be: ${what(at, r)}.` };
+  };
+  const again = (): SmallPlan => ({ at: lastAt, reps: all(end.reps), mode: last.back ? 'normal' : 'find', reason: `Easy on purpose, so the same again: ${what(lastAt, end.reps)}.` });
+  if (tooHard) return { ...easier(), back: last.back };
+  if (!i.broke && (lastStep === step || i.painSinceLast)) return { ...again(), back: last.back };
+
+  const before: BackTo | undefined = !i.broke
+    ? last.back
+    : last.back && (last.back.kg > (end.weight ?? 0) || (!kilos && (last.back.reps ?? 0) > end.reps))
+    ? { ...last.back, days: Math.max(last.back.days ?? 0, i.days) }
+    : { kg: end.weight ?? 0, base: last.base ?? last.reps, reps: end.reps, left, ...(end.band !== undefined && { band: end.band }), days: i.days };
+
+  if (!before) {
+    // Never done before the break: on from the last set.
+    const next = afterEasySet(rungs, range, i.seconds, end, step);
+    if (next) return { at: next.at, reps: all(next.reps), mode: 'find', reason: `10 or more left last time, so ${what(next.at, next.reps)}.` };
+    return again();
+  }
+
+  const lost = lostAt(before.days ?? 0, step);
+  // What the last set before the break says I could do, without the strength lost since.
+  const could = (before.reps ?? bottom) + (before.left ?? EASY_SMALL.leftUnknown);
+  let at: number;
+  let r: number;
+  if (kilos) {
+    let max = strengthOf(before.kg, could, 0) * (1 - lost);
+    // An easy week that wasn't that easy says more than the days do.
+    if (!i.broke && left !== undefined && left < 5 && end.weight !== undefined) max = Math.min(max, strengthOf(end.weight, end.reps, left));
+    const fits = (w: number) => repsWith(max, w) - s.left;
+    at = 0;
+    rungs.forEach((x, k) => x.weight! <= before.kg * (1 - s.off) + 0.001 && fits(x.weight!) >= bottom && (at = k));
+    if (!i.broke) at = Math.max(at, lastAt);
+    const w = rungs[at].weight!;
+    // Nothing lighter to take: fewer reps instead.
+    const share = w > before.kg * (1 - s.off) + 0.001 ? (before.reps ?? bottom) * (1 - s.off) : step === 1 ? bottom : top;
+    r = grid(Math.min(share, Math.floor(fits(w))));
+    if (!i.broke && at === lastAt) r = Math.max(r, end.reps);
+  } else {
+    at = before.band !== undefined ? rungOf(rungs, { band: before.band }) : 0;
+    const now = i.seconds ? Infinity : Math.floor(could - lost * (30 + could)) - s.left;
+    r = Math.min((before.reps ?? bottom) * (1 - s.off), now);
+    // A band easier in the first week, and for as long as the old one leaves too few reps.
+    if (at > 0 && (step === 1 || r < bottom)) {
+      at -= 1;
+      r = step === 1 ? bottom : Math.max(bottom, Math.min(top, before.reps ?? bottom));
+    }
+    r = grid(r);
+    if (!i.broke && at === lastAt) r = Math.max(r, end.reps);
+  }
+  const was = `Before${i.broke ? '' : ' the break'}, it was ${kilos ? `${kg(before.kg)} kg` : `${before.reps} ${unit}`}.`;
+  return { at, reps: all(r), mode: 'normal', reason: `${i.broke ? `${i.days} days off, so easy at first` : step === 2 ? 'Building up' : 'Almost back to normal'}: ${what(at, r)}. ${was}`, back: before };
+}
+
+/**
+ * While finding a weight in the easy weeks, from step 2 on. After "10+": more reps with the same
+ * one, or the next dumbbell if this set shows that I can. From step 3 on also with fewer reps, once
+ * there are no more to add: from 4 to 6 kg is a big step. 5–9 is enough for the week. The next band
+ * waits until the easy weeks are over: nothing says how much heavier it is.
+ */
+export function afterEasySet(rungs: Rung[], range: [number, number], seconds: boolean | undefined, set: LoggedSet, step: EasyStep): { at: number; reps: number } | undefined {
+  if (step === 1 || (set.reserve ?? 0) < CALIBRATION_MANY) return undefined;
+  const at = rungOf(rungs, set);
+  const [here, up] = [rungs[at], rungs[at + 1]];
+  if (!seconds && here.weight !== undefined && up?.weight !== undefined) {
+    const sure = sameEffort(here.weight, set.reps, CALIBRATION_MANY, up.weight, step === 2 ? EASY_STEPS[2].ease : 0);
+    if (sure >= range[0] || (step > 2 && set.reps >= range[1] && sure >= EASY_SMALL.nextFrom)) return { at: at + 1, reps: Math.min(range[0], sure) };
+  }
+  const reps = Math.min(range[1], set.reps + SMALL.more.easy * (seconds ? SECONDS_STEP : 1));
+  return reps > set.reps ? { at, reps } : undefined;
 }
 
 /** §5.4 every set at 25 with 2 or more left, and nothing heavier to take: "12 kg is getting light for this one". */

@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from '../lib/day';
-import { CUT_BREAK_AFTER_WEEKS, GAP_QUESTION_DAYS, PHASE_TRACKING, PHASE_WEEKS, PRESCRIPTIONS, WEIGHT_BAND_PCT } from './tuning';
+import { easySteps, startOver, stepsOf, STEP_WORDS, type EasyStep } from './easy';
+import { CUT_BREAK_AFTER_WEEKS, GAP_QUESTION_DAYS, PHASE_TRACKING, PHASE_WEEKS, WEIGHT_BAND_PCT } from './tuning';
 import type { PhaseType, TrainingPhase } from './types';
 
 /**
@@ -38,6 +39,12 @@ export interface Phase {
    * phases are read (lib/phases.ts), never stored.
    */
   firstWorkout?: string | null;
+  /** §5.4 a Re-entry's easy weeks, one step each. Older ones only know how many weeks (engine/easy.ts). */
+  steps?: EasyStep[];
+  /** I stopped again in the middle: its weeks count from here. */
+  countFrom?: string;
+  /** The workout that put this Re-entry in: discarded without a set, the easy weeks go too. */
+  startedBy?: string;
   /** Planned phases: their place in the plan. */
   order?: number;
   /** Part of the suggested first plan I haven't changed or confirmed yet. */
@@ -170,12 +177,52 @@ export function phaseLine(n: PhaseNow, next: Phase | undefined): string {
   return `${next.resumes ? phaseText(n) : `${PHASE_NAMES[n.phase.type]}, last day`}. ${PHASE_NAMES[next.type]} from tomorrow.`;
 }
 
-/** What the training rules need (§5.4): Re-entry by week, the others by type. */
+/** What the training rules need (§5.4): Re-entry by its step this week, the others by type. */
 export function trainingPhaseOf(n: PhaseNow | undefined): TrainingPhase {
   if (!n) return { type: 'maintain' };
-  if (n.phase.type === 'reentry') return { type: 'reentry', week: Math.min(n.week, PRESCRIPTIONS.reentry.length), weeks: n.weeks ?? PRESCRIPTIONS.reentry.length };
-  return { type: n.phase.type };
+  if (n.phase.type !== 'reentry') return { type: n.phase.type };
+  const steps = stepsOf(n.phase);
+  return { type: 'reentry', step: steps[Math.min(n.week, steps.length) - 1] };
 }
+
+/** §5.4 the easy weeks as they stand today. */
+export interface EasyNow {
+  week: number;
+  weeks: number;
+  step: EasyStep;
+  steps: EasyStep[];
+  /** They begin with my next workout; until then the phase I'm in goes on. */
+  pending: boolean;
+  /** Days since the last workout with real weights. */
+  days?: number;
+}
+
+/**
+ * §5.4 after 10 days or more without real weights the easy weeks begin by themselves, with the
+ * next workout (31 December 2026). In the middle of a Re-entry the table starts over, and steps
+ * I hadn't got to still come. `lastReal`: the last workout with real weights, also one that's
+ * open right now. `mine`: I skipped them or added a week before they began.
+ */
+export function easyNow(phases: Phase[], pauses: Pause[], today: string, lastReal: string | undefined, mine?: { from: string; steps: EasyStep[] }): EasyNow | undefined {
+  const days = lastReal ? daysBetween(lastReal, today) : undefined;
+  if (lastReal && days !== undefined) {
+    const was = phaseOn(phases, lastReal);
+    const open = was?.type === 'reentry' ? stepsOf(was).slice(Math.ceil(activeDays(was, phases, pauses, lastReal) / 7)) : [];
+    const table = easySteps(days).length ? startOver(days, open) : [];
+    const steps = table.length && mine?.from === lastReal ? mine.steps : table;
+    if (steps.length) return { week: 1, weeks: steps.length, step: steps[0], steps, pending: true, days };
+    if (table.length) return undefined;
+  }
+  const n = phaseNow(phases, pauses, today);
+  if (n?.phase.type !== 'reentry') return undefined;
+  const steps = stepsOf(n.phase);
+  const week = Math.min(n.week, steps.length);
+  return { week, weeks: steps.length, step: steps[week - 1], steps, pending: false, days };
+}
+
+/** "Easy week 1 of 3. Half the sets, on purpose." */
+export const easyLabel = (e: EasyNow) => (e.weeks === 1 ? 'One easy week' : `Easy week ${e.week} of ${e.weeks}`);
+export const easyLine = (e: EasyNow) => `${easyLabel(e)}. ${STEP_WORDS[e.step]}`;
 
 /** §2 the expected weight trend per week, in % of bodyweight. Re-entry isn't judged. */
 export const weightBand = (t: PhaseType): readonly [number, number] | undefined => (t === 'reentry' ? undefined : WEIGHT_BAND_PCT[t]);

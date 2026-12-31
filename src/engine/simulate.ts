@@ -2,13 +2,14 @@ import { addDays, daysBetween } from '../lib/day';
 import { presetGym } from './gym';
 import { libraryExercise } from './library';
 import { learnMaintenance, type LearnDay } from './maintenance';
-import { endQuestion, gapQuestion, lastSwitch, notJudged, pauseOn, phaseNow, planned, PHASE_NAMES, trainingPhaseOf, type Pause, type Phase } from './phases';
+import { weeksWords } from './easy';
+import { easyNow, endQuestion, gapQuestion, lastSwitch, notJudged, pauseOn, phaseNow, planned, PHASE_NAMES, trainingPhaseOf, type Pause, type Phase } from './phases';
 import { afterCalibration, calibrationNext, prescribe } from './prescribe';
 import { suggest, weekTrendPct, type ReviewWeek, type Suggestion } from './review';
 import { weekBest } from './strength';
 import { burnOf, dayTargets, tooLittle, type Body, type DayIntake, type Targets } from './targets';
-import { AFTER_PAUSE_NOT_JUDGED_DAYS, BIG_JUMP_PAIN_DAYS, CALIBRATION_MANY, CALIBRATION_REPS, EASY_RESERVE, GAP, LEARN, REENTRY_WEEKS_BY_GAP_DAYS, REVIEW, SNACK_SHARE } from './tuning';
-import type { ExerciseHistory, LoggedSet, PastRecord, PlannedSet } from './types';
+import { AFTER_PAUSE_NOT_JUDGED_DAYS, BIG_JUMP_PAIN_DAYS, CALIBRATION_MANY, CALIBRATION_REPS, EASY_RESERVE, GAP, LEARN, REVIEW, SNACK_SHARE } from './tuning';
+import type { ExerciseHistory, LoggedSet, PastRecord, PlannedSet, TrainingPhase } from './types';
 
 /**
  * §12 the simulation: 16 weeks for made-up users, run through the app's own rules (targets,
@@ -132,6 +133,8 @@ interface Lift {
 
 /** §5.3 how much stronger they were at their old best than today, one of these per person. */
 const OLD_BEST = [1.15, 1.4, 1.8];
+/** What a workout in an easy week leaves in the history (training.ts does the same). */
+const easyRow = (p: TrainingPhase) => (p.type === 'reentry' ? { reentry: true, easy: p.step } : {});
 /** Reps each set takes away from the next one: a set that counts, and a test set, which is easy. */
 const TIRED = { work: 0.7, test: 0.3 };
 /** The first set of a session that counts: the heavy one, never a test set. */
@@ -210,22 +213,13 @@ export function simulate(user: SimUser, seed: number): SimRun {
     const away = user.away && i >= user.away.from && i <= user.away.to;
     if (away && i === user.away!.from) week!.notes.push('Stops: nothing logged from here');
 
-    // Back after disappearing: the gap question, then maybe an easier Re-entry first (§6.7, §5.4).
+    // Back after disappearing: the gap question (§6.7). The easy weeks begin with the next workout (§5.4).
     if (user.away && i === user.away.to + 1) {
       const q = gapQuestion(lastEntry, today, gapAnswered, pauses);
       if (q) {
         gapAnswered = lastEntry;
         week!.notes.push(`Back after ${q.days} days: “${user.away.filed === 'vacation' ? 'Away' : user.away.filed === 'ill' ? 'Ill' : 'Just not logging'}”`);
         if (user.away.filed !== 'not-logging') pauses.push({ id: `gap${i}`, kind: user.away.filed, start: q.from, end: today, level: 'meals', filed: true });
-        const lastReal = [...sessions].pop();
-        const gap = lastReal ? daysBetween(lastReal, today) : 0;
-        if (gap >= GAP.reentryFrom) {
-          let w = 0;
-          for (const g of REENTRY_WEEKS_BY_GAP_DAYS) if (gap >= g.from) w = g.weeks;
-          const held = phaseNow(phases, pauses, today)!.phase;
-          phases.push(phase({ type: 'reentry', start: today, end: day(i + w * 7), weeks: w, resumes: held.id }));
-          week!.notes.push(`${w} easier week${w > 1 ? 's' : ''} first`);
-        }
       }
     }
     // A vacation switched on with Pause, and "Back home?" answered on the return date.
@@ -303,6 +297,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
       // 4 days: bench heavy on Upper A, squat on Lower A. 3 days (rule 3): squat on A, bench on B.
       const kind = threeDay ? QUEUE3[queue % 3] : QUEUE[queue % 4];
       queue++;
+      beginEasy(today, i);
       sessions.push(today);
       week!.sessions++;
       const lift = kind === 'upper-a' || kind === 'full-b' ? lifts[0] : kind === 'lower-a' || kind === 'full-a' ? lifts[1] : undefined;
@@ -343,8 +338,10 @@ export function simulate(user: SimUser, seed: number): SimRun {
   }
 
   const heavyOf = (l: Lift) => {
-    // The set that decides: the heavy one, in the Re-entry the last one. Not the test sets.
-    const hs = l.history.map((h) => ({ h, sets: h.sets.some((s) => s.kind === 'heavy') ? h.sets.filter((s) => s.kind === 'heavy') : h.sets.filter((s) => s.kind === 'work') })).filter((x) => x.sets.length);
+    // The set that decides: the heavy one, in the Re-entry the last one. A test set only when the
+    // workout had nothing else, as in the easy weeks.
+    const of = (h: ExerciseHistory, kind: LoggedSet['kind']) => h.sets.filter((s) => s.kind === kind);
+    const hs = l.history.map((h) => ({ h, sets: [of(h, 'heavy'), of(h, 'work'), of(h, 'calibration')].find((s) => s.length) ?? [] })).filter((x) => x.sets.length);
     return { workouts: hs.length, empty: hs.filter((x) => x.sets.at(-1)!.reserve === 0).length, below: hs.filter((x) => x.sets.some((s) => s.reps < x.h.reps[0])).length };
   };
   const findingOf = (l: Lift) => {
@@ -363,6 +360,17 @@ export function simulate(user: SimUser, seed: number): SimRun {
     return most;
   }
 
+  /** §5.4 the workout after a break begins the easy weeks, and the phase waits for them. */
+  function beginEasy(today: string, i: number) {
+    const easy = easyNow(phases, pauses, today, sessions.at(-1));
+    if (!easy?.pending) return;
+    const { steps, weeks: n } = easy;
+    const now = phaseNow(phases, pauses, today)!;
+    week!.notes.push(`${weeksWords(n)} first`);
+    if (now.phase.type === 'reentry') Object.assign(now.phase, { steps, weeks: n, countFrom: today, end: now.phase.end && day(i + n * 7) });
+    else phases.push(phase({ type: 'reentry', start: today, end: day(i + n * 7), steps, weeks: n, resumes: now.phase.id }));
+  }
+
   function trainLift(l: Lift, today: string, i: number) {
     const e = libraryExercise(l.id)!;
     const n = phaseNow(phases, pauses, today)!;
@@ -377,7 +385,6 @@ export function simulate(user: SimUser, seed: number): SimRun {
       today,
       history: l.history,
       records: [l.record],
-      layoff: 'longer',
       painSinceLast: painSince,
       painLately: pain.some((p) => p.lift === l.id && daysBetween(p.day, today) <= BIG_JUMP_PAIN_DAYS),
       fewerAccessories: n.phase.fewerAccessories,
@@ -413,13 +420,13 @@ export function simulate(user: SimUser, seed: number): SimRun {
     if (p.mode === 'calibrate') {
       for (let s: PlannedSet | undefined = work[0]; s; ) {
         sets.push(does(s));
-        const step = calibrationNext(gym, e, sets);
+        const step = calibrationNext(gym, e, sets, p.finding);
         s = 'next' in step ? { ...s, weight: step.next } : undefined;
       }
       work = afterCalibration(gym, e, p, sets).sets;
     }
     sets.push(...work.map(does));
-    l.history.push({ day: today, exerciseId: l.id, role: 'heavy', reps: p.reps, base: p.base, lighterOff: p.lighterOff, sets, reentry: n.phase.type === 'reentry', back: p.back });
+    l.history.push({ day: today, exerciseId: l.id, role: 'heavy', reps: p.reps, base: p.base, lighterOff: p.lighterOff, sets, ...easyRow(trainingPhaseOf(n)), back: p.back });
     if (user.painFrom !== undefined && i >= user.painFrom && l.id === 'bench' && r.chance(0.5)) pain.push({ day: today, lift: l.id });
   }
 

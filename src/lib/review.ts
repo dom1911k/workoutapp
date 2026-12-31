@@ -202,6 +202,8 @@ export interface ReviewNow {
   plates?: { id: string; text: string }[];
   /** §11: once, after 60 days without a copy outside the phone. */
   backupDays?: number;
+  /** §5.4 easy weeks are running or about to begin: one more is a tap away. */
+  easy?: boolean;
 }
 
 /** Everything the review screen shows, worked out for the week ending on `day`. */
@@ -214,13 +216,14 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
   const weeks = firsts.map((f) => weekOf(d, f, today));
   const learned = await updateLearned(today);
 
-  // Main lifts: the best estimated max each week.
+  // Main lifts: the best estimated max each week. Easy weeks and lighter days say nothing about it (§5.4).
   const history = toHistory(d.sessions, (await db.sets.toArray()) as never);
+  const real = history.filter((h) => !h.easy && !h.lighterWeek);
   const heavyIds = [...new Set(history.filter((h) => h.role === 'heavy' && !h.light).map((h) => h.exerciseId))];
   const lifts = await Promise.all(
     heavyIds.map(async (id) => {
-      const w = firsts.map((f) => weekBest(history.filter((h) => h.exerciseId === id && h.role === 'heavy' && h.day >= f && h.day <= addDays(f, 6)).map((h) => h.sets)));
-      return { name: (await exerciseById(id))?.name ?? id, weeks: w.map((x) => x.best), open: w.map((x) => x.open) };
+      const w = firsts.map((f) => weekBest(real.filter((h) => h.exerciseId === id && h.role === 'heavy' && h.day >= f && h.day <= addDays(f, 6)).map((h) => h.sets)));
+      return { name: (await exerciseById(id))?.name ?? id, weeks: w.map((x) => x.best), open: w.map((x) => x.open), heaviest: w.map((x) => x.heaviest) };
     }),
   );
 
@@ -259,6 +262,7 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
 
   const input: ReviewInput = {
     phase: { type: st.now.phase.type, day: st.now.day, tracking: st.now.tracking },
+    easy: d.sessions.some((s) => s.easy && s.day >= first && s.day <= addDays(first, 6)),
     weeks,
     lifts,
     pain,
@@ -285,6 +289,7 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
     cards: reviewCards(input),
     suggestion: suggest(input),
     learned: learned.value,
+    easy: !!st.easy,
     plates,
     backupDays: backupDays !== undefined && backupDays >= 60 && !shownBackup ? backupDays : undefined,
   };

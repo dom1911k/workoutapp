@@ -10,6 +10,7 @@ import { Button, Empty, Screen, Section, Skeleton } from '../components/ui';
 import { lengthText, type Activity } from '../engine/activities';
 import { bandsByLevel } from '../engine/gym';
 import { programme, template } from '../engine/programme';
+import { CALIBRATION_MANY } from '../engine/tuning';
 import type { Gym, Size } from '../engine/types';
 import { activities } from '../lib/activities';
 import { addDays, dayKey, weekStart } from '../lib/day';
@@ -153,7 +154,7 @@ function EditSetSheet({ row, weighted, onClose }: { row: SetRow; weighted: boole
     <Sheet title="Correct this set" onClose={onClose}>
       {weighted && <NumberField label="Weight" unit="kg" value={weight} onChange={setWeight} />}
       <NumberField label="Reps" decimal={false} value={reps} onChange={setReps} />
-      <ReserveChips value={reserve} onChange={setReserve} test={row.kind === 'calibration'} />
+      <ReserveChips value={reserve} onChange={setReserve} test={row.kind === 'calibration' || row.reserve === CALIBRATION_MANY} />
       <div className="flex gap-2">
         <Button
           kind="fill"

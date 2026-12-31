@@ -30,7 +30,7 @@ import { targetsFor as phaseTargets } from './targets';
 export async function setup(returnDay: string) {
   await saveProfile({ id: 'me', height: 183, birthYear: 1991, sex: 'male', weight: 86.4, activity: 'some' });
   await saveGym(presetGym(), true);
-  await saveSettings({ ...defaultSettings(returnDay), layoff: 'longer', reentryWeeks: 3 });
+  await saveSettings({ ...defaultSettings(returnDay), layoff: 'w4to8', reentryWeeks: 3 });
   await setMeta('setupDone', true);
   await setMeta('gymChecked', true);
   await setMeta('defaultsSeen', true);
@@ -65,7 +65,7 @@ export async function setup(returnDay: string) {
   await m('Chicken wrap from the shop', [['Wrap', 520, 32]], { lunch: 5 });
   await m('Skyr with banana', [['Skyr 250 g', 160, 27], ['Banana', 100, 1]], { snack: 4 });
   // Stage 3: Re-entry from the return, the suggested plan after it, and the goals that come with it.
-  await startPhases(3, returnDay);
+  await startPhases([1, 2, 3], returnDay);
   await ensureGoals(returnDay);
 }
 
@@ -73,12 +73,14 @@ export async function setup(returnDay: string) {
 export async function session(templateId: string, size: 'full' | 'short' = 'full') {
   const t = template(templateId)!;
   // A believable comeback: the real max starts near what calibration finds (about half the old
-  // best) and climbs 1 % of it a session; "how many more" is answered from it, as a person would.
+  // best) and climbs 1 % of it a session; "how many more" is answered from it, as a person would,
+  // while finding the weight too.
   const k = await db.sessions.where('status').equals('done').count();
   const real = (lift: string) => ({ bench: 117, squat: 140, ohp: 73, deadlift: 165 } as Record<string, number>)[lift] * (0.52 + 0.01 * k);
-  const left = (lift: string, w: number | undefined, reps: number, fallback: number) => {
+  const left = (lift: string, w: number | undefined, reps: number, fallback: number, finding = false) => {
     if (!w || !real(lift)) return fallback;
-    return Math.max(0, Math.min(5, Math.round(E1RM_DIVISOR * (real(lift) / w - 1) - reps)));
+    const room = Math.max(0, Math.round(E1RM_DIVISOR * (real(lift) / w - 1) - reps));
+    return finding && room >= 10 ? 10 : Math.min(5, room);
   };
   const id = await startSession(await planSession(t, size));
   let s = (await db.sessions.get(id)) as unknown as SessionRow;
@@ -87,12 +89,10 @@ export async function session(templateId: string, size: 'full' | 'short' = 'full
     const x = current(s, sets);
     if (!x) break;
     const calib = x.set.kind === 'calibration';
-    // Finding the weight: plenty left until about 60% of the old best, then 3.
-    const easy = calib && (x.set.weight ?? 0) < ({ bench: 40, squat: 50, ohp: 27.5, deadlift: 60 } as Record<string, number>)[x.item.exerciseId];
     // Dumbbells and bands as planned; the barbell to the top of its range.
     const small = isSmall((await exerciseById(x.item.exerciseId))!);
     const top = x.set.kind === 'warmup' || calib || small ? x.set.reps : x.item.reps[1];
-    const r = await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: top, reserve: x.set.ask || calib ? (calib ? (easy ? 10 : 3) : left(x.item.exerciseId, x.set.weight, top, x.item.reserve[1])) : undefined });
+    const r = await logSet(s, x, { weight: x.set.weight, band: x.set.band, reps: top, reserve: x.set.ask || calib ? left(x.item.exerciseId, x.set.weight, top, calib ? 3 : x.item.reserve[1], calib) : undefined });
     s = r.session;
   }
   const done = await finishSession(s);
@@ -102,7 +102,7 @@ export async function session(templateId: string, size: 'full' | 'short' = 'full
   return id;
 }
 
-type Me = (x: { name: string; kind: string; reps: number; weight?: number; band?: string; day: string; before: number }) => { reps: number; room: number; left: number; max?: number };
+type Me = (x: { name: string; kind: string; reps: number; weight?: number; band?: string; day: string; before: number; ten: boolean }) => { reps: number; room: number; left: number; max?: number };
 /**
  * One finished workout by someone with a strength of their own (scripts/lived.mjs puts them in the
  * page as `rackMe`): they do what Rack asks as far as they can, and answer from what was really
@@ -116,7 +116,7 @@ export async function train(templateId: string) {
   for (let n = 0; n < 80; n++) {
     const x = current(s, await setsOf(id));
     if (!x) break;
-    const q = { name: x.item.name, kind: x.set.kind, reps: x.set.reps, weight: x.set.weight, band: x.set.band, day: s.day, before: did.filter((d) => d.name === x.item.name && d.kind !== 'warmup').length };
+    const q = { name: x.item.name, kind: x.set.kind, reps: x.set.reps, weight: x.set.weight, band: x.set.band, day: s.day, before: did.filter((d) => d.name === x.item.name && d.kind !== 'warmup').length, ten: x.set.kind === 'calibration' || (x.item.mode === 'find' && !!x.item.finding) };
     const m = me(q);
     const r = await logSet(s, x, { weight: q.weight, band: q.band, reps: m.reps });
     const asked = !!x.set.ask || x.set.kind === 'calibration';
@@ -187,6 +187,12 @@ export const today = () => dayKey();
 export const queue = (id = 'upper-lower') => programme(id).sessions.map((s) => s.id);
 export async function openSession(templateId: string) {
   return startSession(await planSession(template(templateId)!, 'full'));
+}
+/** §5.4 no easy weeks: straight into the Cut, as for someone who never stopped. */
+export async function noEasyWeeks(day: string) {
+  await saveSettings({ ...defaultSettings(day), layoff: 'under10d', reentryWeeks: 0 });
+  await db.phases.clear();
+  await startPhases([], day);
 }
 /** The same set-up note on every exercise, or none (scripts/done-check.mjs). */
 export async function notes(text: string) {

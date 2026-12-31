@@ -105,7 +105,8 @@ export async function storyPage(phaseId: string, today = dayKey()): Promise<Stor
   const row = timelineRows(phases, pauses, trend(d.weigh), today).find((r) => r.phase.id === phaseId);
   if (!row) return undefined;
   const { start, last } = row;
-  const history = toHistory(d.sessions, (await db.sets.where('day').between(start, last, true, true).toArray()) as never);
+  // §5.4 a break in the middle of a phase says nothing about how the lifts went in it.
+  const history = toHistory(d.sessions, (await db.sets.where('day').between(start, last, true, true).toArray()) as never).filter((h) => row.phase.type === 'reentry' || !(h.easy || h.lighterWeek));
   const story = phaseStory({
     type: row.phase.type,
     start,

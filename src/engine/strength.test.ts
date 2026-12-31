@@ -58,10 +58,10 @@ describe('estimated max (§5.3)', () => {
   it('a week whose best had 5 or more left is only "at least this much"', () => {
     const found = [{ kind: 'work' as const, weight: 52.5, reps: 6, reserve: 0 }];
     const easy = [{ kind: 'work' as const, weight: 42.5, reps: 9 }, { kind: 'work' as const, weight: 42.5, reps: 9, reserve: 5 }];
-    expect(weekBest([found])).toEqual({ best: 63, open: false });
-    expect(weekBest([easy])).toEqual({ best: expect.closeTo(59.5), open: true });
-    expect(weekBest([easy, found])).toEqual({ best: 63, open: false });
-    expect(weekBest([])).toEqual({ best: undefined, open: false });
+    expect(weekBest([found])).toMatchObject({ best: 63, open: false });
+    expect(weekBest([easy])).toMatchObject({ best: expect.closeTo(59.5), open: true });
+    expect(weekBest([easy, found])).toMatchObject({ best: 63, open: false });
+    expect(weekBest([])).toMatchObject({ best: undefined, open: false });
   });
 });
 
@@ -85,11 +85,8 @@ describe('current level (§5.3)', () => {
 });
 
 describe('first guess from old records (§5.3)', () => {
-  it('65 % under 4 weeks, 60 % at 4–8 weeks, 50 % beyond', () => {
-    expect(firstGuess(100, 'under4w')).toBe(65);
-    expect(firstGuess(100, 'w4to8')).toBe(60);
-    expect(firstGuess(100, 'm2to6')).toBe(50);
-    expect(firstGuess(100, 'longer')).toBe(50);
+  it('half of it, however recent the last workout was: the old best can be from years ago (31 December 2026)', () => {
+    expect(firstGuess(100)).toBe(50);
   });
   it('best record: weight × reps from memory counts with no reserve', () => {
     expect(bestRecord([{ exerciseId: 'bench', weight: 90, reps: 5, when: 'summer 2023', exact: false }])).toBeCloseTo(105);

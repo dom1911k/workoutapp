@@ -3,6 +3,7 @@ import { useLiveQuery } from '../lib/live';
 import type { Nav } from '../App';
 import { Seg, TextField } from '../components/inputs';
 import { toast } from '../components/Toast';
+import { onceMore } from '../components/TrainCards';
 import { Button, Choice, KV, Screen, Section, Skeleton } from '../components/ui';
 import { SIZE_MINUTES } from '../engine/tuning';
 import { dayKey } from '../lib/day';
@@ -80,6 +81,11 @@ export function ReviewScreen({ nav }: { nav: Nav }) {
     <Screen title="Weekly review" meta={`Week from ${new Date(`${r.first}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`} onBack={nav.back}>
       <Section label="Training">
         <p className="text-[17px] leading-snug">{r.cards.training}</p>
+        {r.easy && (
+          <Button kind="fill" className="w-full" onClick={onceMore}>
+            One more easy week
+          </Button>
+        )}
       </Section>
       <Section label="Food">
         <p className="text-[17px] leading-snug">{r.cards.food}</p>

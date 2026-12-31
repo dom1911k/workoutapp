@@ -470,7 +470,8 @@ async function cleanStart() {
     await click(phone, 'Backup');
     await click(phone, 'Clean start…');
   };
-  const goButton = phone.getByRole('button', { name: 'Back up, then start' });
+  const goButton = phone.getByRole('button', { name: /^(Back up, then start|Choose above)$/ });
+  const lastTrained = phone.getByRole('radio', { name: '4–8 weeks ago' });
   await phoneTab(phone, 'Train');
   await click(phone, 'Get ready');
   await phone.waitForSelector('text=Feeling ok today');
@@ -509,6 +510,8 @@ async function cleanStart() {
   await phoneTab(phone, 'Today');
   await page();
   await phone.waitForTimeout(500);
+  check('Clean start: not before I say when I last trained', await goButton.isDisabled());
+  await lastTrained.click();
   await shot(phone, 'clean-ask');
   await goButton.click();
   await phone.getByText('Nothing was deleted').waitFor();

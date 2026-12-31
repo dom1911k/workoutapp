@@ -1,9 +1,11 @@
 import { addDays } from '../lib/day';
+import type { EasyStep } from './easy';
 import { presetGym } from './gym';
 import { libraryExercise } from './library';
 import { adjustAfterSet, afterCalibration, barIsLight, calibrationNext, prescribe } from './prescribe';
 import { rng } from './simulate';
 import { gettingLight, isSmall, ladder, rungOf } from './small';
+import { CALIBRATION_MANY } from './tuning';
 import type { ExerciseHistory, LoggedSet, Role, TrainingPhase } from './types';
 
 /**
@@ -69,7 +71,8 @@ export interface LightRun {
   sessions: LightSession[];
 }
 
-const phaseAt = (week: number): TrainingPhase => (week <= 4 ? { type: 'reentry', week } : { type: 'maintain', week: week - 4 }) as TrainingPhase;
+/** Four easy weeks, one session each, then the normal rules. */
+const phaseAt = (week: number): TrainingPhase => (week <= 4 ? { type: 'reentry', step: week as EasyStep } : { type: 'maintain' });
 
 export function simulateLight(person: Person, x: LightExercise, seed: number, weeks = 16, gym = presetGym()): LightRun {
   const r = rng(seed * 7919 + x.id.length * 131 + Math.round(person.of * 100));
@@ -82,7 +85,7 @@ export function simulateLight(person: Person, x: LightExercise, seed: number, we
   for (let w = 1; w <= weeks; w++) {
     const today = addDays('2027-01-12', (w - 1) * 7);
     const phase = phaseAt(w);
-    const p = prescribe({ gym, exercise: e, role: x.role, phase, today, history, records: [], layoff: 'longer', breakDays: 4 });
+    const p = prescribe({ gym, exercise: e, role: x.role, phase, today, history, records: [], breakDays: 4 });
     const form = 1 + r.normal(0.03);
     let plan = p.sets.filter((s) => s.kind !== 'warmup');
     const planned = plan.map((s) => s.reps);
@@ -95,18 +98,18 @@ export function simulateLight(person: Person, x: LightExercise, seed: number, we
       const reps = Math.max(1, Math.min(s.reps, Math.floor(can)));
       const real = Math.floor(can) - reps;
       const said = reps < s.reps ? 0 : Math.max(0, Math.min(5, real + Math.round(r.normal(0.6))));
-      const set: LoggedSet = { kind: s.kind, weight: s.weight, band: s.band, reps, reserve: s.ask ? said : undefined };
+      const set: LoggedSet = { kind: s.kind, weight: s.weight, band: s.band, reps, reserve: s.ask ? (p.finding && real >= CALIBRATION_MANY ? CALIBRATION_MANY : said) : undefined };
       sets.push(set);
       // A dumbbell in a heavy slot finds its weight with test sets, like a barbell lift (session.ts does the same).
       if (s.kind === 'calibration') {
-        const step = calibrationNext(gym, e, sets);
+        const step = calibrationNext(gym, e, sets, p.finding);
         plan = [...plan.slice(0, k + 1), ...('next' in step ? [{ ...s, weight: step.next }] : afterCalibration(gym, e, p, sets).sets)];
         continue;
       }
       const a = adjustAfterSet(gym, e, p, phase, set, k < plan.length - 1);
       if (a) plan = plan.map((q, j) => (j > k ? { ...q, weight: a.weight ?? q.weight, band: a.band ?? q.band, reps: a.reps ?? q.reps } : q));
     }
-    const h: ExerciseHistory = { day: today, exerciseId: x.id, role: x.role, reps: p.reps, base: p.base, sets, reentry: phase.type === 'reentry', back: p.back };
+    const h: ExerciseHistory = { day: today, exerciseId: x.id, role: x.role, reps: p.reps, base: p.base, sets, ...(phase.type === 'reentry' && { reentry: true, easy: phase.step }), back: p.back };
     history.push(h);
     // In a heavy slot the heavy set decides, not the lighter ones after it.
     const end = sets.find((s) => s.kind === 'heavy') ?? sets.at(-1)!;

@@ -3,6 +3,8 @@
  * the app, the database or the phone.
  */
 
+import type { EasyStep } from './easy';
+
 // ---- Equipment (§4 step 2) ----
 
 export interface PlatePair {
@@ -138,7 +140,7 @@ export type Size = 'full' | 'short' | 'minimum';
 export type PhaseType = 'reentry' | 'cut' | 'maintain' | 'build' | 'peak';
 
 /** Cut trains like Maintain (§5.4 table); Build and Peak have their own rows. */
-export type TrainingPhase = { type: 'reentry'; week: number; weeks: number } | { type: 'maintain' | 'cut' | 'build' | 'peak' };
+export type TrainingPhase = { type: 'reentry'; /** Which of the easy weeks' steps this week is (§5.4). */ step: EasyStep } | { type: 'maintain' | 'cut' | 'build' | 'peak' };
 
 // ---- History ----
 
@@ -176,13 +178,15 @@ export interface ExerciseHistory {
   light?: boolean;
   /** Done with "3 seconds down, 1 second pause" (§5.4). */
   slow?: boolean;
-  /** Part of a lighter week: progress is decided from the session before it. */
+  /** Part of a lighter week, or a lighter day because I was very sore: progress is decided from the session before it. */
   lighterWeek?: boolean;
+  /** Done in an easy week after a break (§5.4): its step. */
+  easy?: EasyStep;
   /** The way back after a break (§5.4): set while the lift is below its weight from before it. */
   back?: BackTo;
 }
 
-/** §5.4 after a break (changed 21 December 2026): the weight to climb back to. */
+/** §5.4 after a break (changed 31 December 2026): the weight to climb back to, one plate step a session at most. */
 export interface BackTo {
   /** The heavy set's weight before the break, kg. */
   kg: number;
@@ -190,10 +194,13 @@ export interface BackTo {
   base: [number, number];
   /** The estimated max before the break. */
   level?: number;
-  /** 14–27 days off ('short') or 28 or more ('reentry'). */
-  kind: 'short' | 'reentry';
-  /** The lighter first session after the break. */
-  first?: boolean;
+  /** The heaviest set from before had this many reps and this many left (dumbbells, bands and bodyweight). */
+  reps?: number;
+  left?: number;
+  /** The band it was, if it was one; `kg` is 0 then. */
+  band?: string;
+  /** How many days it was. */
+  days?: number;
 }
 
 /** One set as the workout screen shows it before it's done. */

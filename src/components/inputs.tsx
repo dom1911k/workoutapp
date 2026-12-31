@@ -11,17 +11,19 @@ const pill = (on: boolean) => (on ? 'bg-pick text-on-pick' : 'active:bg-line');
  * A row of choices in one round track, the chosen one a filled pill. 48 dp, or 56 on the workout
  * screen. An option can have a second line (`sub`), like the minutes of a session's size.
  */
-export function Seg<T extends string | number>({ options, value, onChange, big, fit, className = '' }: {
+export function Seg<T extends string | number>({ options, value, onChange, big, fit, label, className = '' }: {
   options: { value: T; label: ReactNode; sub?: ReactNode }[];
   value: T | undefined;
   onChange: (v: T) => void;
   big?: boolean;
   /** Never cut a label short: the row grows (and scrolls sideways) instead. */
   fit?: boolean;
+  /** What it's about, for screen readers. */
+  label?: string;
   className?: string;
 }) {
   return (
-    <div className={`flex rounded-[34px] bg-fill p-[5px] ${fit ? 'w-max min-w-full' : ''} ${className}`} role="radiogroup">
+    <div className={`flex rounded-[34px] bg-fill p-[5px] ${fit ? 'w-max min-w-full' : ''} ${className}`} role="radiogroup" aria-label={label}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -49,7 +51,7 @@ export const Switch = ({ on }: { on: boolean }) => (
 );
 
 /** §5.4 an answer in words: "3", "5+"; in a test set "5–9" and "10+" (§5.3). */
-export const leftText = (n: number, test?: boolean) => (test ? (n >= CALIBRATION_MANY ? `${CALIBRATION_MANY}+` : n >= EASY_RESERVE ? `${EASY_RESERVE}–${CALIBRATION_MANY - 1}` : `${n}`) : n >= EASY_RESERVE ? `${EASY_RESERVE}+` : `${n}`);
+export const leftText = (n: number, test?: boolean) => (n >= CALIBRATION_MANY ? `${CALIBRATION_MANY}+` : n < EASY_RESERVE ? `${n}` : test ? `${EASY_RESERVE}–${CALIBRATION_MANY - 1}` : `${EASY_RESERVE}+`);
 
 /** §5.4: "How many more could you have done?" 0–5+, in a test set up to 10+. The chosen one is filled, and named for screen readers. */
 export function ReserveChips({ value, onChange, test, label = 'How many more could you have done?' }: { value: number | undefined; onChange: (n: number) => void; test?: boolean; label?: string }) {

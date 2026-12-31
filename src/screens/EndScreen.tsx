@@ -60,9 +60,12 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
         <p className="py-10 text-[18px]">This workout no longer exists.</p>
       </GreenPage>
     );
-  const { s, lines, o } = data;
+  const { s, o } = data;
+  // An easy week shows what was done, so an exercise that only got its warm-up isn't on the list.
+  const lines = s.easy ? data.lines.filter((l) => l.done || l.instead || l.item.pain) : data.lines;
   const minutes = Math.max(1, Math.round(((s.endedAt ?? s.touchedAt) - s.startedAt) / 60000));
-  const records = lines.filter((l) => l.record);
+  // §5.4 an easy week is easy on purpose: no records, no steps up, nothing to beat.
+  const records = s.easy ? [] : lines.filter((l) => l.record);
   const small = 'text-[15px] leading-snug text-soft';
 
   return (
@@ -95,18 +98,22 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
       )}
       {lines.map(({ item, light }) => light && <LightCard key={item.key} item={item} light={light} />)}
       <section className="surface px-5 pt-4 pb-1">
-        <h2 className="pb-2 text-[15px] font-medium tracking-normal text-soft">{lines.length ? 'Next time' : 'Nothing was logged.'}</h2>
+        {s.easy && lines.length ? (
+          <h2 className="pb-3 text-[19px] leading-tight tracking-[-0.02em]">Enough for today. Next time about the same.</h2>
+        ) : (
+          <h2 className="pb-2 text-[15px] font-medium tracking-normal text-soft">{lines.length ? 'Next time' : 'Nothing was logged.'}</h2>
+        )}
         {lines.map(({ item, instead, done, next, plan, up }) => (
           <div key={item.key} className="border-t border-line py-[13px]">
             <div className="flex items-baseline justify-between gap-2.5">
               <p className="min-w-0 text-[17px] leading-snug font-bold tracking-[-0.012em]">{item.name}</p>
               <p className="shrink-0 text-[15px] font-semibold text-soft">
-                {up !== undefined && <span aria-label="goes up to">↑ </span>}
-                {instead ? null : (plan ?? done)}
+                {up !== undefined && !s.easy && <span aria-label="goes up to">↑ </span>}
+                {instead ? null : s.easy ? done : (plan ?? done)}
               </p>
             </div>
             {instead && <p className={small}>From next time: {instead.toLowerCase()}.</p>}
-            {!instead && (item.pain || next) && <p className={small}>{item.pain ? 'Pain was logged here: no step up next time.' : next!.reason}</p>}
+            {!instead && (item.pain || (next && !s.easy)) && <p className={small}>{item.pain ? 'Pain was logged here: no step up next time.' : next!.reason}</p>}
           </div>
         ))}
       </section>

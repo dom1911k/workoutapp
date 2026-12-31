@@ -1,22 +1,22 @@
 import { libraryExercise } from '../engine/library';
-import { adjustAfterSet, afterCalibration, barIsLight, calibrationNext, oneSetFewer, prescribe, warmups, type Mode, type Prescription } from '../engine/prescribe';
+import type { EasyStep } from '../engine/easy';
+import { adjustAfterSet, afterCalibration, barIsLight, calibrationNext, oneSetFewer, prescribe, warmups, type Finding, type Mode, type Prescription } from '../engine/prescribe';
 import { fullBar, loadsFor, roundDown } from '../engine/plates';
 import { fill, harderOptions, sized, template, type FilledBlock } from '../engine/programme';
 import { learnedPace, minutesLeft, type Pace, type Readiness } from '../engine/queue';
 import { gettingLight, isSmall, ladder } from '../engine/small';
-import { REST_S, USUAL_TESTS } from '../engine/tuning';
+import { EASY_STEPS, REST_S, USUAL_TESTS } from '../engine/tuning';
 import type { BackTo, Exercise, ExerciseHistory, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot, TrainingPhase } from '../engine/types';
 import { dayKey } from './day';
 import { db, newId, setMeta } from './db';
 import { addDays, daysBetween } from './day';
-import { steer } from './phases';
+import { beginEasyWeeks, forgetEasyWeeks, reentryLabel, steer } from './phases';
 import { lightenList } from './review';
 import {
   activeGym,
   doneSessions,
   exerciseById,
   fillContext,
-  getSettings,
   historyFor,
   noRecord,
   outgrownAsked,
@@ -24,12 +24,13 @@ import {
   painSinceLast,
   pastRecords,
   slowOn,
-  type TrainingSettings,
 } from './training';
 
 /** What the training rules need from the phase and the weekly review, read once per plan. */
 export interface TrainCtx {
   phase: TrainingPhase;
+  /** §5.4 the easy week's step. */
+  easy?: EasyStep;
   label: string;
   lighterWeek: boolean;
   /** Review rule 7: one accessory set fewer for the rest of the phase. */
@@ -45,7 +46,8 @@ export async function trainCtx(day: string): Promise<TrainCtx> {
   const done = await doneSessions();
   return {
     phase: st.training,
-    label: st.label,
+    easy: st.easy?.step,
+    label: st.easy?.pending ? reentryLabel(st.easy) : st.label,
     lighterWeek: st.lighterWeek,
     fewerAccessories: !!st.now?.phase.fewerAccessories,
     lighten: Object.fromEntries((await lightenList(day)).map((l) => [l.exerciseId, l.kg])),
@@ -88,6 +90,8 @@ export interface PlanItem {
   lighterOff?: number;
   /** The way back after a break (§5.4), copied into the history when it's done. */
   back?: BackTo;
+  /** Finding the weight is the workout itself, with so many sets (§5.3 in the easy weeks). */
+  finding?: Finding;
   workSets: number;
   sets: PlannedSet[];
   reason: string;
@@ -127,6 +131,10 @@ export interface SessionRow {
   gymId: string;
   readiness?: Readiness;
   items: PlanItem[];
+  /** §5.4 done in an easy week after a break: its step. */
+  easy?: EasyStep;
+  /** §5.6 a bit sore: nothing goes up. Very: "Lighter today", which counts like a lighter week. */
+  sore?: 'bit' | 'very';
   lighterWeek?: boolean;
   /** A band or bodyweight session on a break: doesn't count as real weights. */
   lightOnly?: boolean;
@@ -166,7 +174,7 @@ const needsSafety = (e: Exercise) => SAFETY.has(e.id);
 /** The last day this exercise was done with real weights in this role. */
 const lastReal = (history: ExerciseHistory[], role: Role) => history.filter((h) => h.role === role && !h.light).map((h) => h.day).sort().pop();
 
-async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gym: Gym, s: TrainingSettings, today: string, c: TrainCtx, slot?: Slot): Promise<PlanItem> {
+async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gym: Gym, today: string, c: TrainCtx, sore?: SessionRow['sore'], slot?: Slot): Promise<PlanItem> {
   const history = await historyFor(e.id);
   const records = await pastRecords(e.id);
   const slow = (await slowOn())[e.id];
@@ -179,13 +187,13 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
     today,
     history,
     records,
-    layoff: s.layoff,
     painSinceLast: await painSinceLast(e, history, role),
     painLately: await painLately(e, history, today),
     lighterWeek: c.lighterWeek,
     fewerAccessories: c.fewerAccessories,
     lighten: c.lighten[e.id],
     breakDays: breakDays(c.realDays, lastReal(history, role), today),
+    sore,
   });
   const seen = history.length > 0 || (await db.exercisePrefs.get(e.id)) !== undefined;
   return {
@@ -205,6 +213,7 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
     reserve: p.reserve,
     lighterOff: p.lighterOff,
     back: p.back,
+    finding: p.finding,
     workSets: p.workSets,
     sets: p.sets,
     reason: p.reason,
@@ -218,8 +227,7 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
 }
 
 /** The plan for a session from the programme, every size included, ready to save. */
-export async function planSession(t: SessionTemplate, size: Size, readiness?: Readiness, fewerSets = false): Promise<SessionRow> {
-  const s = (await getSettings())!;
+export async function planSession(t: SessionTemplate, size: Size, readiness?: Readiness, fewerSets = false, sore?: SessionRow['sore']): Promise<SessionRow> {
   const today = dayKey();
   const gym = await activeGym();
   const ctx = await fillContext(gym);
@@ -231,7 +239,7 @@ export async function planSession(t: SessionTemplate, size: Size, readiness?: Re
   for (const [b, block] of blocks.entries()) {
     const sizes: Size[] = ['full', ...(short.has(block) ? (['short'] as Size[]) : []), ...(min.has(block) ? (['minimum'] as Size[]) : [])];
     for (const f of block) {
-      let item = await itemFor(f.exercise, f.slot.role, b, sizes, gym, s, today, c, f.slot);
+      let item = await itemFor(f.exercise, f.slot.role, b, sizes, gym, today, c, sore, f.slot);
       if (fewerSets) item = { ...item, ...pick(oneSetFewer(asPrescription(item))) };
       items.push(item);
     }
@@ -250,6 +258,8 @@ export async function planSession(t: SessionTemplate, size: Size, readiness?: Re
     gymId: gym.id,
     readiness,
     items,
+    easy: c.easy,
+    sore,
     lighterWeek: c.lighterWeek || undefined,
     lightOnly: !gym.barbell && gym.dumbbells.kind === 'none' ? true : undefined,
     fewerSets: fewerSets || undefined,
@@ -261,7 +271,8 @@ export async function planFree(): Promise<SessionRow> {
   const gym = await activeGym();
   const today = dayKey();
   const now = Date.now();
-  return { id: newId(), day: today, startedAt: now, touchedAt: now, status: 'active', name: 'Free session', size: 'full', phase: (await steer(today)).label, gymId: gym.id, items: [], free: true };
+  const c = await trainCtx(today);
+  return { id: newId(), day: today, startedAt: now, touchedAt: now, status: 'active', name: 'Free session', size: 'full', phase: c.label, gymId: gym.id, items: [], easy: c.easy, free: true };
 }
 
 const asPrescription = (i: PlanItem): Prescription => ({
@@ -274,13 +285,16 @@ const asPrescription = (i: PlanItem): Prescription => ({
   reserve: i.reserve,
   lighterOff: i.lighterOff,
   back: i.back,
+  finding: i.finding,
   workSets: i.workSets,
   reason: i.reason,
   last: i.last,
 });
 const pick = (p: Prescription) => ({ sets: p.sets, workSets: p.workSets });
 
+/** The first one after a break begins the easy weeks (§5.4). */
 export async function startSession(row: SessionRow) {
+  await beginEasyWeeks(row.id, row.day);
   await db.sessions.put(row as never);
   return row.id;
 }
@@ -313,7 +327,8 @@ export function newJustDone(s: SessionRow, sets: SetRow[]): PlanItem | undefined
  * §5.7 about how many minutes this workout still takes, in one of its sizes: the same calculation
  * on Today, on Train, on the start screen and in the workout (30 December 2026; the first three
  * used to show a fixed length). While a weight is being found only the next test set is planned,
- * so the usual number of them and the work sets after them are added.
+ * so the usual number of them and the work sets after them are added. In the easy weeks the sets
+ * to find it are the workout, so there it's never more than those.
  */
 export function minutesOf(s: SessionRow, sets: SetRow[], pace: Pace, size = s.size): number {
   const n = { warmups: 0, main: 0, accessory: 0, test: 0 };
@@ -328,6 +343,10 @@ export function minutesOf(s: SessionRow, sets: SetRow[], pace: Pace, size = s.si
     const open = item.sets.filter((x) => x.kind === 'calibration').length - did.length;
     // Found, and that was the only work set; with the last answer still missing it isn't found yet.
     if (!open && did[did.length - 1]?.reserve !== undefined) continue;
+    if (item.finding) {
+      n.test += Math.max(0, item.finding.most - did.length - open);
+      continue;
+    }
     n.test += Math.max(0, (item.tests ?? USUAL_TESTS.known) - did.length - open);
     n[mine] += item.workSets - 1;
   }
@@ -467,7 +486,7 @@ async function react(s: SessionRow, x: Slotted, row: SetRow, all: SetRow[]): Pro
   const setItem = (item: PlanItem) => ({ ...s, items: s.items.map((i) => (i.key === item.key ? item : i)) });
 
   if (x.item.mode === 'calibrate' && row.kind === 'calibration') {
-    const step = calibrationNext(gym, e, mine);
+    const step = calibrationNext(gym, e, mine, x.item.finding);
     const kept = x.item.sets.slice(0, x.idx + 1);
     // The answer decides; until then the same set again stands in for the next one. Twice without
     // an answer is enough for today: the test sets would never end.
@@ -494,15 +513,18 @@ async function react(s: SessionRow, x: Slotted, row: SetRow, all: SetRow[]): Pro
   return { session: setItem({ ...x.item, sets }), note: adj.reason };
 }
 
-/** §5.3 "What would you manage for 8, easily?": the test sets start there, after the empty bar and one or two on the way. */
+/** §5.3 "What would you manage for 8, easily?": the test sets start there, after the empty bar and one or two on the way. In the first two easy weeks below it (§5.4). */
 export async function startTestAt(s: SessionRow, item: PlanItem, w: number): Promise<SessionRow> {
   const e = await exerciseById(item.exerciseId);
   const test = item.sets.find((x) => x.kind === 'calibration');
   if (!e || !test) return s;
   const gym = await activeGym();
-  const start = roundDown(loadsFor(gym, e.load === 'barbell' ? 'barbell' : 'dumbbell'), w);
+  const start = roundDown(loadsFor(gym, e.load === 'barbell' ? 'barbell' : 'dumbbell'), w * (1 - easyOff(s)));
   return updateItem(s, item.key, { sets: [...warmups(gym, e, 'light', start), { ...test, weight: start }], askFirst: undefined });
 }
+
+/** How much under a weight I name myself an easy week starts. */
+export const easyOff = (s: SessionRow) => (s.easy && s.easy < 3 ? EASY_STEPS[s.easy].off : 0);
 
 /** Undo the last set: it's deleted, and whatever it changed in the plan goes back. */
 export async function undoLast(s: SessionRow): Promise<SessionRow | undefined> {
@@ -556,9 +578,8 @@ export async function doNext(s: SessionRow, key: string): Promise<SessionRow> {
 export async function swapItem(s: SessionRow, key: string, exerciseId: string, once = false): Promise<SessionRow> {
   const old = s.items.find((i) => i.key === key)!;
   const e = (await exerciseById(exerciseId))!;
-  const settings = (await getSettings())!;
   const gym = await activeGym();
-  const fresh = { ...(await itemFor(e, old.role, old.block, old.sizes, gym, settings, s.day, await trainCtx(s.day), old.slot)), ...(once ? { once } : {}) };
+  const fresh = { ...(await itemFor(e, old.role, old.block, old.sizes, gym, s.day, await trainCtx(s.day), s.sore, old.slot)), ...(once ? { once } : {}) };
   const started = (await setsOf(s.id)).some((x) => x.itemKey === key);
   const items = s.items.flatMap((i) => (i.key !== key ? [i] : started ? [{ ...i, ended: true }, fresh] : [fresh]));
   const session = { ...s, items };
@@ -569,10 +590,9 @@ export async function swapItem(s: SessionRow, key: string, exerciseId: string, o
 /** Add an exercise to a free session (or any session). */
 export async function addExercise(s: SessionRow, exerciseId: string, role: Role = 'accessory'): Promise<SessionRow> {
   const e = (await exerciseById(exerciseId))!;
-  const settings = (await getSettings())!;
   const gym = await activeGym();
   const block = Math.max(0, ...s.items.map((i) => i.block + 1));
-  const item = await itemFor(e, role, block, ['full', 'short', 'minimum'], gym, settings, s.day, await trainCtx(s.day));
+  const item = await itemFor(e, role, block, ['full', 'short', 'minimum'], gym, s.day, await trainCtx(s.day), s.sore);
   const session = { ...s, items: [...s.items, item] };
   await saveSession(session);
   return session;
@@ -584,6 +604,7 @@ export async function finishSession(s: SessionRow): Promise<SessionRow> {
   const sets = await setsOf(s.id);
   if (!sets.length) {
     await db.sessions.delete(s.id);
+    await forgetEasyWeeks(s.id);
     return { ...s, status: 'discarded' };
   }
   const session: SessionRow = { ...s, status: 'done', endedAt: Math.max(s.touchedAt, ...sets.map((x) => x.at)) };
@@ -596,6 +617,7 @@ export async function discardSession(s: SessionRow) {
     await db.sets.where('sessionId').equals(s.id).delete();
     await db.sessions.delete(s.id);
   });
+  await forgetEasyWeeks(s.id);
 }
 
 /** The template a session came from, if any. */
@@ -616,7 +638,6 @@ export const exerciseOf = (i: PlanItem) => libraryExercise(i.exerciseId);
 export async function nextPrescription(exerciseId: string, role: Role, day = dayKey()): Promise<Prescription | undefined> {
   const e = await exerciseById(exerciseId);
   if (!e) return undefined;
-  const s = (await getSettings())!;
   const gym = await activeGym();
   const history = await historyFor(e.id);
   const c = await trainCtx(addDays(day, 1));
@@ -630,7 +651,6 @@ export async function nextPrescription(exerciseId: string, role: Role, day = day
     ahead: true,
     history,
     records: await pastRecords(e.id),
-    layoff: s.layoff,
     painSinceLast: await painSinceLast(e, history, role),
     painLately: await painLately(e, history, day),
     lighterWeek: c.lighterWeek,
@@ -667,8 +687,9 @@ export interface Outgrown {
   slow: boolean;
 }
 
-/** Did this workout show that the weight has run out for an exercise? Asked once per exercise, on the end screen. */
+/** Did this workout show that the weight has run out for an exercise? Asked once per exercise, on the end screen, and not in the easy weeks: nothing new there (§5.4). */
 export async function outgrown(s: SessionRow, item: PlanItem): Promise<Outgrown | undefined> {
+  if (s.easy) return undefined;
   const e = await exerciseById(item.exerciseId);
   const h = (await historyFor(item.exerciseId)).find((x) => x.sessionId === s.id && x.role === item.role);
   if (!e || !h || item.pain || (await outgrownAsked())[e.id]) return undefined;

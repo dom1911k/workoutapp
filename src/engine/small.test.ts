@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { EasyStep } from './easy';
 import { presetGym } from './gym';
 import { libraryExercise } from './library';
 import { adjustAfterSet, prescribe, type PrescribeInput } from './prescribe';
@@ -10,7 +11,7 @@ import type { ExerciseHistory, LoggedSet, Role, TrainingPhase } from './types';
 const gym = presetGym();
 const ex = (id: string) => libraryExercise(id)!;
 const MAINTAIN: TrainingPhase = { type: 'maintain' };
-const RE = (week: number): TrainingPhase => ({ type: 'reentry', week, weeks: 3 });
+const RE = (step: EasyStep): TrainingPhase => ({ type: 'reentry', step });
 type S = [number | string | undefined, number, number?];
 const past = (id: string, day: string, sets: S[], o: Partial<ExerciseHistory> & { role?: Role } = {}): ExerciseHistory => ({
   day,
@@ -21,7 +22,7 @@ const past = (id: string, day: string, sets: S[], o: Partial<ExerciseHistory> & 
   ...o,
 });
 const next = (id: string, history: ExerciseHistory[], o: Partial<PrescribeInput> = {}) =>
-  prescribe({ gym, exercise: ex(id), role: 'accessory', phase: MAINTAIN, today: '2027-02-20', history, records: [], layoff: 'longer', breakDays: 4, ...o });
+  prescribe({ gym, exercise: ex(id), role: 'accessory', phase: MAINTAIN, today: '2027-02-20', history, records: [], breakDays: 4, ...o });
 const sets = (p: ReturnType<typeof next>) => p.sets.map((s) => [s.weight ?? s.band, s.reps]);
 /** A finding that's over, so the last answer decides. */
 const found = (id: string, w: number) => past(id, '2027-02-06', [[w, 10], [w, 10], [w, 10, 2]]);

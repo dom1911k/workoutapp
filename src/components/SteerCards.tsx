@@ -132,7 +132,7 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
           2 weeks maintain
         </Button>
         <Button kind="fill" onClick={go('extend')}>
-          2 weeks longer
+          {n.phase.type === 'reentry' ? 'One more easy week' : '2 weeks longer'}
         </Button>
         <Button kind="fill" onClick={go('later')}>
           Ask me later

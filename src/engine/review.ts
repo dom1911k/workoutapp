@@ -38,10 +38,14 @@ export interface LiftWeeks {
   weeks: (number | undefined)[];
   /** Weeks whose best is only "at least this much" (5 or more left): lower than before says nothing. */
   open?: boolean[];
+  /** The most on the bar in each week (31 December 2026): with more than the week before, a lift isn't down. */
+  heaviest?: (number | undefined)[];
 }
 
 export interface ReviewInput {
   phase: { type: PhaseType; day: number; tracking: Tracking };
+  /** §5.4 the week had workouts of an easy week after a break: the lifts aren't compared. */
+  easy?: boolean;
   /** Weeks oldest first, the review week last; up to 4. */
   weeks: ReviewWeek[];
   lifts: LiftWeeks[];
@@ -107,12 +111,13 @@ export function outsideBand(type: PhaseType, weeks: ReviewWeek[], n: number): 'l
 
 /** Really less than the week before, not just another weight and other reps. */
 const lower = (a: number, b: number) => b < a * (1 - LIFT_WORD.down);
+/** Did week k go down from the one before? With 5 or more left nobody knows what I could have done, and a heavier bar isn't a weaker week: heavier with fewer reps is how the plan goes up. */
+const fell = (l: LiftWeeks, k: number) => lower(l.weeks[k - 1]!, l.weeks[k]!) && !l.open?.[k] && !((l.heaviest?.[k] ?? 0) > (l.heaviest?.[k - 1] ?? Infinity));
 /** A lift is falling when its best got lower two weeks running (rule 7). */
 export function falling(l: LiftWeeks, weeks = REVIEW.liftsFallingWeeks): boolean {
-  const w = l.weeks.slice(-(weeks + 1));
-  if (w.length < weeks + 1 || w.some((x) => x === undefined)) return false;
-  const open = l.open?.slice(-(weeks + 1)) ?? [];
-  for (let i = 1; i < w.length; i++) if (!lower(w[i - 1]!, w[i]!) || open[i]) return false;
+  const n = l.weeks.length;
+  if (n < weeks + 1 || l.weeks.slice(-(weeks + 1)).some((x) => x === undefined)) return false;
+  for (let k = n - weeks; k < n; k++) if (!fell(l, k)) return false;
   return true;
 }
 const liftWord = (l: LiftWeeks): 'up' | 'holding' | 'down' | undefined => {
@@ -120,8 +125,8 @@ const liftWord = (l: LiftWeeks): 'up' | 'holding' | 'down' | undefined => {
   if (a === undefined || b === undefined) return undefined;
   if (b > a * (1 + LIFT_WORD.up)) return 'up';
   // An easy week isn't a weaker one: with 5 or more left nobody knows what I could have done.
-  if (lower(a, b)) return l.open?.at(-1) ? undefined : 'down';
-  return 'holding';
+  if (lower(a, b) && l.open?.at(-1)) return undefined;
+  return fell(l, l.weeks.length - 1) ? 'down' : 'holding';
 };
 
 /** The four cards' text: training, food, weight (the suggestion is the fourth). */
@@ -132,7 +137,8 @@ export function reviewCards(i: ReviewInput): ReviewCards {
   const parts = [['up', 'up'], ['holding', 'holding'], ['down', 'down']]
     .map(([k, label]) => (group(k).length ? `${list(group(k))} ${label}` : ''))
     .filter(Boolean);
-  const training = `${w.sessions} session${w.sessions === 1 ? '' : 's'} this week.${parts.length ? ` ${cap(parts.join(', '))}.` : ''}`;
+  const n = `${w.sessions} session${w.sessions === 1 ? '' : 's'} this week`;
+  const training = i.easy ? `${n}, easy on purpose. Your lifts aren’t compared yet.` : `${n}.${parts.length ? ` ${cap(parts.join(', '))}.` : ''}`;
 
   let food: string;
   if (i.phase.tracking === 'off') food = 'Food tracking is off in this phase.';
@@ -188,9 +194,9 @@ export function suggest(i: ReviewInput): Suggestion {
       change: !i.tooLittle.snackOn,
     };
 
-  // 3. Under 3 sessions two weeks in a row: make it smaller. Never "try harder".
+  // 3. Under 3 sessions two weeks in a row: make it smaller. Never "try harder". In an easy week it is smaller already.
   const fresh = !i.smallerSince || (prev && prev.monday >= i.smallerSince);
-  if (prev && fresh && w.sessions < REVIEW.fewSessions && prev.sessions < REVIEW.fewSessions && w.activeDays === 7 && prev.activeDays === 7) {
+  if (prev && fresh && !i.easy && w.sessions < REVIEW.fewSessions && prev.sessions < REVIEW.fewSessions && w.activeDays === 7 && prev.activeDays === 7) {
     const smaller: Suggestion['smaller'] = [];
     if (i.size === 'full') smaller.push('short');
     else if (i.size === 'short') smaller.push('minimum');
