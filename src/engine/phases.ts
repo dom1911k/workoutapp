@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from '../lib/day';
 import { easySteps, startOver, stepsOf, STEP_WORDS, type EasyStep } from './easy';
-import { CUT_BREAK_AFTER_WEEKS, GAP_QUESTION_DAYS, PHASE_TRACKING, PHASE_WEEKS, WEIGHT_BAND_PCT } from './tuning';
+import { CUT_BREAK_AFTER_WEEKS, CUT_QUESTION_DAYS, CUT_RATES, GAP_QUESTION_DAYS, PHASE_TRACKING, PHASE_WEEKS, WEIGHT_BAND_PCT } from './tuning';
 import type { PhaseType, TrainingPhase } from './types';
 
 /**
@@ -29,6 +29,8 @@ export interface Phase {
   fullUntil?: string;
   /** Protein per kg, if I changed it (1.6–2.2). */
   proteinPerKg?: number;
+  /** §6.5 how fast a Cut goes; not answered yet: gentle. */
+  pace?: CutPace;
   /** Calories added to the phase's target by the review or by hand (can be negative). */
   kcalAdjust?: number;
   /** An inserted Re-entry or maintenance break: the phase that continues after it. */
@@ -232,6 +234,12 @@ export function bandKg(t: PhaseType, kg: number): [number, number] | undefined {
   const b = weightBand(t);
   return b ? [Math.round(b[0] * kg) / 100, Math.round(b[1] * kg) / 100] : undefined;
 }
+
+export type CutPace = keyof typeof CUT_RATES;
+/** "about 0.3 kg a week": what a pace means at my weight. Without a weight, in percent. */
+export const paceWords = (pace: CutPace, kg?: number) => (kg ? `about ${(Math.round(kg * CUT_RATES[pace] * 10) / 10).toFixed(1)} kg a week` : `${Math.round(CUT_RATES[pace] * 10000) / 100} % of your weight a week`);
+/** §6.5 a Cut that has just begun and hasn't been asked how fast it should go. */
+export const asksPace = (n: PhaseNow | undefined): boolean => !!n && !n.paused && n.phase.type === 'cut' && !n.phase.pace && n.day <= CUT_QUESTION_DAYS;
 
 /** "about 0.4–0.6 kg less a week" / "roughly flat" / "within 0.2 kg either way". */
 export function expectedWords(t: PhaseType, kg?: number): string {

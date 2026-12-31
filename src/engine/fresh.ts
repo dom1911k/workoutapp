@@ -39,7 +39,8 @@ export function changedLately(slot: string, now: string, done: SlotDone[], chose
 /**
  * Every accessory of the programme with one alternative for its slot: one my gear allows, that I
  * like or find fine, that isn't in the programme already and spares every sore area. Main lifts and
- * their lighter versions aren't accessories. `without`: how many accessories have none to offer.
+ * their lighter versions aren't accessories. A slot that evens out the sets (31 December 2026) only
+ * gets something of the same kind, or the hamstrings would be short again. `without`: how many accessories have none to offer.
  */
 export function freshOptions(p: Programme, c: FillContext, o: { avoid: Joint[]; changed: (slot: string, exerciseId: string) => boolean }): { options: FreshOption[]; without: number } {
   const sessions = p.sessions.map((t) => ({ t, blocks: fill(t, c) }));
@@ -55,7 +56,7 @@ export function freshOptions(p: Programme, c: FillContext, o: { avoid: Joint[]; 
         const partner = block.filter((x) => x !== f).flatMap((x) => [x.exercise, ...options.filter((y) => y.slot === x.slot.key).map((y) => y.other)]);
         const other = o.changed(f.slot.key, f.exercise.id)
           ? undefined
-          : candidates(f.slot, c).find((e) => !taken.has(e.id) && !e.main && !tooLight(c.gym, e) && !e.joints.some((j) => avoid.has(j)) && !(barbellSetup(e) && partner.some(barbellSetup)));
+          : candidates(f.slot, c).find((e) => !taken.has(e.id) && !e.main && (!f.slot.before || e.pattern === f.exercise.pattern) && !tooLight(c.gym, e) && !e.joints.some((j) => avoid.has(j)) && !(barbellSetup(e) && partner.some(barbellSetup)));
         if (!other) {
           without++;
           continue;

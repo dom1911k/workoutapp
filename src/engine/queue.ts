@@ -1,5 +1,5 @@
 import { addDays, daysBetween, weekStart } from '../lib/day';
-import { DEFAULT_SET_PACE_S, LIGHTER_WEEK_AFTER_WEEKS, READINESS_LOW_COUNT, SESSIONS_PER_WEEK } from './tuning';
+import { DEFAULT_SET_PACE_S, LIGHTER_WEEK_AFTER_WEEKS, LIGHTER_WEEK_VERY_SORE, READINESS_LOW_COUNT, SESSIONS_PER_WEEK } from './tuning';
 import type { Programme, SessionTemplate } from './types';
 
 /**
@@ -81,9 +81,32 @@ export function otherHalf(p: Programme, t: SessionTemplate): SessionTemplate | u
 // ---- Lighter week (§5.4) ----
 
 /**
- * Offered after 6 weeks of steady training (3 or more sessions in each), or earlier if two main
- * lifts dropped twice and I've been feeling run down. Counted since the last lighter week or
- * the start of training.
+ * §5.4 how many workouts in a row, up to the newest, I said "Very" before (31 December 2026).
+ * `said`: every day and half of the body I said it for. Putting the workout off for another day and
+ * saying it again is still the same workout. Easy weeks end the count: they have their own offer.
+ */
+export function verySoreInARow(workouts: { day: string; templateId?: string; easy?: boolean }[], said: { day: string; half: string }[]): number {
+  const list = workouts.filter((w) => w.templateId).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const half = (id?: string) => halfOf(id) ?? 'full';
+  const last = list.at(-1);
+  // Said, and not trained since: that's one already.
+  let n = said.some((x) => !last || x.day > last.day || (x.day === last.day && x.half !== half(last.templateId))) ? 1 : 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const w = list[i];
+    if (w.easy || !said.some((x) => x.half === half(w.templateId) && x.day <= w.day && (i === 0 || x.day > list[i - 1].day))) break;
+    n++;
+  }
+  return n;
+}
+
+/** Why a lighter week is offered. */
+export type LighterWhy = 'dropping' | 'sore' | 'weeks';
+
+/**
+ * Only when I need one (31 December 2026): two main lifts dropped twice while I felt run down, I
+ * said "Very" sore before two workouts in a row, or 12 steady weeks (3 or more sessions in each)
+ * without a break. Counted since the last lighter week or the start of training; easy weeks after
+ * a break aren't steady ones, so `sessions` comes without them.
  */
 export function lighterWeekDue(o: {
   today: string;
@@ -91,8 +114,11 @@ export function lighterWeekDue(o: {
   since: string;
   mainLiftsDroppingTwice: number;
   runDownSessions: number;
-}): boolean {
-  if (o.mainLiftsDroppingTwice >= 2 && o.runDownSessions >= 2) return true;
+  /** Workouts in a row, up to the newest, that I was very sore before. */
+  verySoreInARow: number;
+}): LighterWhy | undefined {
+  if (o.mainLiftsDroppingTwice >= 2 && o.runDownSessions >= 2) return 'dropping';
+  if (o.verySoreInARow >= LIGHTER_WEEK_VERY_SORE) return 'sore';
   let monday = weekStart(o.today);
   let steady = 0;
   for (let w = 0; w < 52; w++) {
@@ -102,7 +128,7 @@ export function lighterWeekDue(o: {
     if (n >= 3) steady++;
     else break;
   }
-  return steady >= LIGHTER_WEEK_AFTER_WEEKS;
+  return steady >= LIGHTER_WEEK_AFTER_WEEKS ? 'weeks' : undefined;
 }
 
 // ---- Time left (§5.7) ----

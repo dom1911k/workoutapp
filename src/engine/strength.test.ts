@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestOf, bestRecord, currentLevel, estimatedMax, firstGuess, weekBest, weightFor } from './strength';
+import { bestOf, bestRecord, currentLevel, estimatedMax, firstGuess, standsStill, weekBest, weightFor } from './strength';
 import type { ExerciseHistory } from './types';
 
 const h = (day: string, sets: [number, number, number?][], light = false): ExerciseHistory => ({
@@ -91,5 +91,24 @@ describe('first guess from old records (§5.3)', () => {
   it('best record: weight × reps from memory counts with no reserve', () => {
     expect(bestRecord([{ exerciseId: 'bench', weight: 90, reps: 5, when: 'summer 2023', exact: false }])).toBeCloseTo(105);
     expect(bestRecord([])).toBeUndefined();
+  });
+});
+
+describe('a main lift that stands still (§5.4, 31 December 2026)', () => {
+  const day = (n: number) => new Date(Date.UTC(2027, 2, 1) + n * 86_400_000).toISOString().slice(0, 10);
+  // Once a week, day 0 to 49.
+  const weeks = (kgs: number[]) => kgs.map((kg, i) => h(day(i * 7), [[kg, 5, 2]]));
+  it('the same for 6 weeks: yes. One step up in that time, or not 6 weeks yet: no', () => {
+    expect(standsStill(weeks([60, 60, 60, 57.5, 60, 60, 60, 60]), day(50))).toBe(true);
+    expect(standsStill(weeks([60, 60, 60, 60, 60, 60, 60, 62.5]), day(50))).toBe(false);
+    expect(standsStill(weeks([60, 60, 60, 60]), day(22))).toBe(false);
+  });
+  it('one rep more counts as moving, and too few heavy sessions say nothing', () => {
+    expect(standsStill([...weeks([60, 60, 60, 60, 60, 60, 60]), h(day(49), [[60, 6, 2]])], day(50))).toBe(false);
+    expect(standsStill([h(day(0), [[60, 5, 2]]), h(day(20), [[60, 5, 2]]), h(day(40), [[60, 5, 2]])], day(50))).toBe(false);
+  });
+  it('the way back after a break never counts', () => {
+    const back = weeks([80, 60, 60, 60, 62.5, 65, 67.5, 70]).map((x, i) => (i > 0 && i < 4 ? { ...x, easy: 1 as const } : x));
+    expect(standsStill(back, day(50))).toBe(false);
   });
 });

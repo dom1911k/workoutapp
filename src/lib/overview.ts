@@ -1,14 +1,15 @@
-import { lighterWeekDue, lowDay, nextInQueue, queueFrom, sameMusclesAsYesterday, weekDots, type DoneSession } from '../engine/queue';
+import { lighterWeekDue, lowDay, nextInQueue, queueFrom, sameMusclesAsYesterday, verySoreInARow, weekDots, type DoneSession, type LighterWhy } from '../engine/queue';
 import { programme as programmeById, fill } from '../engine/programme';
-import { bestOf } from '../engine/strength';
-import type { EasyNow } from '../engine/phases';
-import { STALE_SESSION_HOURS } from '../engine/tuning';
+import { loadsFor, stepSize } from '../engine/plates';
+import { bestOf, standsStill } from '../engine/strength';
+import { PHASE_NAMES, type EasyNow } from '../engine/phases';
+import { SECOND_HEAVY, STALE_SESSION_HOURS } from '../engine/tuning';
 import type { Programme, SessionTemplate, Size } from '../engine/types';
 import { addDays, dayKey, daysBetween } from './day';
 import { db, getMeta } from './db';
 import { activeSession, minutesOf, paceNow, planSession, type SessionRow } from './session';
 import { reentryLabel, sameWeekOffer, steer } from './phases';
-import { asDone, doneSessions, fillContext, getSettings, noRecord, toHistory, type TrainingSettings } from './training';
+import { asDone, doneSessions, fillContext, getSettings, noRecord, secondHeavy, toHistory, type TrainingSettings } from './training';
 
 /** A session left open this long is asked about next time: Finish it or Discard (§5.7). */
 export const STALE_MS = STALE_SESSION_HOURS * 60 * 60 * 1000;
@@ -40,7 +41,9 @@ export interface Overview {
   easy?: EasyNow;
   /** §5.6 "Very" sore twice in this easy week → offer it once more; put away with this key. */
   sameWeek?: string;
-  lighterWeekOffer: boolean;
+  lighterWeekOffer?: LighterWhy;
+  /** §5.4 the next workout's main lift has stood still for 6 weeks: "A second heavy set?" */
+  secondHeavy?: { id: string; name: string };
   lighterWeek: boolean;
   /** Muscles the next session shares with yesterday's. */
   sameMuscles: string[];
@@ -67,24 +70,40 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
   const st = await steer(today);
   const phase = st.training;
 
-  // Lighter week: offered after 6 steady weeks, or two main lifts dropping twice while run down.
+  // Lighter week, only when I need one. What came before the last one is dealt with.
+  const since = settings.lighterWeekCountFrom ?? settings.returnDay;
   const history = toHistory(done, (await db.sets.toArray()) as never);
   const heavyIds = [...new Set(history.filter((h) => h.role === 'heavy').map((h) => h.exerciseId))];
   const dropping = heavyIds.filter((id) => {
-    const last3 = history.filter((h) => h.exerciseId === id && h.role === 'heavy' && !h.light && !h.easy && !h.lighterWeek).slice(-3).map((h) => bestOf(h.sets) ?? 0);
+    const last3 = history.filter((h) => h.exerciseId === id && h.role === 'heavy' && h.day >= since && !h.light && !h.easy && !h.lighterWeek).slice(-3).map((h) => bestOf(h.sets) ?? 0);
     return last3.length === 3 && last3[2] < last3[1] && last3[1] < last3[0];
   }).length;
-  const runDown = done.filter((s) => s.day >= addDays(today, -14) && s.readiness && lowDay(s.readiness)).length;
+  const runDown = done.filter((s) => s.day >= since && s.day >= addDays(today, -14) && s.readiness && lowDay(s.readiness)).length;
   const lighterDismissed = await getMeta<string | null>('lighterWeekDismissed', null);
   const lighterWeek = st.lighterWeek;
+  const said = ((await db.readiness.where('day').aboveOrEqual(since).toArray()) as unknown as { day: string; sore?: string; half?: string }[]).filter((r) => r.sore === 'very');
   const lighterWeekOffer =
-    phase.type !== 'reentry' &&
-    !lighterWeek &&
-    !(lighterDismissed && daysBetween(lighterDismissed, today) < 14) &&
-    lighterWeekDue({ today, sessions: lite.filter((_, i) => !done[i].lightOnly), since: settings.lighterWeekCountFrom ?? settings.returnDay, mainLiftsDroppingTwice: dropping, runDownSessions: runDown });
+    phase.type === 'reentry' || lighterWeek || (lighterDismissed && daysBetween(lighterDismissed, today) < 14)
+      ? undefined
+      : lighterWeekDue({
+          today,
+          sessions: lite.filter((_, i) => !done[i].lightOnly && !done[i].easy),
+          since,
+          mainLiftsDroppingTwice: dropping,
+          runDownSessions: runDown,
+          verySoreInARow: verySoreInARow(done.filter((s) => !s.lightOnly && s.day >= since).map((s) => ({ day: s.day, templateId: s.templateId, easy: !!s.easy })), said.map((r) => ({ day: r.day, half: r.half ?? 'full' }))),
+        });
 
   const ctx = await fillContext();
   const planned = fill(next, ctx).flat();
+  // §5.4 "A second heavy set?" Not in a Cut, and not when the last 6 weeks were partly one.
+  const main = planned.find((f) => f.slot.role === 'heavy' && f.exercise.load === 'barbell')?.exercise;
+  const cutLately = done.some((s) => s.day > addDays(today, -7 * SECOND_HEAVY.weeks) && s.phase.startsWith(PHASE_NAMES.cut));
+  const lift = main && history.filter((h) => h.exerciseId === main.id);
+  const still =
+    main && lift && phase.type !== 'reentry' && phase.type !== 'cut' && !lighterWeek && !lighterWeekOffer && !cutLately && !(await secondHeavy())[main.id] &&
+    stepSize(loadsFor(ctx.gym, 'barbell'), Math.max(...lift.slice(-3).flatMap((h) => h.sets.map((x) => x.weight ?? 0)))) > 0 &&
+    standsStill(lift, today);
   const nextMuscles = [...new Set(planned.flatMap((f) => f.exercise.muscles))];
   const prefsCard = !(await getMeta('prefsCardDone', false)) && daysBetween(settings.returnDay, today) < 14;
   const recordsCard = done.length > 0 && !(await getMeta('recordsCardDone', false)) && (await db.pastRecords.count()) === 0 && !Object.keys(await noRecord()).length;
@@ -114,6 +133,7 @@ export async function trainOverview(now = Date.now()): Promise<Overview | undefi
     easy: st.easy,
     sameWeek: await sameWeekOffer(st),
     lighterWeekOffer,
+    secondHeavy: still ? { id: main.id, name: main.name } : undefined,
     lighterWeek,
     sameMuscles: trainedToday ? [] : sameMusclesAsYesterday(lite, today, nextMuscles),
     prefsCard,

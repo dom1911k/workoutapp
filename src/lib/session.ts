@@ -2,9 +2,9 @@ import { libraryExercise } from '../engine/library';
 import type { EasyStep } from '../engine/easy';
 import { adjustAfterSet, afterCalibration, barIsLight, calibrationNext, oneSetFewer, prescribe, warmups, type Finding, type Mode, type Prescription } from '../engine/prescribe';
 import { fullBar, loadsFor, roundDown } from '../engine/plates';
-import { fill, harderOptions, sized, template, type FilledBlock } from '../engine/programme';
+import { candidates, fill, harderOptions, sized, template, type FilledBlock } from '../engine/programme';
 import { learnedPace, minutesLeft, type Pace, type Readiness } from '../engine/queue';
-import { gettingLight, isSmall, ladder } from '../engine/small';
+import { gettingLight, isSmall, ladder, tooHard } from '../engine/small';
 import { EASY_STEPS, REST_S, USUAL_TESTS } from '../engine/tuning';
 import type { BackTo, Exercise, ExerciseHistory, Gym, LoadType, LoggedSet, PlannedSet, Role, SessionTemplate, SetKind, Size, Slot, TrainingPhase } from '../engine/types';
 import { dayKey } from './day';
@@ -23,6 +23,7 @@ import {
   painLately,
   painSinceLast,
   pastRecords,
+  secondHeavy,
   slowOn,
 } from './training';
 
@@ -183,6 +184,7 @@ async function itemFor(e: Exercise, role: Role, block: number, sizes: Size[], gy
     exercise: e,
     role,
     slow,
+    twoHeavy: (await secondHeavy())[e.id] === 'yes',
     phase: c.phase,
     today,
     history,
@@ -646,6 +648,7 @@ export async function nextPrescription(exerciseId: string, role: Role, day = day
     exercise: e,
     role,
     slow: (await slowOn())[e.id],
+    twoHeavy: (await secondHeavy())[e.id] === 'yes',
     phase: c.phase,
     today: day,
     ahead: true,
@@ -686,6 +689,17 @@ export interface Outgrown {
   /** "3 seconds down" is possible too. */
   slow: boolean;
 }
+
+/** §5.4 an exercise with an easier version, and not even about 10 in one go: offered once, in an easy week too. */
+export async function easierOne(s: SessionRow, item: PlanItem): Promise<Exercise | undefined> {
+  const e = await exerciseById(item.exerciseId);
+  if (!e?.easier || !item.slot || item.pain || (await outgrownAsked())[easierKey(e.id)]) return undefined;
+  const h = (await historyFor(e.id)).find((x) => x.sessionId === s.id && x.role === item.role);
+  const c = await fillContext();
+  return h && tooHard(h) ? candidates(item.slot, c).find((x) => x.id === e.easier) : undefined;
+}
+/** The two offers of one exercise are asked once each. */
+export const easierKey = (exerciseId: string) => `${exerciseId}/easier`;
 
 /** Did this workout show that the weight has run out for an exercise? Asked once per exercise, on the end screen, and not in the easy weeks: nothing new there (§5.4). */
 export async function outgrown(s: SessionRow, item: PlanItem): Promise<Outgrown | undefined> {

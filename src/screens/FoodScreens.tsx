@@ -158,7 +158,7 @@ export function EatingScreen({ nav }: { nav: Nav }) {
   const pk = perKg ?? saved;
   const changed = Math.abs(pk - saved) > 0.01;
   const factor = ACTIVITY_FACTOR[b.activity ?? ACTIVITY_DEFAULT];
-  const preview = t ? dayTargets(b, type, { proteinPerKg: pk, kcalAdjust: ph?.kcalAdjust, burnAdjust: adjust, tracking: t.tracking }) : undefined;
+  const preview = t ? dayTargets(b, type, { proteinPerKg: pk, kcalAdjust: ph?.kcalAdjust, pace: ph?.pace, burnAdjust: adjust, tracking: t.tracking }) : undefined;
   return (
     <Screen title="Targets" subtitle="A first guess from a formula. Your weigh-ins and complete days correct it, through the weekly review." onBack={nav.back}>
       <Section label="Set by your phase" right={st.label}>
@@ -242,7 +242,7 @@ const WEEKDAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturd
 
 const PHASE_EATS: Record<string, string> = {
   reentry: 'Re-entry: eat what you burn. Weight isn’t judged yet.',
-  cut: 'Cut: lose about 0.5 % of your weight a week. Never more than 20 % under what you burn, never under what your body needs at rest.',
+  cut: 'Cut: lose a little every week. Never more than 20 % under what you burn, never under what your body needs at rest.',
   maintain: 'Maintain: eat what you burn and keep your weight.',
   build: 'Build: about 5 % more than you burn, for slow, steady gains.',
   peak: 'Peak: eat what you burn, so the heavy sessions have fuel.',

@@ -1503,6 +1503,101 @@ try {
       await Promise.all([quick(), first(), weeks(), cut()]);
     }),
   );
+  // ---- 31 December 2026, the science check: three new exercises, a gentler Cut, why this way ----
+  await Promise.all(
+    (ONLY && ONLY !== '14' ? [] : SCHEMES).map(async (scheme) => {
+      const fresh = async (day, time, how, arg = day) => {
+        const ctx = await browser.newContext({ ...CTX, colorScheme: scheme });
+        await ctx.addInitScript(() => localStorage.setItem('rack.demo', '1'));
+        const page = await ctx.newPage();
+        page.on('console', (m) => m.type() === 'error' && console.log(`console error: ${m.text()}`));
+        await page.clock.setFixedTime(at(day, time));
+        await page.goto(url);
+        await page.waitForFunction(() => window.rackDemo);
+        await page.evaluate(how, arg);
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        return page;
+      };
+      const changes = async () => {
+        const page = await fresh('2027-03-02', '17:30', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.noEasyWeeks(d), await window.rackDemo.maintain(), await window.rackDemo.spread()));
+        await tap(page, /^Train$/);
+        await shots(page, 'spread-train', scheme, 2);
+        await tap(page, /^Programme$/);
+        await page.getByRole('button', { name: 'Why this way?' }).scrollIntoViewIfNeeded();
+        await page.waitForTimeout(200);
+        await page.screenshot({ path: `${out}/app-why-line-${scheme}.png` });
+        order.push('why-line');
+        await tap(page, 'Why this way?');
+        await shots(page, 'why', scheme, 5);
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await tap(page, /^Train$/);
+        await tap(page, /^Exercises$/);
+        await page.getByRole('button', { name: /^Band leg curl/ }).first().click();
+        await page.waitForTimeout(400);
+        await shots(page, 'depth', scheme, 1);
+        await page.context().close();
+      };
+      const pushups = async (name, set) => {
+        const page = await fresh('2027-03-02', '18:00', async ([d, set]) => (await window.rackDemo.setup(d), await window.rackDemo.noEasyWeeks(d), await window.rackDemo.almost('upper-a', { 'push-up': set })), ['2027-03-02', set]);
+        await page.getByRole('button', { name: /^Done/ }).click();
+        await page.waitForTimeout(400);
+        await tap(page, /^Finish$/);
+        await shots(page, name, scheme, 1);
+        await page.context().close();
+      };
+      const cut = async () => {
+        const page = await fresh('2027-03-02', '12:30', async (d) => (await window.rackDemo.setup(d), await window.rackDemo.noEasyWeeks(d), await window.rackDemo.maintain()));
+        await tap(page, /^Progress$/);
+        await tap(page, /^Phases$/);
+        await tap(page, 'Change phase');
+        await tap(page, 'Cut', 'radio');
+        await shots(page, 'cut-change', scheme, 1);
+        await page.evaluate(async (d) => await window.rackDemo.cut(d, true), '2027-03-02');
+        await page.goto(url);
+        await page.waitForSelector('main h1');
+        await page.waitForTimeout(400);
+        await shots(page, 'cut-row', scheme, 1);
+        await page.getByRole('button', { name: /^Your Cut starts/ }).first().click();
+        await page.waitForTimeout(400);
+        await shots(page, 'cut-ask', scheme, 1);
+        await tap(page, 'Cut like this');
+        await tap(page, /^Progress$/);
+        await tap(page, /^Phases$/);
+        await shots(page, 'cut-phase', scheme, 2);
+        await page.context().close();
+      };
+      const offers = async () => {
+        const page = await fresh('2027-03-02', '17:30', async (d) => {
+          await window.rackDemo.setup('2027-01-05');
+          await window.rackDemo.noEasyWeeks('2027-01-05');
+          await window.rackDemo.maintain();
+          await window.rackDemo.stoodStill('upper-a', d, 7);
+        });
+        await tap(page, /^Train$/);
+        await shots(page, 'second-heavy', scheme, 1);
+        await page.context().close();
+        const sore = await fresh('2027-03-02', '17:30', async (d) => {
+          await window.rackDemo.setup(d);
+          await window.rackDemo.noEasyWeeks(d);
+          await window.rackDemo.maintain();
+        });
+        for (const [day, t] of [['2027-03-02', 'upper-a'], ['2027-03-03', 'lower-a']]) {
+          await sore.clock.setFixedTime(at(day, '18:40'));
+          await sore.evaluate((t) => window.rackDemo.verySore(t), t);
+          await sore.evaluate((t) => window.rackDemo.session(t), t);
+        }
+        await sore.clock.setFixedTime(at('2027-03-05', '17:30'));
+        await sore.goto(url);
+        await sore.waitForSelector('main h1');
+        await tap(sore, /^Train$/);
+        await shots(sore, 'lighter-offer', scheme, 1);
+        await sore.context().close();
+      };
+      await Promise.all([changes(), pushups('pushup-hard', [7, 7, 1]), pushups('pushup-easy', [25, 25, 2]), cut(), offers()]);
+    }),
+  );
   // ---- §10.3 tap budgets, counted with made-up data → docs/taps.md ----
   if (!ONLY || ONLY === 'taps') await countTaps();
 

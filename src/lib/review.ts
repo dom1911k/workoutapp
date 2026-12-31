@@ -261,7 +261,7 @@ export async function buildReview(today = dayKey()): Promise<ReviewNow | undefin
   const top = [...miss.entries()].sort((a, b) => b[1] - a[1])[0];
 
   const input: ReviewInput = {
-    phase: { type: st.now.phase.type, day: st.now.day, tracking: st.now.tracking },
+    phase: { type: st.now.phase.type, day: st.now.day, tracking: st.now.tracking, pace: st.now.phase.pace },
     easy: d.sessions.some((s) => s.easy && s.day >= first && s.day <= addDays(first, 6)),
     weeks,
     lifts,

@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import type { Nav } from '../App';
-import { dayKey } from '../lib/day';
-import { setMeta } from '../lib/db';
+import { addDays, dayKey } from '../lib/day';
+import { getMeta, setMeta } from '../lib/db';
 import type { Overview } from '../lib/overview';
 import { discardSession, finishSession, type SessionRow } from '../lib/session';
 import { easyLine } from '../engine/phases';
@@ -8,8 +9,10 @@ import { oneMoreEasyWeek, sameWeekAsked } from '../lib/phases';
 import { restTimer } from '../lib/restTimer';
 import { useLiveQuery } from '../lib/live';
 import { fmtKg } from '../lib/num';
-import { changedNow, chooseForGood, defaultsSeen, gymIsRight, gymToCheck, saveGym, saveSettings } from '../lib/training';
-import { GYM_PRESET } from '../engine/tuning';
+import type { ChangedDefault } from '../engine/programme';
+import { answerSecondHeavy, changedNow, chooseForGood, defaultsSeen, gymIsRight, gymToCheck, saveGym, saveSettings, spreadNow, spreadSeen } from '../lib/training';
+import type { LighterWhy } from '../engine/queue';
+import { GYM_PRESET, LIGHTER_WEEK_AFTER_WEEKS, SECOND_HEAVY } from '../engine/tuning';
 import { ask } from './Confirm';
 import { toast } from './Toast';
 import { Box, Button, QuietRow, Section } from './ui';
@@ -92,6 +95,12 @@ export function EasyLine({ o }: { o: Overview }) {
   return o.easy ? <p className="text-[16px] leading-snug font-semibold">{easyLine(o.easy)}</p> : null;
 }
 
+const LIGHTER_WHY: Record<LighterWhy, string> = {
+  dropping: 'Two main lifts dropped twice, and you’ve felt run down.',
+  sore: 'Very sore before two workouts in a row.',
+  weeks: `${LIGHTER_WEEK_AFTER_WEEKS} steady weeks without a break.`,
+};
+
 /** §5.4 the same easy week again after "Very" sore twice, and the lighter week: offered, never forced. */
 export function OfferCards({ o }: { o: Overview }) {
   return (
@@ -120,13 +129,13 @@ export function OfferCards({ o }: { o: Overview }) {
       )}
       {o.lighterWeekOffer && (
         <Box className="space-y-2.5">
-          <p>Six steady weeks, or a few heavy sessions that felt hard. A lighter week (half the sets, about 10% less weight) lets the body catch up.</p>
+          <p>{LIGHTER_WHY[o.lighterWeekOffer]} A lighter week (half the sets, about 10 % less weight) lets the body catch up.</p>
           <div className="flex gap-2">
             <Button
               kind="fill"
               className="flex-1"
               onClick={async () => {
-                await saveSettings({ ...o.settings, lighterWeekFrom: o.today });
+                await saveSettings({ ...o.settings, lighterWeekFrom: o.today, lighterWeekCountFrom: addDays(o.today, 7) });
                 toast('Lighter week for the next 7 days.');
               }}
             >
@@ -138,14 +147,38 @@ export function OfferCards({ o }: { o: Overview }) {
           </div>
         </Box>
       )}
+      {o.secondHeavy && (
+        <Box className="space-y-2.5">
+          <p>
+            {o.secondHeavy.name}: the same for {SECOND_HEAVY.weeks} weeks. A second heavy set? It takes the place of a lighter one.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              kind="fill"
+              className="flex-1 !px-2"
+              onClick={async () => {
+                const before = await getMeta('secondHeavy', {});
+                await answerSecondHeavy(o.secondHeavy!.id, 'yes');
+                toast(`Two heavy sets from now on for ${o.secondHeavy!.name}.`, { undo: () => setMeta('secondHeavy', before) });
+              }}
+            >
+              Yes, two
+            </Button>
+            <Button kind="fill" className="flex-1 !px-2" onClick={() => void answerSecondHeavy(o.secondHeavy!.id, 'no')}>
+              One is enough
+            </Button>
+          </div>
+        </Box>
+      )}
     </>
   );
 }
 
-/** §5.2 told once each (30 December 2026): check the dumbbells in My gym, and which exercises light dumbbells change. */
+/** §5.2 told once each: check the dumbbells in My gym, which exercises light dumbbells change (30 December 2026), and the three that spread the sets better (31 December 2026). */
 export function GymCards() {
   const gym = useLiveQuery(() => gymToCheck(), []);
   const changed = useLiveQuery(() => changedNow(), []);
+  const spread = useLiveQuery(() => spreadNow(), []);
   const has = gym?.dumbbells.kind === 'adjustable' ? gym.dumbbells : undefined;
   if (gym && has)
     return (
@@ -171,12 +204,31 @@ export function GymCards() {
         </div>
       </Section>
     );
-  if (!changed?.length) return null;
+  if (changed?.length)
+    return (
+      <ChangeList label="Better with light dumbbells" changes={changed} seen={defaultsSeen}>
+        Your dumbbells are too light for {changed.length > 1 ? 'some exercises' : 'one exercise'} in your programme, so there’s something else now.
+      </ChangeList>
+    );
+  if (!spread?.length) return null;
   return (
-    <Section label="Better with light dumbbells">
-      <p className="text-[16px] leading-snug">Your dumbbells are too light for {changed.length > 1 ? 'some exercises' : 'one exercise'} in your programme, so there’s something else now.</p>
+    <ChangeList label={spread.length > 1 ? `${['', '', 'Two', 'Three'][spread.length]} new exercises` : 'One new exercise'} changes={spread} seen={spreadSeen}>
+      Your sets are spread more evenly now: {listed(spread.map((c) => GAINS[c.slot]).filter(Boolean))} got less than the rest. No extra sets, no extra time.
+    </ChangeList>
+  );
+}
+
+/** What each of the new slots of 31 December 2026 is for. */
+const GAINS: Record<string, string> = { 'upper-a/vpush': 'chest', 'upper-b/rear': 'the side of the shoulders', 'lower-b/single': 'the back of the thighs' };
+const listed = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : (xs[0] ?? ''));
+
+/** Exercises that changed without my doing: each can stay the old one. */
+function ChangeList({ label, changes, seen, children }: { label: string; changes: ChangedDefault[]; seen: () => Promise<unknown>; children: ReactNode }) {
+  return (
+    <Section label={label}>
+      <p className="text-[16px] leading-snug">{children}</p>
       <div>
-        {changed.map((c) => (
+        {changes.map((c) => (
           <div key={c.slot} className="flex items-center gap-3 border-t border-line py-2.5">
             <p className="min-w-0 flex-1 text-[16px] leading-snug font-bold tracking-[-0.012em]">
               {c.now.name}
@@ -197,7 +249,7 @@ export function GymCards() {
           </div>
         ))}
       </div>
-      <Button kind="fill" className="w-full" onClick={() => void defaultsSeen()}>
+      <Button kind="fill" className="w-full" onClick={() => void seen()}>
         Fine with me
       </Button>
     </Section>

@@ -2,7 +2,7 @@ import { easySteps, layoffDays, type EasyStep, type Layoff } from '../engine/eas
 import { presetGym } from '../engine/gym';
 import { LIBRARY } from '../engine/library';
 import { AREA_JOINTS, type Area } from '../engine/pain';
-import { changedDefaults, programme, type ChangedDefault, type FillContext } from '../engine/programme';
+import { changedDefaults, programme, spreadChanges, type ChangedDefault, type FillContext } from '../engine/programme';
 import type { DoneSession } from '../engine/queue';
 import { BIG_JUMP_PAIN_DAYS, OLD_PRESET_MAX_KG } from '../engine/tuning';
 import type { Exercise, ExerciseHistory, Gym, Joint, LoggedSet, PastRecord, Pref, Role, Size } from '../engine/types';
@@ -172,6 +172,10 @@ export async function chooseForGood(choice: Record<string, string>, today = dayK
 export const slowOn = () => getMeta<Record<string, boolean>>('slowOn', {});
 export const setSlow = async (exerciseId: string, on: boolean) => setMeta('slowOn', { ...(await slowOn()), [exerciseId]: on });
 
+/** §5.4 "A second heavy set?", asked once per main lift. */
+export const secondHeavy = () => getMeta<Record<string, 'yes' | 'no'>>('secondHeavy', {});
+export const answerSecondHeavy = async (exerciseId: string, a: 'yes' | 'no') => setMeta('secondHeavy', { ...(await secondHeavy()), [exerciseId]: a });
+
 /** §5.3 lifts I have no old record for: "I don't know" is asked once. */
 export const noRecord = () => getMeta<Record<string, boolean>>('noRecord', {});
 /** §5.3 "What could you lift before?", answered before the first workout with a lift. */
@@ -197,6 +201,13 @@ export async function changedNow(): Promise<ChangedDefault[]> {
   return changedDefaults(programme(settings.programmeId), await fillContext());
 }
 export const defaultsSeen = () => setMeta('defaultsSeen', true);
+/** §5.2 the three slots that ask for something else since 31 December 2026, until I've seen it. */
+export async function spreadNow(): Promise<ChangedDefault[]> {
+  const settings = await getSettings();
+  if (!settings || (await getMeta('spreadSeen', false))) return [];
+  return spreadChanges(programme(settings.programmeId), await fillContext());
+}
+export const spreadSeen = () => setMeta('spreadSeen', true);
 
 // ---- History ----
 

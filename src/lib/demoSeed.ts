@@ -17,7 +17,7 @@ import { addDays } from './day';
 import { bodyNow } from './targets';
 import { answerReserve, current, finishSession, isDone, logSet, order, planSession, setsOf, startSession, type SessionRow } from './session';
 import { allExercises, defaultSettings, exerciseById, saveGym, saveProfile, saveSettings, saveSetupNote } from './training';
-import { allPhases, changePhase, endPause, planOf, startPause, startPhases } from './phases';
+import { allPhases, changePhase, endPause, logVerySore, planOf, startPause, startPhases } from './phases';
 import { ensureGoals } from './goals';
 import { targetsFor as phaseTargets } from './targets';
 
@@ -34,6 +34,7 @@ export async function setup(returnDay: string) {
   await setMeta('setupDone', true);
   await setMeta('gymChecked', true);
   await setMeta('defaultsSeen', true);
+  await setMeta('spreadSeen', true);
   await setMeta('anchors', DEFAULT_ANCHORS.map((a) => ({ ...a })));
   await setMeta('notifAsked', true);
   await setMeta('prefsCardDone', true);
@@ -194,6 +195,23 @@ export async function noEasyWeeks(day: string) {
   await db.phases.clear();
   await startPhases([], day);
 }
+/** The three exercises that changed on 31 December 2026 weren't told yet. */
+export const spread = () => setMeta('spreadSeen', false);
+/** "Very" sore before this workout, today. */
+export const verySore = (templateId: string) => logVerySore(templateId);
+/** The main lift of a workout with the same weight every week, for so many weeks up to this day. That workout is next again. */
+export async function stoodStill(templateId: string, day: string, weeks: number) {
+  const s = await planSession(template(templateId)!, 'full');
+  const item = s.items[0];
+  const all = queue();
+  const before = all[(all.indexOf(templateId) + all.length - 1) % all.length];
+  for (let i = weeks; i > 0; i--) {
+    const d = addDays(day, -7 * i);
+    const at = new Date(`${d}T18:00:00`).getTime();
+    await db.sessions.put({ ...s, id: `still-${i}`, templateId: before, day: d, startedAt: at, touchedAt: at, endedAt: at + 3_000_000, status: 'done', phase: 'Maintain', easy: undefined } as never);
+    await db.sets.put({ id: `still-set-${i}`, sessionId: `still-${i}`, day: d, at, itemKey: item.key, exerciseId: item.exerciseId, role: 'heavy', idx: 0, kind: 'heavy', weight: 60, reps: 5, reserve: 2, planned: { reps: 5 } } as never);
+  }
+}
 /** The same set-up note on every exercise, or none (scripts/done-check.mjs). */
 export async function notes(text: string) {
   for (const e of await allExercises()) await saveSetupNote(e.id, text);
@@ -243,11 +261,11 @@ export async function plan(day: string, meal: string, name: string) {
 
 /** The running phase ends today and Maintain begins. */
 export const maintain = () => changePhase({ type: 'maintain', weeks: 4 }, dayKey());
-/** Start the planned Cut on this day (the Re-entry ends there). */
-export async function cut(day: string) {
+/** Start the planned Cut on this day (the Re-entry ends there). `ask`: how fast wasn't asked yet. */
+export async function cut(day: string, ask = false) {
   const next = planOf(await allPhases()).find((p) => p.type === 'cut');
   await setMeta('proposalSeen', true);
-  return changePhase({ type: 'cut', plannedId: next?.id, why: 'Feel lighter on long hikes.' }, day);
+  return changePhase({ type: 'cut', plannedId: next?.id, why: 'Feel lighter on long hikes.', pace: ask ? undefined : 'gentle' }, day);
 }
 
 export const vacation = (from: string, until: string, level: 'meals' | 'camera' = 'meals') => startPause('vacation', { until, level }, from);

@@ -141,8 +141,8 @@ jobs:
             **Install / update:** open this page on your Android phone, tap **${{ steps.apk.outputs.file }}** below, then open the download and tap **Install** (or **Update**).
             Everything you logged is kept when you update. Never uninstall to update: that deletes your data.
 
-            **New in 0.21: a slow start after every break.** After 10 days or more without training, Rack starts with 1 to 4 easy weeks: fewer sets, lighter weights, nothing goes up because it was easy. Finding your weights is part of the workout, not extra. "Sore?" now has three answers, and "Very" makes today lighter or moves it. A clean start asks when you last trained.
+            **New in 0.22: more even training, a gentler Cut.** Push-ups, lateral raises and a band leg curl replace three exercises, so chest, side shoulders and the back of the thighs get a fairer share. No extra sets, and you can keep the old ones. A Cut goes at about 0.35 % of your weight a week now, or 0.5 % if you prefer. A lighter week is offered only when you need it. Every exercise says how deep to go. “Why this way?” on the programme page shows the research behind the plan.
 
-            **New in 0.20: heavy enough, no failed sets to find a weight.** Finding a weight goes up in smaller steps: after a test set you can say 5–9 or 10+ left, so it no longer ends in a failed set if you answer honestly. In a new phase fewer reps never make a lift easier. With nothing left, next time is the same again. The end screen talks about next time.
+            **New in 0.21: a slow start after every break.** After 10 days or more without training, Rack starts with 1 to 4 easy weeks: fewer sets, lighter weights, nothing goes up because it was easy. Finding your weights is part of the workout, not extra. "Sore?" now has three answers, and "Very" makes today lighter or moves it. A clean start asks when you last trained.
 
             **From 0.16 on: check your dumbbells in My gym.** The preset used to say up to 24 kg each. Rack doesn't change a gym you've saved, so it asks once on Train. With 12 kg each, rows and carries get other exercises, and dumbbells go up to 20 or 25 reps.

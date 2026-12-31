@@ -28,10 +28,11 @@ export const LIFTS = {
   'Band pull-apart': { max: 14, bands: { green: 6, red: 9, black: 13 } }, 'Band face pull': { max: 22, bands: { green: 9, red: 14, black: 20 } },
   'Band row': { max: 34, bands: { green: 12, red: 20, black: 30 } }, 'Band lat pulldown': { max: 34, bands: { green: 12, red: 20, black: 30 } },
   'Band curl': { max: 20, bands: { green: 8, red: 13, black: 18 } }, 'Band triceps pushdown': { max: 22, bands: { green: 9, red: 14, black: 20 } },
+  'Band leg curl': { max: 26, bands: { green: 9, red: 14, black: 20 } }, 'Push-up with a band': { max: 26, bands: { green: 16, red: 20, black: 25 } }, 'One-leg calf raise': { max: 40 },
   'Pallof press': { max: 22, bands: { green: 8, red: 13, black: 19 } },
   // More help from the thicker band, so the thin one is the hard one.
   'Band-assisted pull-up': { max: 80, bands: { black: 58, red: 67, green: 75 } },
-  'Dead bug': { reps: 13 }, 'Push-up': { reps: 15 }, 'Hanging knee raise': { reps: 12 }, Plank: { reps: 50, seconds: true }, 'Side plank': { reps: 32, seconds: true }, 'Pull-up': { reps: 3 }, 'Chin-up': { reps: 4 }, 'Inverted row': { reps: 9 },
+  'Dead bug': { reps: 13 }, 'Push-up': { reps: 15 }, 'Push-up, hands on the bench': { reps: 25 }, 'Push-up, feet on the bench': { reps: 11 }, 'Hanging knee raise': { reps: 12 }, Plank: { reps: 50, seconds: true }, 'Side plank': { reps: 32, seconds: true }, 'Pull-up': { reps: 3 }, 'Chin-up': { reps: 4 }, 'Inverted row': { reps: 9 },
 };
 /** The day their training starts again: from there they get stronger, quicker at first. */
 export const BACK = '2027-01-12';

@@ -7,7 +7,7 @@ import { Night, Plate, RackArt, Scale } from '../components/Drawings';
 import { LowBody, useTooLittle } from '../components/EatCards';
 import { AddSheet, eatenAt, EntrySheet, hhmm, mealName, MealSheet, MissingCard, useFoodDay } from '../components/FoodSheets';
 import { Gear } from '../components/Gear';
-import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, ProposalBody, reviewWords } from '../components/SteerCards';
+import { AteBody, BackHomeBody, EndBody, GapBody, IllBody, PaceBody, ProposalBody, reviewWords } from '../components/SteerCards';
 import { SyncNotice } from '../components/SyncLine';
 import { andList, cameInLow, capital, endSentence, useDayTargets } from '../components/Targets';
 import { toast } from '../components/Toast';
@@ -21,7 +21,7 @@ import { dayRange } from '../engine/ai';
 import { askAboutYesterday, isSnack, nextMeal, type Entry } from '../engine/food';
 import { inWords, shortName } from '../engine/foods';
 import { decide, lastAte, mealsOver, PHOTO, REVIEW, TRAIN, WEIGH, YESTERDAY } from '../engine/now';
-import { PHASE_NAMES } from '../engine/phases';
+import { asksPace, PHASE_NAMES } from '../engine/phases';
 import { dayPicture } from '../engine/targets';
 import { topUpNow, topUpSentence } from '../engine/topUp';
 import { TODAY_ROWS, VACATION_SESSION_MIN } from '../engine/tuning';
@@ -89,6 +89,7 @@ export function TodayScreen({ nav }: { nav: Nav }) {
     const name = PHASE_NAMES[s.st.now!.phase.type];
     extras.push({ id: 'end', name: s.end.reason === 'long-cut' ? 'A break?' : `The ${name} ends`, word: s.end.reason === 'long-cut' ? 'a break from the Cut' : `the ${name} ends`, detail: s.end.reason === 'long-cut' ? `after ${s.end.cutWeeks} weeks of cutting` : 'what comes next?', icon: Flag, body: <EndBody q={s.end} st={s.st} nav={nav} first /> });
   }
+  if (asksPace(s.st.now)) extras.push({ id: 'pace', name: 'Your Cut starts', word: 'how fast the Cut goes', detail: 'how fast should it go?', icon: Flag, body: <PaceBody phase={s.st.now!.phase} first /> });
   if (reached) extras.push({ id: 'reached', name: 'Goal reached', word: 'a goal you reached', detail: reached.name, icon: Target, body: <ReachedBody v={reached} first /> });
   if (s.proposal) extras.push({ id: 'plan', name: 'Your plan', word: 'your plan', detail: 'a suggestion to look at', icon: Flag, body: <ProposalBody st={s.st} nav={nav} first /> });
 

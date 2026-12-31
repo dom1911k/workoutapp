@@ -144,8 +144,8 @@ async function eightWeeks(browser, url) {
         await page.waitForTimeout(150);
         say(`END OF PHASE: ${(await look('Today')).slice(0, 420)}`);
         await press(/^On to /);
-        await page.waitForTimeout(250);
-        // Answered: the question is gone the same evening, and Today says what's settled.
+        // Answered: the question is gone the same evening, and Today says what's settled. Up to 3 seconds, the computer may be busy.
+        await page.getByText(/ from tomorrow/).first().waitFor({ timeout: 3000 }).catch(() => {});
         const after = await look('Today');
         ended = /([A-Z][a-z-]+) from tomorrow/.exec(after)?.[1] ?? '';
         if (await has(/^The .* ends/)) bad('the end of the phase is asked again right after the answer');

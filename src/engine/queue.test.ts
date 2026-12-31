@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROGRAMMES } from './programme';
-import { learnedPace, lighterWeekDue, lowDay, minutesLeft, nextInQueue, queueFrom, sameMusclesAsYesterday, upNext, weekday, weekDots } from './queue';
+import { learnedPace, lighterWeekDue, lowDay, minutesLeft, nextInQueue, queueFrom, sameMusclesAsYesterday, upNext, verySoreInARow, weekday, weekDots } from './queue';
 
 const ul = PROGRAMMES[0];
 
@@ -49,14 +49,31 @@ describe('readiness and the lighter week', () => {
     expect(lowDay({ sleep: 'low', energy: 'low' })).toBe(true);
     expect(lowDay({ sleep: 'low', energy: 'ok', sore: 'very' })).toBe(false);
   });
-  it('offered after 6 steady weeks, not before', () => {
+  it('offered after 12 steady weeks, not after 11 (31 December 2026: it was 6)', () => {
     const sessions = [];
-    for (let w = 0; w < 6; w++) for (const d of [0, 2, 4]) sessions.push({ day: new Date(Date.UTC(2027, 0, 4 + w * 7 + d)).toISOString().slice(0, 10) });
-    expect(lighterWeekDue({ today: '2027-02-15', sessions, since: '2027-01-04', mainLiftsDroppingTwice: 0, runDownSessions: 0 })).toBe(true);
-    expect(lighterWeekDue({ today: '2027-02-08', sessions, since: '2027-01-04', mainLiftsDroppingTwice: 0, runDownSessions: 0 })).toBe(false);
+    for (let w = 0; w < 12; w++) for (const d of [0, 2, 4]) sessions.push({ day: new Date(Date.UTC(2027, 0, 4 + w * 7 + d)).toISOString().slice(0, 10) });
+    expect(lighterWeekDue({ today: '2027-03-29', sessions, since: '2027-01-04', mainLiftsDroppingTwice: 0, runDownSessions: 0, verySoreInARow: 0 })).toBe('weeks');
+    expect(lighterWeekDue({ today: '2027-03-22', sessions, since: '2027-01-04', mainLiftsDroppingTwice: 0, runDownSessions: 0, verySoreInARow: 0 })).toBeUndefined();
   });
   it('earlier when two main lifts drop twice and I feel run down', () => {
-    expect(lighterWeekDue({ today: '2027-01-20', sessions: [], since: '2027-01-04', mainLiftsDroppingTwice: 2, runDownSessions: 2 })).toBe(true);
+    expect(lighterWeekDue({ today: '2027-01-20', sessions: [], since: '2027-01-04', mainLiftsDroppingTwice: 2, runDownSessions: 2, verySoreInARow: 0 })).toBe('dropping');
+    expect(lighterWeekDue({ today: '2027-01-20', sessions: [], since: '2027-01-04', mainLiftsDroppingTwice: 2, runDownSessions: 1, verySoreInARow: 1 })).toBeUndefined();
+  });
+  it('or when I was very sore before two workouts in a row', () => {
+    expect(lighterWeekDue({ today: '2027-01-20', sessions: [], since: '2027-01-04', mainLiftsDroppingTwice: 0, runDownSessions: 0, verySoreInARow: 2 })).toBe('sore');
+    const w = (day: string, templateId: string, easy?: boolean) => ({ day, templateId, easy });
+    const list = [w('2027-02-01', 'upper-a'), w('2027-02-02', 'lower-a'), w('2027-02-04', 'upper-b')];
+    expect(verySoreInARow(list, [])).toBe(0);
+    expect(verySoreInARow(list, [{ day: '2027-02-02', half: 'lower' }, { day: '2027-02-04', half: 'upper' }])).toBe(2);
+    // Not the newest one: over by now.
+    expect(verySoreInARow(list, [{ day: '2027-02-01', half: 'upper' }, { day: '2027-02-02', half: 'lower' }])).toBe(0);
+    // One workout put off twice is still one …
+    expect(verySoreInARow(list, [{ day: '2027-02-05', half: 'lower' }, { day: '2027-02-06', half: 'lower' }])).toBe(1);
+    // … also once it's done, and the other half done in its place, without being sore, ends the count.
+    expect(verySoreInARow([...list, w('2027-02-07', 'lower-b')], [{ day: '2027-02-05', half: 'lower' }, { day: '2027-02-06', half: 'lower' }])).toBe(1);
+    expect(verySoreInARow(list, [{ day: '2027-02-02', half: 'lower' }, { day: '2027-02-04', half: 'lower' }])).toBe(1);
+    // An easy week has its own offer.
+    expect(verySoreInARow([w('2027-02-01', 'upper-a', true), w('2027-02-02', 'lower-a')], [{ day: '2027-02-01', half: 'upper' }, { day: '2027-02-02', half: 'lower' }])).toBe(1);
   });
 });
 

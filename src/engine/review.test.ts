@@ -126,6 +126,15 @@ describe('§8 weekly review suggestion: the first rule that applies', () => {
     expect(s.kcal!).toBeGreaterThanOrEqual(-150);
   });
 
+  it('9: a Cut aims at the pace I chose, and a gentle one isn’t called too slow (31 December 2026)', () => {
+    const weeks = (pct: number) => [wk({ trendPct: pct }), wk({ trendPct: pct }), wk({ trendPct: pct })];
+    const phase = (pace?: 'gentle' | 'faster') => ({ type: 'cut' as const, day: 30, tracking: 'full' as const, pace });
+    // −0.24 % a week at 85 kg: about 100 kcal from the gentle pace, 240 from the faster one.
+    expect(suggest(base({ phase: phase(), weeks: weeks(-0.24) }))).toMatchObject({ rule: 9, kcal: -100 });
+    expect(suggest(base({ phase: phase('faster'), weeks: weeks(-0.24) }))).toMatchObject({ rule: 9, kcal: -150 });
+    for (const p of [-0.25, -0.35, -0.5, -0.75]) expect(suggest(base({ phase: phase('gentle'), weeks: weeks(p) })).rule).toBe(10);
+  });
+
   it('9: never below the floor', () => {
     const atFloor = suggest(base({ target: { kcal: 2000, floor: 2000, protein: 170 }, weeks: [wk({ trendPct: 0 }), wk({ trendPct: 0 }), wk({ trendPct: 0 })] }));
     expect(atFloor).toMatchObject({ rule: 9, change: false });

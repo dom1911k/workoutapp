@@ -59,6 +59,7 @@ export type Pattern =
   | 'triceps'
   | 'rear-delt'
   | 'side-delt'
+  | 'leg-curl'
   | 'calves';
 
 export type Need = 'barbell' | 'rack' | 'dumbbells' | 'bands' | 'bench' | 'incline' | 'pullup';
@@ -78,6 +79,8 @@ export interface Exercise {
   /** Default rep range for accessories. */
   reps: [number, number];
   cues: string[];
+  /** §5.2 the cue that says how deep: "Bar touches the chest". None for holds, carries and my own exercises. */
+  depth?: string;
   /** Joints it loads most. */
   joints: Joint[];
   /** Can be a heavy main lift. */
@@ -97,6 +100,8 @@ export interface Exercise {
   heavyDumbbell?: boolean;
   /** Harder versions for when the weight runs out: one arm or one leg, or a pause (§5.4). */
   harder?: string[];
+  /** The easier version, offered when I can't do about 10 (§5.4). */
+  easier?: string;
   /** Added by you. */
   custom?: boolean;
 }
@@ -117,6 +122,8 @@ export interface Slot {
   prefer?: string[];
   /** The same when the dumbbells are light (§5.2, 30 December 2026). */
   light?: string[];
+  /** What the slot was until 31 December 2026, for "Keep the old one" (§5.2). */
+  before?: Pick<Slot, 'patterns' | 'prefer'>;
 }
 export interface Block {
   slots: Slot[];

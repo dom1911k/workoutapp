@@ -1,8 +1,8 @@
 import { addDays, daysBetween } from '../lib/day';
 import { fmtChange } from '../lib/num';
-import { PHASE_NAMES, weightBand, type Tracking } from './phases';
+import { PHASE_NAMES, weightBand, type Tracking, type CutPace } from './phases';
 import { round10 } from './targets';
-import { KCAL_PER_KG, LIFT_WORD, REVIEW, SIZE_MINUTES } from './tuning';
+import { CUT_RATES, KCAL_PER_KG, LIFT_WORD, REVIEW, SIZE_MINUTES } from './tuning';
 import type { PhaseType, Size } from './types';
 
 /**
@@ -43,7 +43,7 @@ export interface LiftWeeks {
 }
 
 export interface ReviewInput {
-  phase: { type: PhaseType; day: number; tracking: Tracking };
+  phase: { type: PhaseType; day: number; tracking: Tracking; pace?: CutPace };
   /** §5.4 the week had workouts of an easy week after a break: the lifts aren't compared. */
   easy?: boolean;
   /** Weeks oldest first, the review week last; up to 4. */
@@ -299,8 +299,10 @@ export function suggest(i: ReviewInput): Suggestion {
       reason = `Two weekly checks in a row say you burn about ${fmt(i.burn.learned!)} kcal a day (a week ago ${fmt(i.burn.before!)}), not ${fmt(i.burn.used)}.`;
     } else if (out && i.kg) {
       const band = weightBand(type)!;
+      // §6.5 a Cut aims at the pace I chose, everything else at the middle of its band.
+      const aim = type === 'cut' ? -100 * CUT_RATES[i.phase.pace ?? 'gentle'] : (band[0] + band[1]) / 2;
       const avg = i.weeks.slice(-REVIEW.outsideWeeks).reduce((s, x) => s + x.trendPct!, 0) / REVIEW.outsideWeeks;
-      const gap = (((band[0] + band[1]) / 2 - avg) / 100) * i.kg * KCAL_PER_KG / 7;
+      const gap = ((aim - avg) / 100) * i.kg * KCAL_PER_KG / 7;
       move = Math.sign(gap) * Math.min(REVIEW.maxMoveKcal, Math.max(50, round10(Math.abs(gap))));
       reason = `The trend was ${out === 'low' ? 'below' : 'above'} the expected band three weeks running (${pct(avg)} a week on average).`;
     }

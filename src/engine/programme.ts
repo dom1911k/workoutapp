@@ -11,13 +11,22 @@ const slot = (key: string, label: string, patterns: Pattern[], role: Role, prefe
 const single = (s: Slot): Block => ({ slots: [s] });
 const pair = (a: Slot, b: Slot): Block => ({ slots: [a, b] });
 
+/**
+ * §5.2 the sets spread more evenly (31 December 2026): chest and hamstrings had 6 a week, upper
+ * back and glutes 16.5. Three slots ask for something else, and what they had still fits: my own
+ * swaps stay, and "Keep the old one" is one of them.
+ */
+const chest: Slot = { ...slot('upper-a/vpush', 'Second chest exercise', ['hpush', 'vpush'], 'light', ['push-up', 'incline-db-press']), before: { patterns: ['vpush'], prefer: ['seated-db-press', 'standing-db-press'] } };
+const side: Slot = { ...slot('upper-b/rear', 'Side shoulder', ['side-delt', 'rear-delt'], 'accessory', ['lateral-raise']), before: { patterns: ['rear-delt'] } };
+const legCurl: Slot = { ...slot('lower-b/single', 'Leg curl', ['leg-curl', 'single-leg', 'hip-thrust'], 'accessory', ['band-leg-curl', 'bulgarian-split-squat', 'db-hip-thrust']), before: { patterns: ['single-leg', 'hip-thrust'], prefer: ['bulgarian-split-squat', 'db-hip-thrust'] } };
+
 const UPPER_A: SessionTemplate = {
   id: 'upper-a',
   name: 'Upper A',
   blocks: [
     single(slot('upper-a/main', 'Horizontal push, heavy', ['hpush'], 'heavy')),
     single(slot('upper-a/hpull', 'Horizontal pull', ['hpull'], 'accessory', undefined, ['barbell-row'])),
-    pair(slot('upper-a/vpush', 'Light vertical push', ['vpush'], 'light', ['seated-db-press', 'standing-db-press']), slot('upper-a/vpull', 'Vertical pull', ['vpull'], 'accessory')),
+    pair(chest, slot('upper-a/vpull', 'Vertical pull', ['vpull'], 'accessory')),
     pair(slot('upper-a/rear', 'Rear shoulder', ['rear-delt'], 'accessory'), slot('upper-a/triceps', 'Triceps', ['triceps'], 'accessory')),
   ],
 };
@@ -39,7 +48,7 @@ const UPPER_B: SessionTemplate = {
     single(slot('upper-b/main', 'Vertical push, heavy', ['vpush'], 'heavy')),
     single(slot('upper-b/vpull', 'Vertical pull', ['vpull'], 'accessory')),
     pair(slot('upper-b/hpush', 'Lighter bench', ['hpush'], 'light', ['bench', 'paused-bench', 'close-grip-bench']), slot('upper-b/hpull', 'Row', ['hpull'], 'accessory', undefined, ['band-row'])),
-    pair(slot('upper-b/biceps', 'Biceps', ['biceps'], 'accessory'), slot('upper-b/rear', 'Rear shoulder', ['rear-delt'], 'accessory')),
+    pair(slot('upper-b/biceps', 'Biceps', ['biceps'], 'accessory'), side),
   ],
 };
 
@@ -49,7 +58,7 @@ const LOWER_B: SessionTemplate = {
   blocks: [
     single(slot('lower-b/main', 'Hip hinge, heavy', ['hinge'], 'heavy')),
     single(slot('lower-b/squat', 'Light squat variation', ['squat'], 'light', ['front-squat', 'paused-squat', 'goblet-squat'])),
-    pair(slot('lower-b/single', 'Single leg or hip thrust', ['single-leg', 'hip-thrust'], 'accessory', ['bulgarian-split-squat', 'db-hip-thrust']), slot('lower-b/core', 'Core or carry', ['core', 'carry'], 'accessory', ['farmer-carry', 'suitcase-carry'], ['pallof-press'])),
+    pair(legCurl, slot('lower-b/core', 'Core, carry or calves', ['core', 'carry', 'calves'], 'accessory', ['farmer-carry', 'suitcase-carry'], ['pallof-press'])),
   ],
 };
 
@@ -136,7 +145,7 @@ function score(s: Slot, e: Exercise, c: FillContext, order: number): number {
   if (c.prefs[e.id] === 'like') n -= 250;
   if (s.role === 'heavy' && !e.main) n += 500;
   if (s.role === 'heavy' && e.load !== 'barbell') n += 100;
-  if (s.role === 'light' && e.load !== 'barbell' && e.load !== 'dumbbell') n += 100;
+  if (s.role === 'light' && asked < 0 && e.load !== 'barbell' && e.load !== 'dumbbell') n += 100;
   if (s.role === 'accessory' && e.main) n += 300;
   n += 2500 * e.joints.filter((j) => c.sore.includes(j)).length;
   n += 400 * e.joints.filter((j) => c.careful?.includes(j)).length;
@@ -232,15 +241,30 @@ export function changedDefaults(p: Programme, c: FillContext): ChangedDefault[] 
   });
 }
 
+/** §5.2 what the three slots that ask for something else since 31 December 2026 had before. My own choices aren't defaults. */
+export function spreadChanges(p: Programme, c: FillContext): ChangedDefault[] {
+  return p.sessions.flatMap((t) => {
+    const old: SessionTemplate = { ...t, blocks: t.blocks.map((b) => ({ slots: b.slots.map((s) => (s.before ? { ...s, prefer: undefined, ...s.before } : s)) })) };
+    const before = fill(old, c).flat();
+    return fill(t, c)
+      .flat()
+      .flatMap((f) => {
+        const was = f.slot.before && before.find((x) => x.slot.key === f.slot.key)?.exercise;
+        return was && was.id !== f.exercise.id ? [{ slot: f.slot.key, session: t.name, was, now: f.exercise }] : [];
+      });
+  });
+}
+
 /**
  * §5.4 when the weight runs out (25 reps with the heaviest dumbbell, 12 with every plate on the
- * bar): what's harder for the same slot. First a barbell exercise that doesn't clash with the one
- * it's paired with, then the one-arm, one-leg or paused version. `inSession`: what's in it already.
+ * bar): what's harder for the same slot. First a barbell exercise for the same muscle that doesn't clash with the one
+ * it's paired with, then the one-arm, one-leg or paused version. For push-ups all the harder ones in their order, and no barbell. `inSession`: what's in it already.
  */
 export function harderOptions(s: Slot, e: Exercise, c: FillContext, inSession: string[], partner?: Exercise): Exercise[] {
   const all = candidates(s, c).filter((x) => x.id !== e.id && !inSession.includes(x.id) && !x.joints.some((j) => c.sore.includes(j)));
+  if (e.load === 'bodyweight' && e.harder) return e.harder.map((id) => all.find((x) => x.id === id)).filter((x): x is Exercise => !!x);
   const clash = (x: Exercise) => barbellSetup(x) && !!partner && barbellSetup(partner);
-  const bar = e.load === 'barbell' ? undefined : all.find((x) => x.load === 'barbell' && !clash(x));
+  const bar = e.load === 'barbell' ? undefined : all.find((x) => x.load === 'barbell' && !clash(x) && x.muscles.some((m) => e.muscles.includes(m)));
   const own = (e.harder ?? []).map((id) => all.find((x) => x.id === id)).find((x) => x && !clash(x));
   return [bar, own].filter((x): x is Exercise => !!x);
 }

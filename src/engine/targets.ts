@@ -1,6 +1,6 @@
 import { isSnack, openMeals, openSnack, type Anchor, type Entry } from './food';
 import type { PhaseType } from './types';
-import { ACTIVITY_DEFAULT, ACTIVITY_FACTOR, BUILD_SURPLUS, CUT_RATE_PER_WEEK, FAT_MIN_PER_KG, KCAL_BAND, KCAL_PER_G, KCAL_PER_KG, MAX_BELOW_MAINTENANCE, PEAK_SURPLUS, PROTEIN_PER_KG, ROUND_KCAL, SNACK_ROOM_KCAL, SNACK_SHARE, SPREAD_MAX, TOO_LITTLE } from './tuning';
+import { ACTIVITY_DEFAULT, ACTIVITY_FACTOR, BUILD_SURPLUS, CUT_RATES, FAT_MIN_PER_KG, KCAL_BAND, KCAL_PER_G, KCAL_PER_KG, MAX_BELOW_MAINTENANCE, PEAK_SURPLUS, PROTEIN_PER_KG, ROUND_KCAL, SNACK_ROOM_KCAL, SNACK_SHARE, SPREAD_MAX, TOO_LITTLE } from './tuning';
 
 /**
  * §6.5 calorie and protein targets, by phase (§2). The starting estimate is a guess that real
@@ -61,6 +61,8 @@ export interface TargetOptions {
   /** Added to this phase's target by the review or by hand (rules 6, 7, 9). */
   kcalAdjust?: number;
   tracking?: TrackingDepth;
+  /** How fast a Cut goes. Gentle if it was never asked. */
+  pace?: keyof typeof CUT_RATES;
 }
 
 /** What you burn in a day: resting need × activity, plus what the review learned. */
@@ -73,7 +75,7 @@ export function dayTargets(b: Body, mode: EatingMode, opts: TargetOptions = {}):
   // §6.5 hard floor: never below resting need, or more than 20 % below what you burn.
   const floor = Math.max(resting, burn * (1 - MAX_BELOW_MAINTENANCE));
   let kcal = burn;
-  if (mode === 'cut') kcal = burn - (b.kg * CUT_RATE_PER_WEEK * KCAL_PER_KG) / 7; // −0.5 % of bodyweight a week
+  if (mode === 'cut') kcal = burn - (b.kg * CUT_RATES[opts.pace ?? 'gentle'] * KCAL_PER_KG) / 7;
   else if (mode === 'build') kcal = burn * (1 + BUILD_SURPLUS);
   else if (mode === 'peak') kcal = burn * (1 + PEAK_SURPLUS);
   kcal += opts.kcalAdjust ?? 0;

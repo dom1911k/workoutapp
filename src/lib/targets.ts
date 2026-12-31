@@ -32,6 +32,7 @@ export async function targetsFor(day = dayKey()): Promise<Targets | undefined> {
   return dayTargets(body, ph?.type ?? 'maintain', {
     proteinPerKg: ph?.proteinPerKg,
     kcalAdjust: ph?.kcalAdjust,
+    pace: ph?.pace,
     burnAdjust: await burnAdjust(),
     goalKg: await goalKg(),
     tracking: st.now?.tracking ?? 'full',

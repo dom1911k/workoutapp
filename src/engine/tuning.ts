@@ -161,6 +161,7 @@ export const BARBELL_ACCESSORY_REPS = [8, 12] as const;
  * this many reps with this many left are still in it. `nextBandReserve`: the next band comes at the
  * top of the range with this many left. `slowReps`: where the reps start again with "3 seconds down".
  * `tryAgainAfter`: a next one up that was too much gets another try after this many sessions.
+ * `easierBelow`: not even this many in one go → the easier version is offered (push-ups, 31 December 2026).
  */
 export const SMALL = {
   reserve: [1, 2],
@@ -173,6 +174,7 @@ export const SMALL = {
   lightReserve: 2,
   slowReps: 12,
   tryAgainAfter: 4,
+  easierBelow: 10,
 } as const;
 /** §5.2 with a heaviest dumbbell under this many kg, rows, presses, squats and carries that need heavy ones aren't defaults. */
 export const HEAVY_DUMBBELL_FROM_KG = 16;
@@ -213,8 +215,19 @@ export const GAP = { sameFrom: 7, sameUntil: 9, lighterFrom: 10, lighterOff: 0.1
  */
 export const BACK = { climbSteps: 1, climbMinReserve: 3 } as const;
 
-/** §5.4 lighter week: offered after this many weeks of steady training. Half the sets, −10 %. */
-export const LIGHTER_WEEK_AFTER_WEEKS = 6;
+/**
+ * §5.4 "A second heavy set?" (31 December 2026): offered once per main lift when it hasn't moved for
+ * this many weeks outside a Cut, with at least this many heavy sessions in them.
+ */
+export const SECOND_HEAVY = { weeks: 6, sessions: 4 } as const;
+
+/**
+ * §5.4 lighter week: offered after this many steady weeks without a break (it was 6 until
+ * 31 December 2026), or earlier when I need it. Half the sets, −10 %.
+ */
+export const LIGHTER_WEEK_AFTER_WEEKS = 12;
+/** "Very" sore before this many workouts in a row. */
+export const LIGHTER_WEEK_VERY_SORE = 2;
 export const LIGHTER_WEEK_OFF = 0.1;
 
 /** §5.6: warm-up sets as shares of the work weight, after the empty bar. */
@@ -405,8 +418,13 @@ export const PROTEIN_PER_KG = { cut: 2.0, other: 1.8, min: 1.6, max: 2.2 } as co
 export const FAT_MIN_PER_KG = 0.7;
 /** §6.5 hard floor: never below resting need, or more than this far below maintenance. */
 export const MAX_BELOW_MAINTENANCE = 0.2;
-/** §2 Cut: aim −0.5 % of bodyweight a week. 1 kg of body weight ≈ 7700 kcal. */
-export const CUT_RATE_PER_WEEK = 0.005;
+/**
+ * §2, §6.5 how much of my weight a Cut takes off in a week. Gentle is the default since
+ * 31 December 2026 (it was 0.5 %): muscle matters more than speed. 1 kg of body weight ≈ 7700 kcal.
+ */
+export const CUT_RATES = { gentle: 0.0035, faster: 0.005 } as const;
+/** Days in a new Cut on which Today asks how fast it should go. Without an answer it stays gentle. */
+export const CUT_QUESTION_DAYS = 7;
 export const KCAL_PER_KG = 7700;
 /** §6.5: no false precision. */
 export const ROUND_KCAL = 10;
@@ -447,8 +465,6 @@ export const FIRST_PLAN = [
  * Peak "flat or slightly up": not in the spec, my numbers −0.1 to +0.25 %.
  */
 export const WEIGHT_BAND_PCT = { cut: [-0.75, -0.25], maintain: [-0.25, 0.25], build: [0.1, 0.25], peak: [-0.1, 0.25] } as const;
-/** §2 Cut aims for −0.5 % a week (CUT_RATE_PER_WEEK above). */
-export const CUT_AIM_PCT = -0.5;
 /**
  * §2 Build: +5 to +10 % over what you burn. My choice: +5 %, because that already gives about
  * +0.15 % a week, in the middle of Build's expected trend; the review moves it if needed.

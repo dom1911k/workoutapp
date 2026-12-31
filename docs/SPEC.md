@@ -47,7 +47,7 @@ Exactly one phase is active at a time. It sets the calorie and protein targets, 
 | Phase | For | Calories vs. maintenance | Expected weight trend per week | Training emphasis | Default length |
 |---|---|---|---|---|---|
 | **Re-entry** | Coming back after a break | Maintenance | Roughly flat, not judged | Find current strength, build up slowly | 1–4 easy weeks, by the time off (5.4) |
-| **Cut** | Lose fat, keep muscle | Below, max 20% | −0.25 to −0.75% of bodyweight, aim −0.5% | Keep the weights heavy, hold or gain strength | 6–10 weeks |
+| **Cut** | Lose fat, keep muscle | Below, max 20% | −0.25 to −0.75% of bodyweight, aim −0.35%, or −0.5% if I choose faster (6.5) | Keep the weights heavy, hold or gain strength | 6–10 weeks |
 | **Maintain** | Hold, consolidate | Maintenance | Within ±0.25% | Normal progression | Open |
 | **Build** | Gain muscle | +5 to +10% | +0.1 to +0.25% | More sets, push progression | 8–16 weeks |
 | **Peak** | Go for a lift record | Maintenance or slightly above | Flat or slightly up | Fewer reps, heavier, fewer extras | 4–6 weeks |
@@ -120,12 +120,34 @@ A programme is made of **slots by movement**, not fixed exercises. The app fills
 
 | Session | Main lift | Then | Then |
 |---|---|---|---|
-| **Upper A** | Horizontal push, heavy (bench press) | Horizontal pull | Light vertical push, vertical pull, rear shoulder + triceps |
+| **Upper A** | Horizontal push, heavy (bench press) | Horizontal pull | Push-up, vertical pull, rear shoulder + triceps |
 | **Lower A** | Squat, heavy | Light hip hinge (Romanian deadlift) | Single-leg, core |
-| **Upper B** | Vertical push, heavy (overhead press) | Vertical pull | Lighter bench variation, row, biceps + rear shoulder |
-| **Lower B** | Hip hinge, heavy (deadlift) | Light squat variation | Single-leg or hip thrust, core or carry |
+| **Upper B** | Vertical push, heavy (overhead press) | Vertical pull | Lighter bench variation, row, biceps + side shoulder |
+| **Lower B** | Hip hinge, heavy (deadlift) | Light squat variation | Leg curl, core or carry |
 
 The bench pattern comes up twice a week because getting my bench back matters to me. Accessories are paired as supersets to save time. **Think like someone in a small home gym:** never pair two exercises that need the cage or the barbell set up differently, and order exercises so I change plates and set-up as little as possible.
+
+**The sets are spread evenly** (changed 31 December 2026, after comparing the plan with the big reviews). Chest and hamstrings got 6 sets a week, upper back and glutes 16.5. Research puts about 10 a week per muscle as a good amount for growth, with less and less gain from more. An exercise that only helps a muscle counts as half a set. Three exercises are swapped, with no extra sets and no extra time:
+
+| Slot | Before | Now |
+|---|---|---|
+| Upper A, first pair | seated dumbbell shoulder press | push-up (or incline dumbbell press) |
+| Upper B, last pair | band pull-apart | lateral raise |
+| Lower B, pair | rear-foot-elevated split squat | band leg curl |
+
+| Sets per week, with my gear | Before | Now |
+|---|---|---|
+| Chest | 6 | 9 |
+| Hamstrings | 6 | 9 |
+| Thighs | 13.5 | 10.5 |
+| Glutes | 16.5 | 13.5 |
+| Upper back | 16.5 | 13.5 |
+| Lats, triceps, biceps | 9 | 9 |
+
+- **My own swaps always win.** I'm told about the three changes once, on Train, with "Keep the old one" for each.
+- **Push-ups** follow the table for bodyweight exercises (5.4). At 25 reps with 2 or more left, Rack offers in this order: feet up, a band across the back, 3 seconds down. Fewer than 10 in every set, near the limit: hands raised on the bench. Once I can do 25 of those, the normal push-up comes back.
+- **Calves** get nothing by default. A calf raise is in the library and offered as a swap for the core exercise on Lower B.
+- The card about fresh accessories below never undoes this: for these three slots it only offers an exercise of the same kind.
 
 **With light dumbbells** (added 30 December 2026; mine stop at 12 kg each). When the heaviest dumbbell is under 16 kg, some exercises can't be hard enough, so the defaults change:
 
@@ -136,7 +158,7 @@ The bench pattern comes up twice a week because getting my bench back matters to
 | Lower B, core or carry | Farmer's carry | A core exercise |
 
 - The 3-day programme does the same in its rows and its carry.
-- Seated press, split squats, curls, triceps and rear shoulder stay with dumbbells and bands, with more reps (5.4).
+- Split squats, curls, triceps and shoulder raises stay with dumbbells and bands, with more reps (5.4).
 - **My own swaps always win.** If a default changes, I'm told once, with "Keep the old one".
 - When I swap, what my dumbbells are too light for comes last, with "light with 12 kg".
 
@@ -145,7 +167,7 @@ The bench pattern comes up twice a week because getting my bench back matters to
 - It's asked once per phase. Not in Re-entry, on a pause, or in a maintenance break inside a Cut.
 - The old exercise keeps its history. If it comes back while I kept training, it starts at its old weight (5.4).
 
-**Exercise library:** ship about 60 exercises that need only a barbell, dumbbells, bands, a bench, a pull-up bar or bodyweight. Each has: movement pattern, equipment, main and secondary muscles, default rep range, load type, smallest step, 2–3 short technique cues, swap group, and which joints it loads most. I can add my own. No images or videos needed; a "search for a video" link is enough.
+**Exercise library:** ship about 65 exercises that need only a barbell, dumbbells, bands, a bench, a pull-up bar or bodyweight. Each has: movement pattern, equipment, main and secondary muscles, default rep range, load type, smallest step, 2–3 short technique cues, swap group, and which joints it loads most. One of the cues says how deep (added 31 December 2026), for example "Bar touches the chest" or "Arms straight at the bottom", with one line below: "As deep as it feels good, without pain." Holds and carries have none. I can add my own. No images or videos needed; a "search for a video" link is enough.
 
 **My set-up note per exercise** ("pins at hole 7, bench on 3, narrow grip"), always visible when that exercise comes up.
 
@@ -231,7 +253,14 @@ Rules, checked per exercise after every session. Rules 1 to 5 are for the barbel
 - The reps go on from where I was, one at a time, up to 12. They never drop because the plates ran out, not in a new phase either. From 12 on, the end screen offers the harder version for that slot, such as the paused squat.
 - About 2 steps before it happens, the weekly review says so, once per lift: "Squat: 80 kg is all your plates allow. A second pair of 15s makes it 110 kg." Worked out from my gym.
 
-**Lighter week:** offer one (half the sets, about 10% less weight) after 6 weeks of steady training, or earlier if two main lifts drop twice and I've been feeling run down. Offered, never forced.
+**Lighter week, only when I need it** (changed 31 December 2026; it used to be offered every 6 weeks): half the sets, about 10% less weight. Offered, never forced, when
+- two main lifts drop twice **and** I've been feeling run down, or
+- I said "Very" sore before two workouts in a row, outside the easy weeks (putting one workout off twice counts once), or
+- after 12 steady weeks without any break.
+
+I can start one myself at any time on the programme page. After a break, an easy week or a lighter week the counting starts again.
+
+**A second heavy set** (added 31 December 2026): one heavy set is enough, so two aren't the default. If a main barbell lift stands still for 6 weeks outside a Cut, Train offers it once for that lift: "A second heavy set?" It takes the place of a lighter one, so the number of sets stays. The first one decides about the next weight. Not in easy or lighter weeks, and not when all plates are on the bar. The exercise's page has the way back.
 
 **After a break: easy weeks** (new 31 December 2026; it replaces the table by gap and "The way back"). After a break, soreness is worst in the first one or two weeks. The old rules were built around strength, which lasts about 3 weeks without training. Protection against soreness fades sooner: in one small study, the protection from a light session was still there after 2 weeks, but not after 3. The good news is that a light first session protects the muscles for the next one. So: a few easy sets, twice a week per muscle, then slowly more, and nobody expects me to match my last workout right away.
 (Sources: [McMaster 2013](https://pubmed.ncbi.nlm.nih.gov/23529287/), [protection for 2 but not 3 weeks](https://pubmed.ncbi.nlm.nih.gov/21611825/), [review on light first sessions, 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10356650). The exact weeks and percentages are a judgement, not a proven recipe.)
@@ -415,6 +444,7 @@ I cook for two or three and eat a share, so this has to be good:
 
 ### 6.5 Targets
 
+- **How fast a Cut goes** (changed 31 December 2026, it was 0.5% for everyone): 0.35% of bodyweight a week, about 300 kcal under what I burn. At about 500 kcal under, muscle gain stops on average, and muscle matters more to me than speed. The exact 0.35% is a judgement. When the Cut starts, one question with the default already picked: "Gentle, about 0.3 kg a week, better for muscle" or "Faster, about 0.4 kg a week" (0.5%), with the numbers from my real weight. It's asked where I start a Cut, or as a row on Today in its first 7 days if it starts by plan. Until I answer, gentle counts. I can change it on the phase page. The weekly review aims at the pace I chose; the allowed range stays 0.25 to 0.75%, so 0.35% is never called too slow.
 - **Starting estimate:** Mifflin-St Jeor × activity level. Say clearly that it's a guess to be corrected by real data.
 - **Calories are a band, not a number** (target ±5%). Inside the band is on target.
 - **Protein:** 2.0 g per kg in a Cut, 1.8 otherwise, adjustable from 1.6 to 2.2. Use the lower of trend weight and goal weight. Protein is a minimum, so going over is fine.
@@ -568,6 +598,7 @@ Leftovers from a pot are in a main meal's card. The update notice and sync probl
 
 ### 10.2 The other tabs
 
+- **Why this way?** (added 31 December 2026): a quiet line at the bottom of the programme page opens a short page: what the research says, what Rack does, and the links. At the top: "What matters most: showing up, and doing a little more over time." No scores, no "optimal".
 - **Train:** next session with a start button (the size is chosen on the next screen), in the first 2 weeks of a phase the card about fresh accessories (5.2), the queue, a free session or a hike, and history, exercises, best times, programme.
 - **Eat:** what there's still room for in one sentence and two bars, the next meal in a card like on Today, the other open meals, what I ate today (newest first), one big **+** (my usual, my meals, search, scan, rough guess), the meal builder, arrows for other days.
 - **Progress** (made short on 28 December 2026): the weight trend in one sentence with its chart, then the way back: one sentence and a bar per main lift, from nothing to my best. Tapping a lift opens its chart. Then Goals and Phases; the phase timeline is on the Phase page. Behind **More**: all weigh-ins, best times, measurements, what I burn, the summary for Claude. Charts show the current phase by default, with 3 months, 1 year and all as options at the top. Tapping a point shows its value.
@@ -757,6 +788,7 @@ Leave out everything about app blocking, quests and the trip.
   - nobody starts from a given weight: they have an old best of 1.15, 1.4 or 1.8 times today's strength, and the test sets find the weight. No test set ends below 8 reps, and at most 1% with 0 left, with a little tiredness from set to set (added 30 December 2026)
   - the heavy bench ends with 0 left in at most 10% of workouts, averaged over all users, and in at most 15% for anyone; it falls below the range in at most 2% for anyone. The same goes for the squat, over 60 runs (added 30 December 2026. At first it was 10% for anyone, but then everyone started from a weight that was too light. From the weight they really find, the same rules reach 13% for one person, before and after the change to rules 2, 4 and 11.)
   - **dumbbells, bands and bodyweight too** (added 30 December 2026), with 12 kg as the heaviest dumbbell: dumbbells in every role, bands and bodyweight exercises, for a lighter, an average and a stronger person, 60 runs each. Nobody ends more than 6 sessions in a row with 5 or more left without being offered something harder, or trying it and finding it too much, and at most 12% of anyone's sessions fall below the range.
+  - **the sets are spread evenly** (added 31 December 2026): with my gear, chest, hamstrings, lats, upper back, thighs, glutes, biceps and triceps each get 9 to 15 counted sets a week, in Cut and Maintain, and no workout has more sets or takes longer than before.
 - Show me the simulation as a readable table per user, week by week, so I can judge whether it feels sensible.
 - **Two checks on the real screens** (`npm run fourweeks`, added 30 December 2026), with a made-up person whose reps and answers come from what they can really lift, not from what the app planned:
   - **The first day, all by taps:** an empty install, the quick start, breakfast from two foods by search, the first workout with one lift that has an old record and one that hasn't, a pot for two with one serving logged, and the next morning. Then the diary is compared with what was really eaten and lifted. A set to find the weight that ends below 8 reps or with 0 left is an error. Since 31 December 2026 it starts with "4–8 weeks ago", and more than 10 sets without the warm-up, or a set with fewer than 5 left, is an error too.
@@ -801,6 +833,8 @@ At every stage, also give me **screenshots of the new screens** with made-up dat
 **The last fixes before 12 January 2027.** Asked for on 30 December 2026, after a review of version 0.19.0: finding a weight without a failed set (5.3), no easier sets when the reps go down and no extra rep with nothing left (5.4), and the checks for them (section 12).
 
 **The easy start.** Asked for on 31 December 2026, after a review of version 0.20.0, to be out before 12 January 2027: easy weeks after every break (5.4), finding a weight without a hard first day (5.3), "Sore?" (5.6), and a clean start that asks when I last trained (11.2).
+
+**The science check.** Asked for on 31 December 2026, right after the easy start, as its own small release. The plan was compared with the big reviews, and only what was clearly out of line changed: sets spread evenly (5.2), a gentler Cut (6.5), a lighter week only when needed (5.4), how deep each exercise goes (5.2), and "Why this way?" (10.2). Left alone on purpose: no training to failure, no advanced techniques, no more than 4 workouts a week, no complicated cycles.
 
 **Then stop** (settled 30 December 2026): bug fixes only for 4 weeks, from 12 January 2027. New ideas go into `docs/IDEAS.md`.
 

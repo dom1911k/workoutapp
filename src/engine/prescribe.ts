@@ -119,6 +119,8 @@ export interface PrescribeInput {
   breakDays?: number;
   /** "3 seconds down, 1 second pause" is on for this exercise: it has reps of its own (§5.4). */
   slow?: boolean;
+  /** §5.4 I said yes to "A second heavy set?": it takes the place of a lighter one. */
+  twoHeavy?: boolean;
   /** For the end screen: the reason is about next time, right after the workout it builds on. */
   ahead?: boolean;
   /** §5.6 sore today in what this workout uses. A bit: nothing goes up. Very, and I took "Lighter today": one set, 20 % less. */
@@ -418,7 +420,8 @@ function gapDays(history: ExerciseHistory[], today: string): number | undefined 
 /** The sets that decide progress (rule 9): the heavy set when there is one, else every work set. */
 function deciding(h: ExerciseHistory): LoggedSet[] {
   const heavy = h.sets.filter((s) => s.kind === 'heavy');
-  if (heavy.length) return heavy;
+  // With a second heavy set the first one still decides: the other is done tired.
+  if (heavy.length) return heavy.slice(0, 1);
   // The test sets only looked for the weight; without a work set after them, the last one counts.
   const work = h.sets.filter((s) => s.kind === 'work');
   return work.length ? work : h.sets.filter((s) => s.kind === 'calibration').slice(-1);
@@ -734,6 +737,8 @@ export function prescribe(i: PrescribeInput): Prescription {
   const warm = warmupPlan(gym, e, role, w, lighterOff);
   // Heavy set plus lighter sets: one set fewer after a break comes off the lighter sets.
   let work = plannedWork(gym, e, role, w, setsN, reps, lighterOff, prefill, warm.work, row.lighter, Math.max(0, (row.lighter?.sets ?? 0) - fewer));
+  // §5.4 "A second heavy set?": the same number of sets, one of the lighter ones is heavy.
+  if (i.twoHeavy && !step && !i.lighterWeek && !fewer && work.filter((s) => s.kind === 'lighter').length > 1) work = [work[0], { ...work[0], ask: false }, ...work.slice(1, -2), work.at(-1)!];
   if (i.lighterWeek && !step && lighterOff !== undefined) work = work.slice(0, Math.max(1, Math.ceil(work.length / 2)));
   if (load === 'barbell') work = withSleeves(gym, work, warm.work);
   return out({ sets: [...warm.sets, ...work], reps, lighterOff, reason, back });

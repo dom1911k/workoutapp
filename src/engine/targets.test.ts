@@ -39,11 +39,16 @@ describe('starting estimate (§6.5)', () => {
     expect(t.carbs).toBe(Math.round((2710 - 144 * 4 - 56 * 9) / 4));
   });
 
-  it('a Cut aims at −0.5 % of bodyweight a week', () => {
+  it('a Cut is gentle unless I chose faster (31 December 2026)', () => {
     const t = dayTargets(me, 'cut');
-    // 80 × 0.005 × 7700 / 7 = 440 kcal a day under
-    expect(t.kcal).toBe(2270);
+    // 80 × 0.0035 × 7700 / 7 = 308 kcal a day under
+    expect(t.kcal).toBe(2400);
     expect(t.floorLimited).toBe(false);
+    expect(t.protein).toBe(160);
+    expect(dayTargets(me, 'cut', { pace: 'gentle' })).toEqual(t);
+    // 80 × 0.005 × 7700 / 7 = 440
+    expect(dayTargets(me, 'cut', { pace: 'faster' }).kcal).toBe(2270);
+    expect(dayTargets(me, 'maintain', { pace: 'faster' }).kcal).toBe(dayTargets(me, 'maintain').kcal);
   });
 
   it('never below resting need, or more than 20 % under maintenance: the Cut just takes longer', () => {

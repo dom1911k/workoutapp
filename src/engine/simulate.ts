@@ -258,7 +258,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
 
     // Today's targets: from the trend weight, the phase and what the review moved.
     const tracking = now.phase.fullUntil && today < now.phase.fullUntil ? 'full' : now.phase.tracking;
-    const t = dayTargets(bodyNow(), now.phase.type, { burnAdjust, kcalAdjust: now.phase.kcalAdjust, tracking });
+    const t = dayTargets(bodyNow(), now.phase.type, { burnAdjust, kcalAdjust: now.phase.kcalAdjust, pace: now.phase.pace, tracking });
     if (t.kcal < t.floor) violations.push(`${today}: target ${t.kcal} below the floor ${t.floor}`);
 
     // Eating.
@@ -475,7 +475,7 @@ export function simulate(user: SimUser, seed: number): SimRun {
     const tl = tooLittle(food.filter((f) => !f.paused).slice(-6), addDays(today, 1));
     const weeksIn = [3, 2, 1, 0].map((k) => weekData(addDays(monday, -7 * k)));
     const s = suggest({
-      phase: { type: now.phase.type, day: now.day, tracking: t.tracking ?? 'full' },
+      phase: { type: now.phase.type, day: now.day, tracking: t.tracking ?? 'full', pace: now.phase.pace },
       weeks: weeksIn,
       lifts: lifts.map((l) => {
         const w = [3, 2, 1, 0].map((k) => weekBest(l.history.filter((h) => h.day >= addDays(monday, -7 * k) && h.day <= addDays(monday, 6 - 7 * k)).map((h) => h.sets)));

@@ -92,6 +92,7 @@ export function QuickStart({ nav }: { nav: Nav }) {
       // Both are for a gym from before 0.16: here I've just gone through it.
       await setMeta('gymChecked', true);
       await setMeta('defaultsSeen', true);
+      await setMeta('spreadSeen', true);
     });
     await ensureGoals(today);
     nav.tab('train');

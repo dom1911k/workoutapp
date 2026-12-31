@@ -5,9 +5,10 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import type { Nav } from '../App';
 import { DateField, Seg, Stepper, TextField } from '../components/inputs';
 import { Sheet } from '../components/Sheet';
+import { PacePicker } from '../components/SteerCards';
 import { toast } from '../components/Toast';
 import { Box, Button, KV, List, Screen, Section, Skeleton } from '../components/ui';
-import { defaultTracking, defaultWeeks, expectedWords, easyLine, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, type Pause, type Phase, type Tracking } from '../engine/phases';
+import { defaultTracking, defaultWeeks, expectedWords, easyLine, PHASE_FOR, PHASE_NAMES, TRACKING_NAMES, TRACKING_WORDS, type CutPace, type Pause, type Phase, type Tracking } from '../engine/phases';
 import { timelineRows } from '../engine/lookback';
 import { dayTargets } from '../engine/targets';
 import { weeksWords } from '../engine/easy';
@@ -16,7 +17,7 @@ import type { PhaseType } from '../engine/types';
 import { addDays, dayKey, daysBetween } from '../lib/day';
 import { getMeta, newId, setMeta } from '../lib/db';
 import { fmtNum, fmtWeight } from '../lib/num';
-import { cancelBooked, changePhase, confirmPlan, dayName, endPause, planOf, oneMoreEasyWeek, rememberPhases, savePlan, skipEasyWeeks, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
+import { cancelBooked, changePhase, confirmPlan, dayName, endPause, planOf, oneMoreEasyWeek, rememberPhases, savePlan, setPace, skipEasyWeeks, startPause, steer, updatePause, updatePhase, usedToday, type PhaseChoice } from '../lib/phases';
 import { bodyNow, burnAdjust, targetsFor } from '../lib/targets';
 
 const TYPES: PhaseType[] = ['reentry', 'cut', 'maintain', 'build', 'peak'];
@@ -137,6 +138,12 @@ export function PhaseScreen({ nav }: { nav: Nav }) {
             <KV k="Since">{ph.start ? date(ph.start) : '–'}</KV>
             <KV k="Training">{trainingWords(ph.type).main}</KV>
           </div>
+          {ph.type === 'cut' && (
+            <div className="space-y-1.5">
+              <p className="label">How fast</p>
+              <PacePicker value={ph.pace ?? 'gentle'} kg={kg} onChange={(pace) => void setPace(ph.id, pace).then((when) => toast(when === 'now' ? 'Changed.' : 'Changed. Today keeps its numbers.'))} />
+            </div>
+          )}
           <div className="space-y-1.5">
             <p className="label">Tracking</p>
             <Seg
@@ -306,12 +313,13 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
   const [type, setType] = useState<PhaseType>(choice.type);
   const [weeks, setWeeks] = useState<number | undefined>(plan.find((p) => p.id === choice.plannedId)?.weeks ?? defaultWeeks(choice.type));
   const [why, setWhy] = useState('');
+  const [pace, setPicked] = useState<CutPace>('gentle');
   const data = useLiveQuery(async () => ({ st: await steer(), body: await bodyNow(), now: await targetsFor(), adjust: await burnAdjust(), used: await usedToday() }), []);
   if (!data) return null;
   const { st, body, now, adjust, used } = data;
   const cur = st.now?.phase;
   const planned = plan.find((p) => p.type === type && p.id === choice.plannedId) ?? (plan[0]?.type === type ? plan[0] : undefined);
-  const next = body.body ? dayTargets(body.body, type, { burnAdjust: adjust, tracking: defaultTracking(type) }) : undefined;
+  const next = body.body ? dayTargets(body.body, type, { burnAdjust: adjust, pace, tracking: defaultTracking(type) }) : undefined;
   const a = cur ? trainingWords(cur.type) : undefined;
   const b = trainingWords(type);
   const rows: [string, string | undefined, string][] = [
@@ -330,6 +338,7 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
       ) : (
         <p className="text-[15px] text-soft">Open: it runs until you change it.</p>
       )}
+      {type === 'cut' && <PacePicker value={pace} kg={body.body?.kg} onChange={setPicked} />}
       <div className="surface px-[18px] py-2.5">
       <table className="w-full text-[15px] leading-snug">
         <thead>
@@ -358,7 +367,7 @@ function ChangeSheet({ choice, onClose, plan }: { choice: PhaseChoice; onClose: 
         disabled={cur?.type === type && !planned}
         onClick={async () => {
           const undo = await rememberPhases();
-          const from = await changePhase({ type, weeks, why: why.trim() || undefined, plannedId: planned?.id }, dayKey());
+          const from = await changePhase({ type, weeks, why: why.trim() || undefined, pace: type === 'cut' ? pace : undefined, plannedId: planned?.id }, dayKey());
           toast(`${PHASE_NAMES[type]} starts ${from === dayKey() ? 'today' : 'tomorrow'}.`, { undo });
           onClose();
         }}

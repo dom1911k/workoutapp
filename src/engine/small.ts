@@ -358,3 +358,9 @@ export function gettingLight(gym: Gym, e: Exercise, h: ExerciseHistory): boolean
   if (!sets.length || !rungs.length || rungOf(rungs, sets.at(-1)) < rungs.length - 1) return false;
   return sets.every((s) => s.reps >= SMALL.maxReps) && (sets.at(-1)!.reserve ?? 0) >= SMALL.lightReserve;
 }
+
+/** §5.4 couldn't I have done about 10 in one go? Only from my own answers, and "5 or more left" isn't too hard. */
+export function tooHard(h: ExerciseHistory): boolean {
+  const said = workSets(h).filter((s) => s.reserve !== undefined && s.reps > 0);
+  return said.length > 0 && said.every((s) => s.reserve! < 5 && s.reps + s.reserve! < SMALL.easierBelow);
+}

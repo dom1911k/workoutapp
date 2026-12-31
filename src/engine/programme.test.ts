@@ -15,12 +15,12 @@ const ctx = (o: Partial<FillContext> = {}): FillContext => ({
 const names = (blocks: ReturnType<typeof fill>) => blocks.map((b) => b.map((s) => s.exercise.id));
 
 describe('library (§5.2)', () => {
-  it('ships about 60 exercises, each with everything the spec asks for', () => {
+  it('ships about 65 exercises, each with everything the spec asks for', () => {
     expect(LIBRARY.length).toBeGreaterThanOrEqual(50);
-    expect(LIBRARY.length).toBeLessThanOrEqual(61);
+    expect(LIBRARY.length).toBeLessThanOrEqual(66);
     for (const e of LIBRARY) {
       expect(e.cues.length, e.id).toBeGreaterThanOrEqual(2);
-      expect(e.cues.length, e.id).toBeLessThanOrEqual(3);
+      expect(e.cues.length + (e.depth ? 1 : 0), e.id).toBeLessThanOrEqual(3);
       expect(e.muscles.length, e.id).toBeGreaterThan(0);
       expect(e.reps[0], e.id).toBeLessThan(e.reps[1]);
       expect(e.swapGroup, e.id).toBeTruthy();
@@ -126,7 +126,7 @@ describe('light dumbbells (§5.2, 30 December 2026)', () => {
     expect(inSlot('upper-a', 'upper-a/hpull')).toBe('barbell-row');
     expect(inSlot('upper-b', 'upper-b/hpull')).toBe('band-row');
     expect(libraryExercise(inSlot('lower-b', 'lower-b/core'))!.pattern).toBe('core');
-    expect(inSlot('upper-a', 'upper-a/vpush')).toBe('seated-db-press');
+    expect(inSlot('upper-a', 'upper-a/vpush')).toBe('push-up');
     expect(inSlot('lower-a', 'lower-a/single')).toBe('split-squat');
   });
   it('from 16 kg on, everything as before', () => {

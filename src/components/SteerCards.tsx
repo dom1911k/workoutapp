@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import type { Nav } from '../App';
-import { PHASE_NAMES, type EndQuestion, type Phase } from '../engine/phases';
+import { PHASE_NAMES, paceWords, type CutPace, type EndQuestion, type Phase } from '../engine/phases';
 import type { PhaseType } from '../engine/types';
 import { dayKey, addDays } from '../lib/day';
 import { setMeta } from '../lib/db';
 import { addEntry } from '../lib/food';
 import { lightTap } from '../lib/haptics';
-import { answerEnd, answerGap, dayName, endPause, updatePause, type Steer } from '../lib/phases';
+import { useLiveQuery } from '../lib/live';
+import { answerEnd, answerGap, dayName, endPause, setPace, updatePause, type Steer } from '../lib/phases';
+import { bodyNow } from '../lib/targets';
 import { toast } from './Toast';
 import { Button } from './ui';
 
@@ -140,6 +143,39 @@ export function EndBody({ q, st, nav, first }: { q: EndQuestion; st: Steer; nav:
       </div>
       <Button kind="quiet" className="w-full" onClick={() => nav.open('story', { id: n.phase.id })}>
         How it went
+      </Button>
+    </div>
+  );
+}
+
+/** §6.5 "Gentle, about 0.3 kg a week, better for muscle" or "Faster, about 0.4 kg a week", at my weight. */
+export function PacePicker({ value, kg, onChange }: { value: CutPace; kg?: number; onChange: (p: CutPace) => void }) {
+  const options: [CutPace, string, string][] = [
+    ['gentle', 'Gentle', `${paceWords('gentle', kg)}, better for muscle`],
+    ['faster', 'Faster', paceWords('faster', kg)],
+  ];
+  return (
+    <div className="space-y-2" role="radiogroup" aria-label="How fast should the Cut go?">
+      {options.map(([id, name, words]) => (
+        <button key={id} role="radio" aria-checked={value === id} onClick={() => onChange(id)} className={`block min-h-[62px] w-full rounded-[24px] px-[18px] py-2.5 text-left leading-snug ${value === id ? 'bg-pick text-on-pick' : 'bg-fill active:brightness-95'}`}>
+          <span className="block text-[17px] font-bold tracking-[-0.012em]">{name}</span>
+          <span className="block text-[15px] font-medium">{words}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** §6.5 when a Cut starts: how fast? Gentle is picked, and it counts as long as nothing else is chosen. */
+export function PaceBody({ phase, first }: { phase: Phase; first: boolean }) {
+  const [pace, pick] = useState<CutPace>('gentle');
+  const kg = useLiveQuery(async () => (await bodyNow()).body?.kg, []);
+  return (
+    <div className="space-y-3">
+      <p className="text-[17px] leading-snug">How fast should it go?</p>
+      <PacePicker value={pace} kg={kg} onChange={pick} />
+      <Button kind={first ? 'primary' : 'fill'} className="w-full" onClick={() => void setPace(phase.id, pace).then((when) => toast(`${pace === 'gentle' ? 'Gentle' : 'Faster'}, ${paceWords(pace, kg)}.${when === 'tomorrow' ? ' The calories change tomorrow.' : ''}`))}>
+        Cut like this
       </Button>
     </div>
   );

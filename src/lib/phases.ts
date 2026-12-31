@@ -15,6 +15,7 @@ import {
   planned,
   startDay,
   trainingPhaseOf,
+  type CutPace,
   type EasyNow,
   type EndQuestion,
   type Pause,
@@ -189,6 +190,8 @@ export interface PhaseChoice {
   weeks?: number;
   why?: string;
   tracking?: Tracking;
+  /** §6.5 how fast a Cut goes. */
+  pace?: CutPace;
   /** Start this planned phase instead of a new one. */
   plannedId?: string;
 }
@@ -217,8 +220,8 @@ export async function changePhase(c: PhaseChoice, today = dayKey()): Promise<str
     ...(base && !base.start ? { order: base.order, proposal: base.proposal } : { order: base?.before?.order, proposal: base?.before?.proposal }),
   };
   const next: Phase = base
-    ? { ...base, start: from, before, order: undefined, proposal: false, weeks: c.weeks ?? base.weeks, why: c.why ?? base.why, tracking: c.tracking ?? base.tracking }
-    : make(c.type, { start: from, before, weeks: c.weeks ?? defaultWeeks(c.type), why: c.why, tracking: c.tracking ?? defaultTracking(c.type) });
+    ? { ...base, start: from, before, order: undefined, proposal: false, weeks: c.weeks ?? base.weeks, why: c.why ?? base.why, tracking: c.tracking ?? base.tracking, pace: c.pace ?? base.pace }
+    : make(c.type, { start: from, before, weeks: c.weeks ?? defaultWeeks(c.type), why: c.why, tracking: c.tracking ?? defaultTracking(c.type), pace: c.pace });
   await db.transaction('rw', db.phases, db.goals, async () => {
     // Everything that covers the new start ends there: the current phase and what it was holding.
     for (const p of phases) if (p.id !== next.id && p.id in ends) await putPhase({ ...p, end: from });
@@ -466,6 +469,12 @@ export async function answerEnd(a: EndAnswer, q: EndQuestion, today = dayKey()):
 export async function updatePhase(id: string, patch: Partial<Phase>) {
   const p = (await db.phases.get(id)) as unknown as Phase | undefined;
   if (p) await putPhase({ ...p, ...patch });
+}
+
+/** §6.5 Gentle or Faster. Today's calories follow if nothing is logged yet. */
+export async function setPace(id: string, pace: CutPace): Promise<'now' | 'tomorrow'> {
+  await updatePhase(id, { pace });
+  return (await import('./targets')).retarget();
 }
 
 // ---- Pauses (§6.7) ----

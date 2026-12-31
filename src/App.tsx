@@ -38,6 +38,7 @@ import { ExerciseScreen, ExercisesScreen } from './screens/ExercisesScreen';
 import { RecordsScreen } from './screens/RecordsScreen';
 import { GymScreen, GymsScreen } from './screens/GymScreen';
 import { MeScreen, TrainingSettingsScreen } from './screens/TrainingSettingsScreen';
+import { WhyScreen } from './screens/WhyScreen';
 import { MealScreen, MealsScreen } from './screens/MealScreens';
 import { YourDayScreen } from './screens/YourDayScreen';
 import { WeightScreen } from './screens/WeightScreen';
@@ -78,6 +79,7 @@ export type Page =
   | 'gyms'
   | 'gym'
   | 'trainingSettings'
+  | 'why'
   | 'me'
   | 'yourDay'
   | 'meals'
@@ -324,6 +326,7 @@ export function App() {
   else if (page === 'gyms') content = <GymsScreen nav={nav} />;
   else if (page === 'gym') content = <GymScreen nav={nav} id={p.id} />;
   else if (page === 'trainingSettings') content = <TrainingSettingsScreen nav={nav} />;
+  else if (page === 'why') content = <WhyScreen nav={nav} />;
   else if (page === 'me') content = <MeScreen nav={nav} />;
   else if (page === 'yourDay') content = <YourDayScreen nav={nav} />;
   else if (page === 'meals') content = <MealsScreen nav={nav} />;

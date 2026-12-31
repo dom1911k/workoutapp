@@ -7,11 +7,11 @@ import { Button, Skeleton } from '../components/ui';
 import { bandsByLevel } from '../engine/gym';
 import { upNext } from '../engine/queue';
 import { recordsIn } from '../engine/records';
-import type { Gym, PlannedSet } from '../engine/types';
+import type { Exercise, Gym, PlannedSet } from '../engine/types';
 import { db, getMeta, setMeta } from '../lib/db';
 import { fmtKg } from '../lib/num';
 import { trainOverview } from '../lib/overview';
-import { historyWithout, nextPrescription, outgrown, setsLine, setsOf, type Outgrown, type PlanItem, type SessionRow } from '../lib/session';
+import { easierKey, easierOne, historyWithout, nextPrescription, outgrown, setsLine, setsOf, type Outgrown, type PlanItem, type SessionRow } from '../lib/session';
 import { activeGym, answerOutgrown, chooseForGood, exerciseById, pastRecords, setSlow } from '../lib/training';
 
 /** The heaviest work weight of a plan or of logged sets. */
@@ -48,7 +48,7 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
       // Swapped for good since: from next time it's the other one.
       const choice = item.slot && !item.once && !item.ended ? (await getMeta<Record<string, string>>('slotChoices', {}))[item.slot.key] : undefined;
       const instead = choice && choice !== item.exerciseId ? (await exerciseById(choice))?.name : undefined;
-      lines.push({ item, instead, light: s.past ? undefined : await outgrown(s, item), done: setsLine(item, mine, bandName), next, plan: next && plannedText(item, next.sets, bandName), record, up });
+      lines.push({ item, instead, light: s.past ? undefined : await outgrown(s, item), easier: s.past ? undefined : await easierOne(s, item), done: setsLine(item, mine, bandName), next, plan: next && plannedText(item, next.sets, bandName), record, up });
     }
     return { s, sets, lines, o: await trainOverview() };
   }, [id]);
@@ -97,6 +97,7 @@ export function EndScreen({ nav, id }: { nav: Nav; id: string }) {
         </section>
       )}
       {lines.map(({ item, light }) => light && <LightCard key={item.key} item={item} light={light} />)}
+      {lines.map(({ item, easier }) => easier && <EasierCard key={item.key} item={item} easier={easier} />)}
       <section className="surface px-5 pt-4 pb-1">
         {s.easy && lines.length ? (
           <h2 className="pb-3 text-[19px] leading-tight tracking-[-0.02em]">Enough for today. Next time about the same.</h2>
@@ -171,6 +172,32 @@ function LightCard({ item, light }: { item: PlanItem; light: Outgrown }) {
             Slower: 3 seconds down
           </Button>
         )}
+        <Button kind="fill" className="w-full" onClick={() => void answer(async () => undefined, 'It stays as it is.')}>
+          Keep it as it is
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** §5.4 couldn't do about 10: the easier version, asked once. */
+function EasierCard({ item, easier }: { item: PlanItem; easier: Exercise }) {
+  const key = easierKey(item.exerciseId);
+  const answer = async (undo: () => Promise<unknown>, text: string) => {
+    const before = await getMeta('outgrownAsked', {});
+    await answerOutgrown(key);
+    toast(text, { undo: () => undo().then(() => setMeta('outgrownAsked', before)) });
+  };
+  return (
+    <section className="surface space-y-3 px-[18px] py-4">
+      <div>
+        <h2 className="text-[19px] leading-tight tracking-[-0.02em]">Fewer than 10 is hard to build on</h2>
+        <p className="mt-1 text-[15px] leading-snug text-soft">{item.name}. An easier one until you’re stronger?</p>
+      </div>
+      <div className="space-y-2">
+        <Button kind="fill" className="w-full" onClick={async () => void answer(await chooseForGood({ [item.slot!.key]: easier.id }), `${easier.name} from next time.`)}>
+          {easier.name}
+        </Button>
         <Button kind="fill" className="w-full" onClick={() => void answer(async () => undefined, 'It stays as it is.')}>
           Keep it as it is
         </Button>

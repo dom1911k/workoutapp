@@ -50,6 +50,13 @@ describe('§5.2 fresh accessories', () => {
     }
   });
 
+  it('what evens out the sets stays that way: no split squat for the leg curl (31 December 2026)', () => {
+    const of = (c: FillContext) => freshOptions(programme('upper-lower'), c, none).options.find((x) => x.slot === 'lower-b/single');
+    expect(of(ctx())).toBeUndefined();
+    // Kept the old one: then another one for one leg.
+    expect(of(ctx({ chosen: { 'lower-b/single': 'bulgarian-split-squat' } }))?.other.pattern).toBe('single-leg');
+  });
+
   it('not one that changed in the last 6 weeks', () => {
     const at = (day: string, exerciseId: string): SlotDone => ({ day, slot: 'upper-b/biceps', exerciseId });
     const lately = (done: SlotDone[], chosen?: string) => changedLately('upper-b/biceps', 'db-curl', done, chosen, '2027-03-01');

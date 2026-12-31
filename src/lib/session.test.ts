@@ -46,7 +46,7 @@ describe('easy week 1 (§5.3, §5.4, 31 December 2026)', () => {
     const sets = await setsOf(s.id);
     expect(sets.filter((x) => x.exerciseId === 'bench').map((x) => [x.kind, x.weight])).toEqual([['calibration', 12.5], ['calibration', 15], ['calibration', 17.5]]);
     expect(sets.filter((x) => x.kind !== 'warmup').length).toBeLessThanOrEqual(10);
-    expect(sets.filter((x) => x.exerciseId === 'seated-db-press')).toHaveLength(1);
+    expect(sets.filter((x) => x.exerciseId === 'push-up')).toHaveLength(1);
     const done = await finishSession(s);
     expect(done.easy).toBe(1);
     // The next one stays there: easy is no reason to go up.

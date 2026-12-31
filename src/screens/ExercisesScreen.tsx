@@ -16,7 +16,7 @@ import type { Exercise, LoadType, Need, Pattern, Pref } from '../engine/types';
 import { db, setMeta } from '../lib/db';
 import { fmtKg } from '../lib/num';
 import { setsLine } from '../lib/session';
-import { activeGym, addCustomExercise, allExercises, exerciseById, fillContext, getSettings, historyFor, pastRecords, prefs, saveSetupNote, setPref, setupNote } from '../lib/training';
+import { activeGym, addCustomExercise, allExercises, answerSecondHeavy, exerciseById, fillContext, getSettings, historyFor, pastRecords, prefs, saveSetupNote, secondHeavy, setPref, setupNote } from '../lib/training';
 import { dayName } from './HistoryScreen';
 
 export const PREFS: { value: Pref; label: string }[] = [
@@ -194,8 +194,8 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
   const data = useLiveQuery(async () => {
     const e = await exerciseById(id);
     if (!e) return null;
-    const [p, note, history, old] = await Promise.all([prefs(), setupNote(id), historyFor(id), pastRecords(id)]);
-    return { e, pref: p[id] ?? 'fine', note, history: history.sort((a, b) => (a.day < b.day ? 1 : -1)), b: bests(history, old) };
+    const [p, note, history, old, two] = await Promise.all([prefs(), setupNote(id), historyFor(id), pastRecords(id), secondHeavy()]);
+    return { e, two: two[id] === 'yes', pref: p[id] ?? 'fine', note, history: history.sort((a, b) => (a.day < b.day ? 1 : -1)), b: bests(history, old) };
   }, [id]);
   const [note, setNote] = useState<string | null>(null);
   if (data === undefined) return <Screen title="" onBack={nav.back}><Skeleton /></Screen>;
@@ -225,13 +225,14 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
       {e.cues.length > 0 && (
         <Section label="How">
           <ul className="space-y-1.5 text-[16px] leading-snug">
-            {e.cues.map((c) => (
+            {[...e.cues, ...(e.depth ? [e.depth] : [])].map((c) => (
               <li key={c} className="flex gap-2">
                 <span aria-hidden>–</span>
                 {c}
               </li>
             ))}
           </ul>
+          {e.depth && <p className="text-[15px] leading-snug text-soft">As deep as it feels good, without pain.</p>}
           <a href={videoSearchUrl(e)} target="_blank" rel="noreferrer" className="flex min-h-13 items-center justify-center gap-2 rounded-[30px] bg-fill px-[18px] text-[16px] font-bold active:brightness-95">
             <Search size={20} strokeWidth={2} aria-hidden /> Search for a video
           </a>
@@ -249,6 +250,11 @@ export function ExerciseScreen({ nav, id }: { nav: Nav; id: string }) {
           </KV>
           {e.joints.length > 0 && <KV k="Loads">{e.joints.join(', ')}</KV>}
         </div>
+        {data.two && (
+          <Button kind="fill" className="w-full" onClick={() => void answerSecondHeavy(id, 'no').then(() => toast('One heavy set again.', { undo: () => answerSecondHeavy(id, 'yes') }))}>
+            Back to one heavy set
+          </Button>
+        )}
       </Section>
       {(b.sinceReturn || b.allTime) && (
         <Section label="Bests" right="estimated max">

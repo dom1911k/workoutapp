@@ -691,3 +691,22 @@ describe('when every plate is on the bar (§5.4, 30 December 2026)', () => {
     expect(work(p)[0]).toMatchObject({ weight: 80, reps: 6 });
   });
 });
+
+describe('"A second heavy set?" (§5.4, 31 December 2026)', () => {
+  const last = session('2027-01-16', { reps: [4, 6], sets: [[60, 6, 2], [52.5, 8, 3], [52.5, 8, 3]], kind: 'heavy', lighterOff: 0.1 });
+  it('takes the place of a lighter one: the number of sets stays', () => {
+    const one = work(prescribe(input({ exercise: ex('bench'), history: [last] })));
+    const two = work(prescribe(input({ exercise: ex('bench'), history: [last], twoHeavy: true })));
+    expect(one.map((s) => s.kind)).toEqual(['heavy', 'lighter', 'lighter']);
+    expect(two.map((s) => [s.kind, s.weight])).toEqual([['heavy', one[0].weight], ['heavy', one[0].weight], ['lighter', one[1].weight]]);
+    expect(two.map((s) => s.ask)).toEqual([true, false, true]);
+  });
+  it('the first one decides about the next weight', () => {
+    const tired: ExerciseHistory = { ...last, sets: [last.sets[0], { kind: 'heavy', weight: 60, reps: 3 }, last.sets[2]] };
+    expect(work(prescribe(input({ exercise: ex('bench'), history: [tired], twoHeavy: true })))[0].weight).toBeGreaterThan(60);
+  });
+  it('not in an easy or a lighter week, and not when I’m very sore', () => {
+    for (const o of [{ phase: RE(3) }, { lighterWeek: true }, { sore: 'very' as const }])
+      expect(work(prescribe(input({ exercise: ex('bench'), history: [last], twoHeavy: true, ...o }))).filter((s) => s.kind === 'heavy').length).toBeLessThan(2);
+  });
+});

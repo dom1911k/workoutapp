@@ -104,6 +104,9 @@ export function TrainingSettingsScreen({ nav }: { nav: Nav }) {
         </Button>
         <p className="text-[15px] text-soft">The app never diagnoses. If something keeps coming back, a doctor or physio is the right person.</p>
       </Section>
+      <Button kind="quiet" className="w-full" onClick={() => nav.open('why')}>
+        Why this way?
+      </Button>
       {hurts && <HurtsSheet onClose={() => setHurts(false)} />}
     </Screen>
   );

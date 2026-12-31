@@ -68,6 +68,7 @@ export const META_GOES = [
   'noRecord',
   'slowOn',
   'outgrownAsked',
+  'secondHeavy',
   'platesTold',
   'waterNoteShown',
 ];

@@ -1,4 +1,5 @@
-import { CALIBRATION_REPS, CALIBRATION_STOP_RESERVE, E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, EASY_RESERVE, FIRST_GUESS_SHARE, LEVEL_SESSIONS } from './tuning';
+import { CALIBRATION_REPS, CALIBRATION_STOP_RESERVE, E1RM_DIVISOR, E1RM_MAX_REPS_PLUS_RESERVE, EASY_RESERVE, FIRST_GUESS_SHARE, LEVEL_SESSIONS, SECOND_HEAVY } from './tuning';
+import { addDays } from '../lib/day';
 import type { ExerciseHistory, LoggedSet, PastRecord } from './types';
 
 /**
@@ -114,3 +115,18 @@ export function bestRecord(records: PastRecord[]): number | undefined {
  * last trained. Never today's weight by itself: calibration starts below it.
  */
 export const firstGuess = (oldBest: number): number => oldBest * FIRST_GUESS_SHARE;
+
+/**
+ * §5.4 has this main lift stood still for 6 weeks? The best estimated max of its heavy sessions in
+ * that time is no better than the one before. Only what came after the last easy week counts, so
+ * the way back after a break is never "standing still".
+ */
+export function standsStill(history: ExerciseHistory[], today: string): boolean {
+  const all = history.filter((h) => !h.light).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const after = all.slice(all.map((h) => !!h.easy || !!h.back).lastIndexOf(true) + 1);
+  const heavy = known(after.filter((h) => h.role === 'heavy' && !h.lighterWeek));
+  const from = addDays(today, -7 * SECOND_HEAVY.weeks);
+  const best = (hs: ExerciseHistory[]) => Math.max(...hs.map((h) => bestOf(h.sets) ?? 0));
+  const [old, late] = [heavy.filter((h) => h.day <= from), heavy.filter((h) => h.day > from)];
+  return old.length > 0 && late.length >= SECOND_HEAVY.sessions && best(late) <= best(old) + 0.01;
+}

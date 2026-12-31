@@ -12,7 +12,7 @@ Columns: **Sess** sessions, **Compl** complete days, **Weigh** weigh-ins, **Ate*
 - Missed sessions only ever led to “make it smaller” (twice-a-week person: 10 of 10 runs got it).
 - Eats exactly on target in a Cut: the “too little” alert came in 0 of 10 runs (must be 0).
 - Eats 500 kcal too little: the alert came within 14 days in 9 of 10 runs (must be at least 9), on day 4, 4, 4, 4, 5, 7, 4, 13, 4, 19.
-- Consistent person, formula 300 kcal off: by week 12 the learned value was within 150 kcal of the truth in 10 of 10 runs (must be at least 9). Off by: 60, 86, 98, 23, -40, 111, -42, 87, -80, 44 kcal.
+- Consistent person, formula 300 kcal off: by week 12 the learned value was within 150 kcal of the truth in 10 of 10 runs (must be at least 9). Off by: 48, 65, 102, 18, -37, 103, -47, 82, -93, 36 kcal.
 - Consistent: no calorie change was reversed within 3 weeks in 10 of 10 runs (must be all).
 - Eats exactly on target in a Cut: no calorie change was reversed within 3 weeks in 10 of 10 runs (must be all).
 - 2-week vacation in a Cut: bench and squat were back at their weights from before the vacation by the 2nd week back in 0 of 10 runs (must be all). Week back, bench: 5, 5, 6, 5, 6, 6, 8, 6, 6, 6; squat: 7, 7, 8, 7, 7, 6, 8, 6, 8, 8.
@@ -121,177 +121,177 @@ Trains 4 times a week, logs nearly every day, weighs in most mornings, eats the 
 | 1 | Re-entry 1/3 | 4 | 7 | 7 | 2,840 | 2,780 | 85.5 | 2,480 / – / 2,780 | 40×8 | 47.5×8 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 7 | 6 | 2,810 | 2,780 | 85.5 | 2,480 / – / 2,780 | 47.5×8 | 57.5×8 | 5: first 2 weeks, nothing |  |
 | 3 | Re-entry 3/3 | 4 | 7 | 6 | 2,810 | 2,790 | 85.7 | 2,490 / – / 2,790 | 52.5×8 | 62.5×8 | 10: on track, nothing |  |
-| 4 | Cut 1/8 | 4 | 7 | 7 | 2,340 | 2,310 | 85.1 | 2,490 / – / 2,780 | 55×4 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
-| 5 | Cut 2/8 | 4 | 7 | 7 | 2,320 | 2,310 | 85.0 | 2,480 / – / 2,780 | 60×4 | 70×4 | 5: first 2 weeks, nothing |  |
-| 6 | Cut 3/8 | 4 | 7 | 7 | 2,250 | 2,300 | 84.7 | 2,480 / – / 2,770 | 60×4 | 75×4 | nothing to change |  |
-| 7 | Cut 4/8 | 4 | 7 | 7 | 2,320 | 2,300 | 84.6 | 2,480 / – / 2,770 | 60×5 | 75×5 | nothing to change |  |
-| 8 | Cut 5/8 | 4 | 5 | 7 | 2,290 | 2,300 | 84.4 | 2,480 / 2,670 / 2,770 | 60×6 | 75×5 | 10: on track, nothing |  |
-| 9 | Cut 6/8 | 4 | 7 | 6 | 2,270 | 2,300 | 84.2 | 2,470 / 2,560 / 2,760 | 62.5×4 | 75×6 | nothing to change |  |
-| 10 | Cut 7/8 | 4 | 7 | 7 | 2,330 | 2,300 | 84.1 | 2,470 / 2,550 / 2,670 | 62.5×4 | 75×6 | 9: -90 kcal |  |
-| 11 | Cut 8/8 | 4 | 6 | 6 | 2,230 | 2,210 | 83.7 | 2,470 / 2,530 / 2,580 | 62.5×5 | 77.5×4 | 9: -80 kcal |  |
-| 12 | Maintain 1 | 4 | 7 | 7 | 2,610 | 2,590 | 83.9 | 2,470 / 2,530 / 2,590 | 62.5×6 | 77.5×5 | 5: first 2 weeks, nothing | Maintain starts |
-| 13 | Maintain 2 | 4 | 7 | 7 | 2,550 | 2,590 | 84.1 | 2,470 / 2,530 / 2,590 | 65×4 | 77.5×5 | 5: first 2 weeks, nothing |  |
-| 14 | Maintain 3 | 4 | 6 | 6 | 2,620 | 2,600 | 84.6 | 2,470 / 2,530 / 2,600 | 65×5 | 77.5×6 | nothing to change |  |
-| 15 | Maintain 4 | 4 | 7 | 7 | 2,640 | 2,600 | 84.8 | 2,480 / 2,530 / 2,600 | 65×6 | 80×4 | 8: 2 weeks Full tracking |  |
-| 16 | Maintain 5 | 4 | 7 | 5 | 2,650 | 2,600 | 85.0 | 2,480 / 2,430 / 2,600 | 65×6 | 80×5 | 9: -150 kcal |  |
+| 4 | Cut 1/8 | 4 | 7 | 7 | 2,490 | 2,450 | 85.2 | 2,490 / – / 2,780 | 55×4 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
+| 5 | Cut 2/8 | 4 | 7 | 7 | 2,470 | 2,450 | 85.2 | 2,490 / – / 2,780 | 60×4 | 70×4 | 5: first 2 weeks, nothing |  |
+| 6 | Cut 3/8 | 4 | 7 | 7 | 2,390 | 2,450 | 84.9 | 2,490 / – / 2,770 | 60×4 | 75×4 | nothing to change |  |
+| 7 | Cut 4/8 | 4 | 7 | 7 | 2,470 | 2,450 | 85.0 | 2,490 / – / 2,770 | 60×5 | 75×5 | nothing to change |  |
+| 8 | Cut 5/8 | 4 | 5 | 7 | 2,440 | 2,450 | 84.9 | 2,490 / 2,670 / 2,770 | 60×6 | 75×5 | nothing to change |  |
+| 9 | Cut 6/8 | 4 | 7 | 6 | 2,420 | 2,450 | 84.8 | 2,480 / 2,570 / 2,770 | 62.5×4 | 75×6 | 9: -150 kcal |  |
+| 10 | Cut 7/8 | 4 | 7 | 7 | 2,320 | 2,290 | 84.7 | 2,480 / 2,550 / 2,700 | 62.5×4 | 75×6 | 9: -70 kcal |  |
+| 11 | Cut 8/8 | 4 | 6 | 6 | 2,240 | 2,220 | 84.4 | 2,480 / 2,530 / 2,640 | 62.5×5 | 77.5×4 | 9: -60 kcal |  |
+| 12 | Maintain 1 | 4 | 7 | 7 | 2,670 | 2,640 | 84.6 | 2,480 / 2,530 / 2,640 | 62.5×6 | 77.5×5 | 5: first 2 weeks, nothing | Maintain starts |
+| 13 | Maintain 2 | 4 | 7 | 7 | 2,600 | 2,640 | 84.9 | 2,480 / 2,530 / 2,640 | 65×4 | 77.5×5 | 5: first 2 weeks, nothing |  |
+| 14 | Maintain 3 | 4 | 6 | 6 | 2,670 | 2,650 | 85.4 | 2,490 / 2,530 / 2,650 | 65×5 | 77.5×6 | nothing to change |  |
+| 15 | Maintain 4 | 4 | 7 | 7 | 2,690 | 2,650 | 85.6 | 2,490 / 2,530 / 2,650 | 65×6 | 80×4 | 8: 2 weeks Full tracking |  |
+| 16 | Maintain 5 | 4 | 7 | 5 | 2,700 | 2,660 | 85.9 | 2,490 / 2,430 / 2,660 | 65×6 | 80×5 | 9: -150 kcal |  |
 
 ## Trains twice a week
 
-Trains only twice a week, otherwise logs well. (Really burns about -50 kcal compared with the formula.) First of 10 runs shown.
+Trains only twice a week, otherwise logs well. (Really burns about -30 kcal compared with the formula.) First of 10 runs shown.
 
 | Wk | Phase | Sess | Compl | Weigh | Ate | Target | Trend | Burn real / learned / used | Bench | Squat | Review | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 2 | 7 | 7 | 2,740 | 2,770 | 84.6 | 2,780 / – / 2,770 | 47.5×8 | 55×8 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 2 | 6 | 5 | 2,820 | 2,770 | 84.8 | 2,780 / – / 2,770 | – | – | 3: smaller (short, three-day) |  |
 | 3 | Re-entry 3/3 | 2 | 7 | 4 | 2,790 | 2,770 | 84.7 | 2,780 / – / 2,770 | 52.5×8 | 60×8 | nothing to change |  |
-| 4 | Cut 1/8 | 2 | 6 | 7 | 2,300 | 2,300 | 84.3 | 2,770 / – / 2,760 | – | 62.5×4 | 3: smaller (minimum) | Cut starts |
-| 5 | Cut 2/8 | 2 | 7 | 6 | 2,210 | 2,290 | 83.7 | 2,760 / – / 2,750 | 55×4 | – | 5: first 2 weeks, nothing |  |
-| 6 | Cut 3/8 | 2 | 7 | 7 | 2,290 | 2,290 | 83.2 | 2,760 / – / 2,750 | 60×4 | 67.5×4 | nothing to change |  |
-| 7 | Cut 4/8 | 2 | 7 | 6 | 2,330 | 2,280 | 82.6 | 2,750 / – / 2,740 | – | 72.5×4 | nothing to change |  |
-| 8 | Cut 5/8 | 2 | 6 | 7 | 2,300 | 2,280 | 82.3 | 2,740 / 2,720 / 2,730 | 65×4 | – | nothing to change |  |
-| 9 | Cut 6/8 | 2 | 7 | 7 | 2,290 | 2,270 | 81.8 | 2,740 / 2,730 / 2,730 | 65×4 | 72.5×5 | nothing to change |  |
-| 10 | Cut 7/8 | 2 | 6 | 7 | 2,290 | 2,270 | 81.5 | 2,730 / 2,720 / 2,720 | – | 72.5×6 | nothing to change |  |
-| 11 | Cut 8/8 | 2 | 6 | 6 | 2,220 | 2,270 | 80.9 | 2,720 / 2,790 / 2,710 | 65×5 | – | nothing to change |  |
-| 12 | Maintain 1 | 2 | 7 | 3 | 2,780 | 2,710 | 81.5 | 2,730 / 2,790 / 2,720 | 65×5 | 75×4 | 5: first 2 weeks, nothing | Maintain starts |
-| 13 | Maintain 2 | 2 | 7 | 7 | 2,800 | 2,720 | 81.8 | 2,730 / 2,790 / 2,720 | – | 75×5 | 5: first 2 weeks, nothing |  |
-| 14 | Maintain 3 | 2 | 7 | 5 | 2,710 | 2,730 | 81.9 | 2,730 / 2,790 / 2,730 | 65×5 | – | nothing to change |  |
-| 15 | Maintain 4 | 2 | 7 | 5 | 2,730 | 2,730 | 81.7 | 2,730 / 2,790 / 2,720 | 65×5 | 80×5 | nothing to change |  |
-| 16 | Maintain 5 | 2 | 6 | 5 | 2,710 | 2,730 | 81.9 | 2,730 / 2,790 / 2,730 | – | 80×6 | nothing to change |  |
+| 4 | Cut 1/8 | 2 | 6 | 7 | 2,440 | 2,440 | 84.3 | 2,770 / – / 2,760 | – | 62.5×4 | 3: smaller (minimum) | Cut starts |
+| 5 | Cut 2/8 | 2 | 7 | 6 | 2,340 | 2,430 | 83.8 | 2,770 / – / 2,760 | 55×4 | – | 5: first 2 weeks, nothing |  |
+| 6 | Cut 3/8 | 2 | 7 | 7 | 2,430 | 2,430 | 83.4 | 2,760 / – / 2,750 | 60×4 | 67.5×4 | nothing to change |  |
+| 7 | Cut 4/8 | 2 | 7 | 6 | 2,470 | 2,420 | 82.9 | 2,760 / – / 2,740 | – | 72.5×4 | nothing to change |  |
+| 8 | Cut 5/8 | 2 | 6 | 7 | 2,440 | 2,420 | 82.8 | 2,750 / 2,730 / 2,740 | 65×4 | – | nothing to change |  |
+| 9 | Cut 6/8 | 2 | 7 | 7 | 2,440 | 2,420 | 82.4 | 2,750 / 2,740 / 2,730 | 65×4 | 72.5×5 | nothing to change |  |
+| 10 | Cut 7/8 | 2 | 6 | 7 | 2,430 | 2,410 | 82.2 | 2,740 / 2,730 / 2,730 | – | 72.5×6 | nothing to change |  |
+| 11 | Cut 8/8 | 2 | 6 | 6 | 2,360 | 2,410 | 81.7 | 2,740 / 2,800 / 2,720 | 65×5 | – | nothing to change |  |
+| 12 | Maintain 1 | 2 | 7 | 3 | 2,790 | 2,730 | 82.4 | 2,740 / 2,800 / 2,730 | 65×5 | 75×4 | 5: first 2 weeks, nothing | Maintain starts |
+| 13 | Maintain 2 | 2 | 7 | 7 | 2,820 | 2,740 | 82.7 | 2,740 / 2,800 / 2,740 | – | 75×5 | 5: first 2 weeks, nothing |  |
+| 14 | Maintain 3 | 2 | 7 | 5 | 2,730 | 2,740 | 82.8 | 2,740 / 2,800 / 2,740 | 65×5 | – | nothing to change |  |
+| 15 | Maintain 4 | 2 | 7 | 5 | 2,740 | 2,740 | 82.6 | 2,740 / 2,800 / 2,740 | 65×5 | 80×5 | nothing to change |  |
+| 16 | Maintain 5 | 2 | 6 | 5 | 2,720 | 2,740 | 82.9 | 2,740 / 2,800 / 2,740 | – | 80×6 | nothing to change |  |
 
 ## Forgets to log
 
-Logs about one day in three, weighs in about twice a week. (Really burns about -100 kcal compared with the formula.) First of 10 runs shown.
+Logs about one day in three, weighs in about twice a week. (Really burns about -80 kcal compared with the formula.) First of 10 runs shown.
 
 | Wk | Phase | Sess | Compl | Weigh | Ate | Target | Trend | Burn real / learned / used | Bench | Squat | Review | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 4 | 3 | 2,780 | 2,780 | 85.3 | 2,720 / – / 2,780 | 35×8 | 40×8 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 3 | 3 | 2,740 | 2,770 | 85.2 | 2,720 / – / 2,780 | 42.5×8 | 52.5×8 | 4: log meals more |  |
 | 3 | Re-entry 3/3 | 4 | 3 | 1 | 2,830 | 2,780 | 85.1 | 2,720 / – / 2,780 | 52.5×8 | 62.5×8 | 4: weigh in more |  |
-| 4 | Cut 1/8 | 4 | 2 | 3 | 2,360 | 2,300 | 84.5 | 2,720 / – / 2,770 | 55×4 | 65×4 | 4: log meals more | Cut starts |
-| 5 | Cut 2/8 | 4 | 1 | 4 | 2,460 | 2,300 | 83.8 | 2,710 / – / 2,760 | 60×4 | 70×4 | 4: log meals more |  |
-| 6 | Cut 3/8 | 4 | 2 | 2 | 2,300 | 2,290 | 83.6 | 2,710 / – / 2,750 | 60×5 | 75×4 | 4: weigh in more |  |
-| 7 | Cut 4/8 | 4 | 0 | 1 | – | 2,290 | 83.8 | 2,700 / – / 2,760 | 60×6 | 75×5 | 4: weigh in more |  |
-| 8 | Cut 5/8 | 4 | 2 | 4 | 2,390 | 2,290 | 82.8 | 2,690 / – / 2,740 | 60×6 | 75×6 | 4: log meals more |  |
-| 9 | Cut 6/8 | 4 | 0 | 2 | – | 2,280 | 82.4 | 2,690 / – / 2,730 | 62.5×4 | 75×6 | 4: weigh in more |  |
-| 10 | Cut 7/8 | 4 | 1 | 3 | 2,380 | 2,280 | 82.0 | 2,680 / – / 2,730 | 62.5×5 | 75×6 | 4: log meals more |  |
-| 11 | Cut 8/8 | 4 | 2 | 3 | 2,160 | 2,280 | 82.1 | 2,680 / – / 2,730 | 62.5×6 | 75×6 | 4: log meals more |  |
-| 12 | Maintain 1 | 4 | 1 | 2 | 2,660 | 2,730 | 81.9 | 2,680 / – / 2,730 | 65×4 | 80×4 | 4: weigh in more | Maintain starts |
-| 13 | Maintain 2 | 4 | 4 | 1 | 2,670 | 2,730 | 82.2 | 2,680 / – / 2,730 | 65×5 | 80×5 | 4: weigh in more |  |
-| 14 | Maintain 3 | 4 | 1 | 1 | 2,600 | 2,730 | 82.3 | 2,680 / – / 2,730 | 65×5 | 80×5 | 4: weigh in more |  |
-| 15 | Maintain 4 | 4 | 2 | 0 | 2,730 | 2,730 | 82.3 | 2,680 / – / 2,730 | 65×5 | 80×6 | 4: weigh in more |  |
-| 16 | Maintain 5 | 4 | 2 | 3 | 2,760 | 2,740 | 82.6 | 2,680 / – / 2,740 | 65×6 | 80×7 | 10: on track, nothing |  |
+| 4 | Cut 1/8 | 4 | 2 | 3 | 2,500 | 2,440 | 84.5 | 2,720 / – / 2,770 | 55×4 | 65×4 | 4: log meals more | Cut starts |
+| 5 | Cut 2/8 | 4 | 1 | 4 | 2,610 | 2,440 | 83.9 | 2,720 / – / 2,760 | 60×4 | 70×4 | 4: log meals more |  |
+| 6 | Cut 3/8 | 4 | 2 | 2 | 2,440 | 2,430 | 83.8 | 2,710 / – / 2,760 | 60×5 | 75×4 | 4: weigh in more |  |
+| 7 | Cut 4/8 | 4 | 0 | 1 | – | 2,440 | 84.1 | 2,710 / – / 2,760 | 60×6 | 75×5 | 4: weigh in more |  |
+| 8 | Cut 5/8 | 4 | 2 | 4 | 2,540 | 2,430 | 83.2 | 2,700 / – / 2,750 | 60×6 | 75×6 | 4: log meals more |  |
+| 9 | Cut 6/8 | 4 | 0 | 2 | – | 2,420 | 83.0 | 2,700 / – / 2,740 | 62.5×4 | 75×6 | 4: weigh in more |  |
+| 10 | Cut 7/8 | 4 | 1 | 3 | 2,520 | 2,420 | 82.7 | 2,700 / – / 2,740 | 62.5×5 | 75×6 | 4: log meals more |  |
+| 11 | Cut 8/8 | 4 | 2 | 3 | 2,300 | 2,420 | 82.9 | 2,690 / – / 2,740 | 62.5×6 | 75×6 | 4: log meals more |  |
+| 12 | Maintain 1 | 4 | 1 | 2 | 2,670 | 2,740 | 82.9 | 2,690 / – / 2,740 | 65×4 | 80×4 | 4: weigh in more | Maintain starts |
+| 13 | Maintain 2 | 4 | 4 | 1 | 2,680 | 2,750 | 83.2 | 2,690 / – / 2,750 | 65×5 | 80×5 | 4: weigh in more |  |
+| 14 | Maintain 3 | 4 | 1 | 1 | 2,610 | 2,750 | 83.3 | 2,690 / – / 2,750 | 65×5 | 80×5 | 4: weigh in more |  |
+| 15 | Maintain 4 | 4 | 2 | 0 | 2,750 | 2,750 | 83.3 | 2,700 / – / 2,750 | 65×5 | 80×6 | 4: weigh in more |  |
+| 16 | Maintain 5 | 4 | 2 | 3 | 2,770 | 2,750 | 83.5 | 2,700 / – / 2,750 | 65×6 | 80×7 | 10: on track, nothing |  |
 
 ## Eats too little
 
-Logs well but eats about 500 kcal under the target every day. (Really burns about -10 kcal compared with the formula.) First of 10 runs shown.
+Logs well but eats about 500 kcal under the target every day. (Really burns about +10 kcal compared with the formula.) First of 10 runs shown.
 
 | Wk | Phase | Sess | Compl | Weigh | Ate | Target | Trend | Burn real / learned / used | Bench | Squat | Review | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 7 | 7 | 2,230 | 2,780 | 84.9 | 2,860 / – / 2,770 | 40×8 | 47.5×8 | 2: add a snack |  |
 | 2 | Re-entry 2/3 | 4 | 6 | 6 | 2,550 | 2,770 | 84.6 | 2,850 / – / 2,770 | 45×8 | 52.5×8 | 5: first 2 weeks, nothing |  |
 | 3 | Re-entry 3/3 | 4 | 6 | 6 | 2,520 | 2,770 | 84.2 | 2,850 / – / 2,760 | 47.5×6 | 62.5×8 | 10: on track, nothing |  |
-| 4 | Cut 1/8 | 4 | 7 | 7 | 2,020 | 2,290 | 83.4 | 2,840 / – / 2,750 | 50×6 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
-| 5 | Cut 2/8 | 4 | 6 | 5 | 2,020 | 2,290 | 82.9 | 2,830 / – / 2,740 | 55×6 | 70×4 | 5: first 2 weeks, nothing |  |
-| 6 | Cut 3/8 | 4 | 7 | 5 | 2,040 | 2,280 | 82.0 | 2,810 / – / 2,730 | 57.5×4 | 70×5 | nothing to change |  |
-| 7 | Cut 4/8 | 4 | 7 | 6 | 1,940 | 2,270 | 81.1 | 2,800 / – / 2,710 | 57.5×5 | 70×6 | 2: add a snack |  |
-| 8 | Cut 5/8 | 4 | 7 | 7 | 1,990 | 2,260 | 80.3 | 2,790 / 2,850 / 2,700 | 57.5×6 | 75×4 | 6: +100 kcal |  |
-| 9 | Cut 6/8 | 4 | 7 | 3 | 2,120 | 2,360 | 79.4 | 2,780 / 2,900 / 2,690 | 60×4 | 75×5 | 6: +150 kcal |  |
-| 10 | Cut 7/8 | 4 | 6 | 4 | 2,220 | 2,500 | 79.0 | 2,770 / 2,890 / 2,830 | 60×5 | 75×6 | 9: +150 kcal |  |
-| 11 | Cut 8/8 | 4 | 7 | 6 | 2,390 | 2,640 | 78.2 | 2,770 / 2,870 / 2,820 | 65×5 | 77.5×4 | nothing to change |  |
-| 12 | Maintain 1 | 4 | 5 | 7 | 2,570 | 2,820 | 78.4 | 2,770 / 2,870 / 2,820 | 65×6 | 77.5×5 | 5: first 2 weeks, nothing | Maintain starts |
-| 13 | Maintain 2 | 4 | 7 | 6 | 2,590 | 2,820 | 78.4 | 2,760 / 2,870 / 2,820 | 65×6 | 77.5×6 | 5: first 2 weeks, nothing |  |
-| 14 | Maintain 3 | 4 | 7 | 3 | 2,670 | 2,820 | 78.6 | 2,760 / 2,870 / 2,830 | 67.5×4 | 80×4 | nothing to change |  |
-| 15 | Maintain 4 | 4 | 5 | 6 | 2,610 | 2,820 | 78.4 | 2,760 / 2,870 / 2,820 | 67.5×5 | 80×5 | nothing to change |  |
-| 16 | Maintain 5 | 4 | 5 | 6 | 2,630 | 2,820 | 78.0 | 2,760 / 2,870 / 2,820 | 67.5×6 | 80×5 | nothing to change |  |
+| 4 | Cut 1/8 | 4 | 7 | 7 | 2,170 | 2,430 | 83.5 | 2,840 / – / 2,750 | 50×6 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
+| 5 | Cut 2/8 | 4 | 6 | 5 | 2,180 | 2,430 | 83.0 | 2,830 / – / 2,740 | 55×6 | 70×4 | 5: first 2 weeks, nothing |  |
+| 6 | Cut 3/8 | 4 | 7 | 5 | 2,190 | 2,420 | 82.2 | 2,820 / – / 2,730 | 57.5×4 | 70×5 | nothing to change |  |
+| 7 | Cut 4/8 | 4 | 7 | 6 | 2,090 | 2,410 | 81.5 | 2,810 / – / 2,720 | 57.5×5 | 70×6 | 6: +100 kcal |  |
+| 8 | Cut 5/8 | 4 | 7 | 7 | 2,250 | 2,500 | 80.9 | 2,800 / 2,860 / 2,710 | 57.5×6 | 75×4 | 6: +100 kcal |  |
+| 9 | Cut 6/8 | 4 | 7 | 3 | 2,380 | 2,600 | 80.1 | 2,800 / 2,920 / 2,700 | 60×4 | 75×5 | 6: +100 kcal |  |
+| 10 | Cut 7/8 | 4 | 6 | 4 | 2,430 | 2,690 | 79.8 | 2,790 / 2,900 / 2,840 | 60×5 | 75×6 | 9: +150 kcal |  |
+| 11 | Cut 8/8 | 4 | 7 | 6 | 2,600 | 2,830 | 79.3 | 2,790 / 2,880 / 2,840 | 65×5 | 77.5×4 | nothing to change |  |
+| 12 | Maintain 1 | 4 | 5 | 7 | 2,590 | 2,840 | 79.7 | 2,790 / 2,880 / 2,840 | 65×6 | 77.5×5 | 5: first 2 weeks, nothing | Maintain starts |
+| 13 | Maintain 2 | 4 | 7 | 6 | 2,610 | 2,840 | 79.7 | 2,780 / 2,880 / 2,840 | 65×6 | 77.5×6 | 5: first 2 weeks, nothing |  |
+| 14 | Maintain 3 | 4 | 7 | 3 | 2,690 | 2,840 | 79.9 | 2,780 / 2,880 / 2,850 | 67.5×4 | 80×4 | nothing to change |  |
+| 15 | Maintain 4 | 4 | 5 | 6 | 2,640 | 2,840 | 79.7 | 2,780 / 2,880 / 2,840 | 67.5×5 | 80×5 | nothing to change |  |
+| 16 | Maintain 5 | 4 | 5 | 6 | 2,650 | 2,840 | 79.3 | 2,780 / 2,880 / 2,840 | 67.5×6 | 80×5 | nothing to change |  |
 
 ## Shoulder pain
 
-From week 5 the bench press hurts on about half the sessions. (Really burns about -280 kcal compared with the formula.) First of 10 runs shown.
+From week 5 the bench press hurts on about half the sessions. (Really burns about -270 kcal compared with the formula.) First of 10 runs shown.
 
 | Wk | Phase | Sess | Compl | Weigh | Ate | Target | Trend | Burn real / learned / used | Bench | Squat | Review | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 7 | 7 | 2,710 | 2,770 | 85.0 | 2,510 / – / 2,770 | 45×8 | 55×8 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 6 | 5 | 2,830 | 2,780 | 85.1 | 2,520 / – / 2,780 | 50×8 | 55×8 | 5: first 2 weeks, nothing |  |
 | 3 | Re-entry 3/3 | 4 | 7 | 3 | 2,750 | 2,780 | 85.2 | 2,520 / – / 2,780 | 52.5×8 | 62.5×6 | 10: on track, nothing |  |
-| 4 | Cut 1/8 | 4 | 7 | 6 | 2,300 | 2,310 | 84.9 | 2,520 / – / 2,770 | 55×4 | 67.5×4 | 5: first 2 weeks, nothing | Cut starts |
-| 5 | Cut 2/8 | 4 | 7 | 6 | 2,300 | 2,310 | 84.7 | 2,510 / – / 2,770 | 60×4 | 72.5×4 | 5: first 2 weeks, nothing |  |
-| 6 | Cut 3/8 | 4 | 7 | 6 | 2,280 | 2,300 | 84.5 | 2,510 / – / 2,770 | 60×5 | 72.5×5 | 10: on track, nothing |  |
-| 7 | Cut 4/8 | 4 | 6 | 6 | 2,260 | 2,300 | 84.1 | 2,510 / – / 2,760 | 60×6 | 72.5×6 | nothing to change |  |
-| 8 | Cut 5/8 | 4 | 7 | 4 | 2,290 | 2,300 | 84.1 | 2,500 / 2,640 / 2,760 | 62.5×4 | 75×4 | nothing to change |  |
-| 9 | Cut 6/8 | 4 | 7 | 7 | 2,270 | 2,300 | 83.8 | 2,500 / 2,540 / 2,670 | 62.5×5 | 75×5 | 9: -90 kcal |  |
-| 10 | Cut 7/8 | 4 | 6 | 5 | 2,200 | 2,200 | 83.4 | 2,490 / 2,540 / 2,660 | 62.5×6 | 75×6 | 1: lighten bench 2 weeks |  |
-| 11 | Cut 8/8 | 4 | 6 | 5 | 2,180 | 2,200 | 83.3 | 2,490 / 2,560 / 2,660 | 55×4 | 77.5×4 | nothing to change |  |
-| 12 | Maintain 1 | 4 | 6 | 6 | 2,610 | 2,670 | 83.7 | 2,490 / 2,560 / 2,660 | 55×4 | 77.5×5 | 1: lighten bench 2 weeks | Maintain starts |
-| 13 | Maintain 2 | 4 | 6 | 6 | 2,640 | 2,670 | 83.8 | 2,490 / 2,560 / 2,670 | 47.5×4 | 77.5×6 | 5: first 2 weeks, nothing |  |
-| 14 | Maintain 3 | 4 | 7 | 7 | 2,650 | 2,670 | 84.1 | 2,500 / 2,560 / 2,670 | 47.5×4 | 80×4 | nothing to change |  |
-| 15 | Maintain 4 | 4 | 7 | 6 | 2,690 | 2,670 | 84.3 | 2,500 / 2,560 / 2,670 | 47.5×5 | 80×5 | nothing to change |  |
-| 16 | Maintain 5 | 4 | 7 | 5 | 2,660 | 2,670 | 84.4 | 2,500 / 2,560 / 2,680 | 47.5×6 | 80×5 | 10: on track, nothing |  |
+| 4 | Cut 1/8 | 4 | 7 | 6 | 2,440 | 2,450 | 85.0 | 2,520 / – / 2,770 | 55×4 | 67.5×4 | 5: first 2 weeks, nothing | Cut starts |
+| 5 | Cut 2/8 | 4 | 7 | 6 | 2,440 | 2,450 | 84.9 | 2,520 / – / 2,770 | 60×4 | 72.5×4 | 5: first 2 weeks, nothing |  |
+| 6 | Cut 3/8 | 4 | 7 | 6 | 2,420 | 2,440 | 84.7 | 2,510 / – / 2,770 | 60×5 | 72.5×5 | 10: on track, nothing |  |
+| 7 | Cut 4/8 | 4 | 6 | 6 | 2,400 | 2,440 | 84.5 | 2,510 / – / 2,770 | 60×6 | 72.5×6 | nothing to change |  |
+| 8 | Cut 5/8 | 4 | 7 | 4 | 2,420 | 2,440 | 84.5 | 2,510 / 2,660 / 2,770 | 62.5×4 | 75×4 | nothing to change |  |
+| 9 | Cut 6/8 | 4 | 7 | 7 | 2,410 | 2,440 | 84.4 | 2,510 / 2,560 / 2,650 | 62.5×5 | 75×5 | 9: -110 kcal |  |
+| 10 | Cut 7/8 | 4 | 6 | 5 | 2,330 | 2,330 | 84.1 | 2,510 / 2,560 / 2,650 | 62.5×6 | 75×6 | 1: lighten bench 2 weeks |  |
+| 11 | Cut 8/8 | 4 | 6 | 5 | 2,310 | 2,330 | 84.0 | 2,510 / 2,580 / 2,650 | 55×4 | 77.5×4 | nothing to change |  |
+| 12 | Maintain 1 | 4 | 6 | 6 | 2,600 | 2,660 | 84.6 | 2,510 / 2,580 / 2,660 | 55×4 | 77.5×5 | 1: lighten bench 2 weeks | Maintain starts |
+| 13 | Maintain 2 | 4 | 6 | 6 | 2,630 | 2,660 | 84.8 | 2,510 / 2,580 / 2,660 | 47.5×4 | 77.5×6 | 5: first 2 weeks, nothing |  |
+| 14 | Maintain 3 | 4 | 7 | 7 | 2,640 | 2,660 | 85.0 | 2,510 / 2,580 / 2,660 | 47.5×4 | 80×4 | nothing to change |  |
+| 15 | Maintain 4 | 4 | 7 | 6 | 2,690 | 2,670 | 85.2 | 2,510 / 2,580 / 2,670 | 47.5×5 | 80×5 | nothing to change |  |
+| 16 | Maintain 5 | 4 | 7 | 5 | 2,650 | 2,670 | 85.3 | 2,510 / 2,580 / 2,670 | 47.5×6 | 80×5 | 10: on track, nothing |  |
 
 ## Stops for 5 weeks
 
-Stops everything in weeks 6 to 10 (no entries at all), then comes back and answers “Away”. In those weeks the Phase column shows what the app thought then; the answer turns them into a pause, so the Cut carries on from week 3. (Really burns about -20 kcal compared with the formula.) First of 10 runs shown.
+Stops everything in weeks 6 to 10 (no entries at all), then comes back and answers “Away”. In those weeks the Phase column shows what the app thought then; the answer turns them into a pause, so the Cut carries on from week 3. (Really burns about -10 kcal compared with the formula.) First of 10 runs shown.
 
 | Wk | Phase | Sess | Compl | Weigh | Ate | Target | Trend | Burn real / learned / used | Bench | Squat | Review | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 6 | 6 | 2,800 | 2,780 | 85.3 | 2,770 / – / 2,780 | 35×8 | 40×8 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 7 | 4 | 2,770 | 2,780 | 85.3 | 2,770 / – / 2,780 | 42.5×8 | 52.5×8 | 5: first 2 weeks, nothing |  |
 | 3 | Re-entry 3/3 | 4 | 5 | 5 | 2,770 | 2,780 | 85.2 | 2,770 / – / 2,780 | 52.5×8 | 62.5×8 | 10: on track, nothing |  |
-| 4 | Cut 1/8 | 4 | 6 | 5 | 2,290 | 2,300 | 84.6 | 2,760 / – / 2,770 | 55×4 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
-| 5 | Cut 2/8 | 4 | 6 | 6 | 2,310 | 2,300 | 84.0 | 2,760 / – / 2,760 | 60×4 | 70×4 | 5: first 2 weeks, nothing |  |
-| 6 | Cut 3/8 | 0 | 0 | 0 | – | 2,300 | 84.0 | 2,760 / – / 2,760 | – | – | – | Stops: nothing logged from here |
-| 7 | Cut 4/8 | 0 | 0 | 0 | – | 2,300 | 84.0 | 2,760 / – / 2,760 | – | – | – |  |
-| 8 | Cut 5/8 | 0 | 0 | 0 | – | 2,300 | 84.0 | 2,760 / – / 2,760 | – | – | – |  |
-| 9 | Cut 6/8 | 0 | 0 | 0 | – | 2,300 | 84.0 | 2,760 / – / 2,760 | – | – | – |  |
-| 10 | Cut 7/8 | 0 | 0 | 0 | – | 2,300 | 84.0 | 2,760 / – / 2,760 | – | – | – |  |
-| 11 | Cut 3/8 | 4 | 6 | 7 | 2,710 | 2,740 | 82.9 | 2,760 / – / 2,740 | 40×8 | 47.5×8 | 5: first 2 weeks, nothing | Back after 35 days: “Away”; 3 easy weeks first |
-| 12 | Re-entry 2/3 | 4 | 6 | 6 | 2,740 | 2,750 | 83.2 | 2,760 / – / 2,750 | 45×8 | 55×8 | 5: first 2 weeks, nothing |  |
-| 13 | Re-entry 3/3 | 4 | 6 | 7 | 2,790 | 2,750 | 83.2 | 2,760 / – / 2,750 | 52.5×6 | 62.5×6 | 10: on track, nothing |  |
-| 14 | Cut 3/8 | 4 | 7 | 4 | 2,300 | 2,280 | 82.6 | 2,750 / – / 2,740 | 55×4 | 65×6 | nothing to change | Cut starts |
-| 15 | Cut 4/8 | 4 | 7 | 4 | 2,300 | 2,280 | 82.0 | 2,740 / – / 2,730 | 57.5×4 | 67.5×4 | 10: on track, nothing |  |
-| 16 | Cut 5/8 | 4 | 6 | 7 | 2,280 | 2,270 | 81.5 | 2,740 / – / 2,720 | 60×4 | 70×4 | nothing to change |  |
+| 4 | Cut 1/8 | 4 | 6 | 5 | 2,430 | 2,440 | 84.6 | 2,760 / – / 2,770 | 55×4 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
+| 5 | Cut 2/8 | 4 | 6 | 6 | 2,450 | 2,440 | 84.1 | 2,760 / – / 2,760 | 60×4 | 70×4 | 5: first 2 weeks, nothing |  |
+| 6 | Cut 3/8 | 0 | 0 | 0 | – | 2,440 | 84.1 | 2,760 / – / 2,760 | – | – | – | Stops: nothing logged from here |
+| 7 | Cut 4/8 | 0 | 0 | 0 | – | 2,440 | 84.1 | 2,760 / – / 2,760 | – | – | – |  |
+| 8 | Cut 5/8 | 0 | 0 | 0 | – | 2,440 | 84.1 | 2,760 / – / 2,760 | – | – | – |  |
+| 9 | Cut 6/8 | 0 | 0 | 0 | – | 2,440 | 84.1 | 2,760 / – / 2,760 | – | – | – |  |
+| 10 | Cut 7/8 | 0 | 0 | 0 | – | 2,440 | 84.1 | 2,760 / – / 2,760 | – | – | – |  |
+| 11 | Cut 3/8 | 4 | 6 | 7 | 2,740 | 2,750 | 83.2 | 2,760 / – / 2,750 | 40×8 | 47.5×8 | 5: first 2 weeks, nothing | Back after 35 days: “Away”; 3 easy weeks first |
+| 12 | Re-entry 2/3 | 4 | 6 | 6 | 2,750 | 2,750 | 83.5 | 2,760 / – / 2,750 | 45×8 | 55×8 | 5: first 2 weeks, nothing |  |
+| 13 | Re-entry 3/3 | 4 | 6 | 7 | 2,790 | 2,750 | 83.5 | 2,760 / – / 2,750 | 52.5×6 | 62.5×6 | 10: on track, nothing |  |
+| 14 | Cut 3/8 | 4 | 7 | 4 | 2,440 | 2,420 | 82.9 | 2,760 / – / 2,740 | 55×4 | 65×6 | nothing to change | Cut starts |
+| 15 | Cut 4/8 | 4 | 7 | 4 | 2,450 | 2,420 | 82.3 | 2,750 / – / 2,730 | 57.5×4 | 67.5×4 | 10: on track, nothing |  |
+| 16 | Cut 5/8 | 4 | 6 | 7 | 2,420 | 2,410 | 82.0 | 2,750 / – / 2,730 | 60×4 | 70×4 | nothing to change |  |
 
 ## 2-week vacation in a Cut
 
-Switches on a 2-week vacation pause in weeks 7 and 8, in the middle of the Cut. (Really burns about -40 kcal compared with the formula.) First of 10 runs shown.
+Switches on a 2-week vacation pause in weeks 7 and 8, in the middle of the Cut. (Really burns about -30 kcal compared with the formula.) First of 10 runs shown.
 
 | Wk | Phase | Sess | Compl | Weigh | Ate | Target | Trend | Burn real / learned / used | Bench | Squat | Review | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 6 | 7 | 2,650 | 2,770 | 84.9 | 2,770 / – / 2,770 | 40×8 | 47.5×8 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 5 | 5 | 2,690 | 2,770 | 84.8 | 2,770 / – / 2,770 | 42.5×8 | 57.5×8 | 5: first 2 weeks, nothing |  |
 | 3 | Re-entry 3/3 | 4 | 7 | 5 | 2,810 | 2,770 | 85.1 | 2,770 / – / 2,780 | 47.5×8 | 62.5×8 | 10: on track, nothing |  |
-| 4 | Cut 1/8 | 4 | 7 | 6 | 2,290 | 2,300 | 84.4 | 2,760 / – / 2,760 | 50×4 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
-| 5 | Cut 2/8 | 4 | 4 | 5 | 2,240 | 2,290 | 83.6 | 2,750 / – / 2,750 | 55×4 | 70×4 | 5: first 2 weeks, nothing |  |
-| 6 | Cut 3/8 | 4 | 7 | 6 | 2,310 | 2,290 | 83.3 | 2,750 / – / 2,750 | 55×5 | 75×4 | 10: on track, nothing |  |
-| 7 | Paused | 0 | 0 | 0 | – | 2,290 | 83.3 | 2,750 / – / 2,750 | – | – | – | Vacation starts |
-| 8 | Paused | 0 | 0 | 0 | – | 2,290 | 83.3 | 2,750 / – / 2,750 | – | – | – |  |
-| 9 | Cut 4/8 | 4 | 7 | 5 | 2,670 | 2,740 | 83.0 | 2,750 / – / 2,740 | 45×8 | 60×8 | 5: first 2 weeks, nothing | Back home; 1 easy week first |
-| 10 | Cut 4/8 | 4 | 7 | 6 | 2,320 | 2,280 | 82.5 | 2,750 / – / 2,740 | 47.5×6 | 62.5×6 | 10: on track, nothing | Cut starts |
-| 11 | Cut 5/8 | 4 | 7 | 5 | 2,240 | 2,280 | 81.8 | 2,740 / – / 2,720 | 50×6 | 65×4 | nothing to change |  |
-| 12 | Cut 6/8 | 4 | 7 | 6 | 2,260 | 2,270 | 81.6 | 2,730 / – / 2,720 | 52.5×4 | 67.5×4 | 10: on track, nothing |  |
-| 13 | Cut 7/8 | 4 | 7 | 6 | 2,280 | 2,270 | 81.1 | 2,730 / – / 2,710 | 55×4 | 70×4 | 10: on track, nothing |  |
-| 14 | Cut 8/8 | 4 | 7 | 6 | 2,280 | 2,260 | 80.6 | 2,720 / 2,680 / 2,710 | 60×4 | 72.5×4 | 10: on track, nothing |  |
-| 15 | Maintain 1 | 4 | 7 | 6 | 2,570 | 2,710 | 80.7 | 2,720 / 2,680 / 2,710 | 65×4 | 75×4 | 5: first 2 weeks, nothing | Maintain starts |
-| 16 | Maintain 2 | 4 | 7 | 7 | 2,710 | 2,710 | 80.8 | 2,720 / 2,680 / 2,710 | 65×5 | 80×4 | 5: first 2 weeks, nothing |  |
+| 4 | Cut 1/8 | 4 | 7 | 6 | 2,430 | 2,440 | 84.4 | 2,760 / – / 2,770 | 50×4 | 65×4 | 5: first 2 weeks, nothing | Cut starts |
+| 5 | Cut 2/8 | 4 | 4 | 5 | 2,380 | 2,430 | 83.8 | 2,760 / – / 2,760 | 55×4 | 70×4 | 5: first 2 weeks, nothing |  |
+| 6 | Cut 3/8 | 4 | 7 | 6 | 2,450 | 2,430 | 83.5 | 2,750 / – / 2,750 | 55×5 | 75×4 | 10: on track, nothing |  |
+| 7 | Paused | 0 | 0 | 0 | – | 2,430 | 83.5 | 2,760 / – / 2,750 | – | – | – | Vacation starts |
+| 8 | Paused | 0 | 0 | 0 | – | 2,430 | 83.5 | 2,760 / – / 2,750 | – | – | – |  |
+| 9 | Cut 4/8 | 4 | 7 | 5 | 2,700 | 2,750 | 83.4 | 2,760 / – / 2,750 | 45×8 | 60×8 | 5: first 2 weeks, nothing | Back home; 1 easy week first |
+| 10 | Cut 4/8 | 4 | 7 | 6 | 2,470 | 2,420 | 82.9 | 2,760 / – / 2,740 | 47.5×6 | 62.5×6 | 10: on track, nothing | Cut starts |
+| 11 | Cut 5/8 | 4 | 7 | 5 | 2,380 | 2,420 | 82.3 | 2,750 / – / 2,730 | 50×6 | 65×4 | 10: on track, nothing |  |
+| 12 | Cut 6/8 | 4 | 7 | 6 | 2,400 | 2,410 | 82.2 | 2,750 / – / 2,730 | 52.5×4 | 67.5×4 | nothing to change |  |
+| 13 | Cut 7/8 | 4 | 7 | 6 | 2,420 | 2,410 | 81.8 | 2,740 / – / 2,730 | 55×4 | 70×4 | 10: on track, nothing |  |
+| 14 | Cut 8/8 | 4 | 7 | 6 | 2,420 | 2,410 | 81.5 | 2,740 / 2,690 / 2,720 | 60×4 | 72.5×4 | 10: on track, nothing |  |
+| 15 | Maintain 1 | 4 | 7 | 6 | 2,580 | 2,720 | 81.6 | 2,730 / 2,690 / 2,720 | 65×4 | 75×4 | 5: first 2 weeks, nothing | Maintain starts |
+| 16 | Maintain 2 | 4 | 7 | 7 | 2,730 | 2,730 | 81.8 | 2,730 / 2,690 / 2,720 | 65×5 | 80×4 | 5: first 2 weeks, nothing |  |
 
 ## Eats exactly on target in a Cut
 
-Eats exactly the target every day, also in the Cut. (Really burns about -30 kcal compared with the formula.) First of 10 runs shown.
+Eats exactly the target every day, also in the Cut. (Really burns about -20 kcal compared with the formula.) First of 10 runs shown.
 
 | Wk | Phase | Sess | Compl | Weigh | Ate | Target | Trend | Burn real / learned / used | Bench | Squat | Review | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Re-entry 1/3 | 4 | 6 | 7 | 2,780 | 2,780 | 85.3 | 2,800 / – / 2,780 | 47.5×8 | 55×8 | 5: first 2 weeks, nothing |  |
 | 2 | Re-entry 2/3 | 4 | 7 | 6 | 2,780 | 2,780 | 85.2 | 2,800 / – / 2,780 | 47.5×8 | 60×8 | 5: first 2 weeks, nothing |  |
 | 3 | Re-entry 3/3 | 4 | 6 | 6 | 2,780 | 2,780 | 85.1 | 2,800 / – / 2,780 | 50×6 | 65×8 | 10: on track, nothing |  |
-| 4 | Cut 1/8 | 4 | 7 | 7 | 2,310 | 2,300 | 84.3 | 2,790 / – / 2,760 | 52.5×4 | 67.5×4 | 5: first 2 weeks, nothing | Cut starts |
-| 5 | Cut 2/8 | 4 | 6 | 7 | 2,300 | 2,300 | 83.8 | 2,780 / – / 2,760 | 57.5×4 | 72.5×4 | 5: first 2 weeks, nothing |  |
-| 6 | Cut 3/8 | 4 | 7 | 7 | 2,290 | 2,290 | 83.3 | 2,780 / – / 2,750 | 57.5×5 | 72.5×5 | 10: on track, nothing |  |
-| 7 | Cut 4/8 | 4 | 7 | 6 | 2,290 | 2,290 | 82.9 | 2,770 / – / 2,740 | 57.5×6 | 72.5×6 | nothing to change |  |
-| 8 | Cut 5/8 | 4 | 7 | 6 | 2,290 | 2,280 | 82.5 | 2,760 / 2,740 / 2,740 | 60×4 | 75×4 | 10: on track, nothing |  |
-| 9 | Cut 6/8 | 4 | 7 | 6 | 2,280 | 2,280 | 81.8 | 2,760 / 2,810 / 2,720 | 60×5 | 75×5 | nothing to change |  |
-| 10 | Cut 7/8 | 4 | 7 | 5 | 2,270 | 2,270 | 81.5 | 2,750 / 2,820 / 2,720 | 60×6 | 75×5 | 10: on track, nothing |  |
-| 11 | Cut 8/8 | 4 | 7 | 7 | 2,270 | 2,270 | 81.1 | 2,740 / 2,780 / 2,710 | 62.5×4 | 75×6 | nothing to change |  |
-| 12 | Maintain 1 | 4 | 6 | 6 | 2,710 | 2,720 | 81.3 | 2,740 / 2,780 / 2,720 | 62.5×5 | 77.5×4 | 5: first 2 weeks, nothing | Maintain starts |
-| 13 | Maintain 2 | 4 | 6 | 5 | 2,720 | 2,720 | 81.5 | 2,740 / 2,780 / 2,720 | 62.5×6 | 77.5×5 | 5: first 2 weeks, nothing |  |
-| 14 | Maintain 3 | 4 | 7 | 7 | 2,720 | 2,720 | 81.3 | 2,740 / 2,780 / 2,720 | 65×4 | 77.5×6 | 10: on track, nothing |  |
-| 15 | Maintain 4 | 4 | 7 | 6 | 2,720 | 2,720 | 81.3 | 2,740 / 2,780 / 2,720 | 65×5 | 80×4 | nothing to change |  |
-| 16 | Maintain 5 | 4 | 6 | 7 | 2,720 | 2,720 | 81.3 | 2,740 / 2,780 / 2,720 | 70×5 | 80×5 | nothing to change |  |
+| 4 | Cut 1/8 | 4 | 7 | 7 | 2,450 | 2,440 | 84.4 | 2,790 / – / 2,770 | 52.5×4 | 67.5×4 | 5: first 2 weeks, nothing | Cut starts |
+| 5 | Cut 2/8 | 4 | 6 | 7 | 2,440 | 2,430 | 83.9 | 2,790 / – / 2,760 | 57.5×4 | 72.5×4 | 5: first 2 weeks, nothing |  |
+| 6 | Cut 3/8 | 4 | 7 | 7 | 2,430 | 2,430 | 83.5 | 2,780 / – / 2,750 | 57.5×5 | 72.5×5 | 10: on track, nothing |  |
+| 7 | Cut 4/8 | 4 | 7 | 6 | 2,430 | 2,430 | 83.3 | 2,780 / – / 2,750 | 57.5×6 | 72.5×6 | nothing to change |  |
+| 8 | Cut 5/8 | 4 | 7 | 6 | 2,430 | 2,420 | 83.0 | 2,770 / 2,730 / 2,740 | 60×4 | 75×4 | 10: on track, nothing |  |
+| 9 | Cut 6/8 | 4 | 7 | 6 | 2,420 | 2,420 | 82.4 | 2,770 / 2,810 / 2,730 | 60×5 | 75×5 | nothing to change |  |
+| 10 | Cut 7/8 | 4 | 7 | 5 | 2,420 | 2,420 | 82.2 | 2,760 / 2,830 / 2,730 | 60×6 | 75×5 | nothing to change |  |
+| 11 | Cut 8/8 | 4 | 7 | 7 | 2,410 | 2,410 | 81.9 | 2,760 / 2,800 / 2,730 | 62.5×4 | 75×6 | nothing to change |  |
+| 12 | Maintain 1 | 4 | 6 | 6 | 2,730 | 2,730 | 82.1 | 2,760 / 2,800 / 2,730 | 62.5×5 | 77.5×4 | 5: first 2 weeks, nothing | Maintain starts |
+| 13 | Maintain 2 | 4 | 6 | 5 | 2,730 | 2,730 | 82.4 | 2,760 / 2,800 / 2,730 | 62.5×6 | 77.5×5 | 5: first 2 weeks, nothing |  |
+| 14 | Maintain 3 | 4 | 7 | 7 | 2,730 | 2,730 | 82.2 | 2,760 / 2,800 / 2,730 | 65×4 | 77.5×6 | 10: on track, nothing |  |
+| 15 | Maintain 4 | 4 | 7 | 6 | 2,730 | 2,730 | 82.3 | 2,760 / 2,800 / 2,730 | 65×5 | 80×4 | nothing to change |  |
+| 16 | Maintain 5 | 4 | 6 | 7 | 2,730 | 2,730 | 82.3 | 2,750 / 2,800 / 2,730 | 70×5 | 80×5 | nothing to change |  |
